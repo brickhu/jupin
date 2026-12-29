@@ -36,6 +36,7 @@ describe('积分 · 朗读确认（prd §7.6a，用户 2026-12-29 定）', () =>
   it('⭐ 纯算术：Σ 单词得分/10 × 音节数，最后整句取整一次', () => {
     expect(readingPointsOfWords([{ score: 80, syllableCount: 2 }])).toEqual({
       earned: 16,
+      factor: 1,
       wordCount: 1,
       syllableCount: 2,
     })
@@ -45,13 +46,14 @@ describe('积分 · 朗读确认（prd §7.6a，用户 2026-12-29 定）', () =>
         { score: 65, syllableCount: 1 },
         { score: 65, syllableCount: 1 },
       ]),
-    ).toEqual({ earned: 13, wordCount: 2, syllableCount: 2 })
+    ).toEqual({ earned: 13, factor: 1, wordCount: 2, syllableCount: 2 })
   })
 
   it('⭐ 逐词分按原句词位对齐：引擎多读词忽略、漏读不计、后面的词不错位', () => {
     const r = readingPointsOf({
       score: 60,
       refText: 'the cat sat',
+      difficulty: 'C2',
       wordScores: [
         scored('the', 80, { syllables: 1 }),
         scored('uh', 95, { dp: 'insertion', syllables: 1 }),
@@ -59,7 +61,7 @@ describe('积分 · 朗读确认（prd §7.6a，用户 2026-12-29 定）', () =>
         scored('sat', 70, { syllables: 1 }),
       ],
     })
-    expect(r).toEqual({ earned: 15, wordCount: 2, syllableCount: 2 })
+    expect(r).toEqual({ earned: 15, factor: 1, wordCount: 2, syllableCount: 2 })
   })
 
   it('⭐ 音节数只取内容侧的 pronunciationSyllableCount；引擎 sylls 与拼写分拍都不参与', () => {
@@ -69,27 +71,30 @@ describe('积分 · 朗读确认（prd §7.6a，用户 2026-12-29 定）', () =>
       readingPointsOf({
         score: 90,
         refText: 'interesting',
+        difficulty: 'C2',
         articleWords: article,
         wordScores: [scored('interesting', 90, { syllables: 2 })],
       }),
-    ).toEqual({ earned: 27, wordCount: 1, syllableCount: 3 })
+    ).toEqual({ earned: 27, factor: 1, wordCount: 1, syllableCount: 3 })
     expect(
       readingPointsOf({
         score: 90,
         refText: 'interesting',
+        difficulty: 'C2',
         articleWords: article,
         wordScores: [scored('interesting', 90, { syllables: 5 })],
       }),
-    ).toEqual({ earned: 27, wordCount: 1, syllableCount: 3 })
+    ).toEqual({ earned: 27, factor: 1, wordCount: 1, syllableCount: 3 })
     // 同一句没有引擎 sylls（mock / 有道）或换了引擎，积分完全相同。
     expect(
       readingPointsOf({
         score: 90,
         refText: 'interesting',
+        difficulty: 'C2',
         articleWords: article,
         wordScores: [scored('interesting', 80)],
       }),
-    ).toEqual({ earned: 24, wordCount: 1, syllableCount: 3 })
+    ).toEqual({ earned: 24, factor: 1, wordCount: 1, syllableCount: 3 })
   })
 
   it('⭐ 老内容缺 pronunciationSyllableCount 时确定性按 1 兜底，不读引擎也不退回拼写分拍', () => {
@@ -98,18 +103,20 @@ describe('积分 · 朗读确认（prd §7.6a，用户 2026-12-29 定）', () =>
       readingPointsOf({
         score: 90,
         refText: 'interesting',
+        difficulty: 'C2',
         articleWords: article,
         wordScores: [scored('interesting', 90, { syllables: 3 })],
       }),
-    ).toEqual({ earned: 9, wordCount: 1, syllableCount: 1 })
+    ).toEqual({ earned: 9, factor: 1, wordCount: 1, syllableCount: 1 })
     expect(
       readingPointsOf({
         score: 90,
         refText: 'interesting',
+        difficulty: 'C2',
         articleWords: article,
         wordScores: null,
       }),
-    ).toEqual({ earned: 9, wordCount: 1, syllableCount: 1 })
+    ).toEqual({ earned: 9, factor: 1, wordCount: 1, syllableCount: 1 })
   })
 
   it('⭐ 有逐词分但全部漏读 / 对不上 = 0（不退回句子分兜底）', () => {
@@ -117,23 +124,30 @@ describe('积分 · 朗读确认（prd §7.6a，用户 2026-12-29 定）', () =>
       readingPointsOf({
         score: 85,
         refText: 'the cat',
+        difficulty: 'C2',
         wordScores: [scored('the', 0, { dp: 'omission' }), scored('cat', 0, { dp: 'omission' })],
       }),
-    ).toEqual({ earned: 0, wordCount: 0, syllableCount: 0 })
+    ).toEqual({ earned: 0, factor: 1, wordCount: 0, syllableCount: 0 })
   })
 
   it('⭐ 没有逐词分（老数据 / 引擎没给词表）：按原句词的音节数 × 句子得分/10 兜底', () => {
     const r = readingPointsOf({
       score: 80,
       refText: 'the cat',
+      difficulty: 'C2',
       articleWords: [word('the', ['the']), word('cat', ['cat'])],
       wordScores: null,
     })
-    expect(r).toEqual({ earned: 16, wordCount: 2, syllableCount: 2 })
+    expect(r).toEqual({ earned: 16, factor: 1, wordCount: 2, syllableCount: 2 })
   })
 
   it('⭐ 每一次确认都给：同样的分不因新句 / 重读 / 破前高而不同；0 分 = 0', () => {
-    const base = { refText: 'the', articleWords: [word('the', ['the'])], wordScores: [scored('the', 77, { syllables: 1 })] }
+    const base = {
+      refText: 'the',
+      difficulty: 'C2' as const,
+      articleWords: [word('the', ['the'])],
+      wordScores: [scored('the', 77, { syllables: 1 })],
+    }
     expect(readingPointsOf({ ...base, score: 77 }).earned).toBe(8)
     expect(
       readingPointsOf({ ...base, score: 0, wordScores: [scored('the', 0, { syllables: 1 })] }).earned,
@@ -145,6 +159,7 @@ describe('积分 · 朗读确认（prd §7.6a，用户 2026-12-29 定）', () =>
     expect(readingPointsOfWords([{ score: -5, syllableCount: 2 }]).earned).toBe(0)
     expect(readingPointsOfWords([{ score: 90, syllableCount: 0 }])).toEqual({
       earned: 0,
+      factor: 1,
       wordCount: 0,
       syllableCount: 0,
     })
@@ -152,9 +167,29 @@ describe('积分 · 朗读确认（prd §7.6a，用户 2026-12-29 定）', () =>
       readingPointsOf({
         score: 80,
         refText: 'the cat the',
+        difficulty: 'C2',
         articleWords: [word('the', ['the']), word('cat', ['cat']), word('the', ['the'])],
       }),
-    ).toEqual({ earned: 24, wordCount: 3, syllableCount: 3 })
+    ).toEqual({ earned: 24, factor: 1, wordCount: 3, syllableCount: 3 })
+  })
+
+  it('⭐ 难度系数 A1=0.55 / A2=0.6 / B1=0.75 / B2=0.8 / C1=0.95 / C2=1；缺失按 A1', () => {
+    const base = {
+      score: 100,
+      refText: 'the cat',
+      articleWords: [word('the', ['the'], 1), word('cat', ['cat'], 1)],
+      wordScores: [scored('the', 100, { syllables: 1 }), scored('cat', 100, { syllables: 1 })],
+    }
+    expect(
+      (['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const).map(
+        (difficulty) => readingPointsOf({ ...base, difficulty }).earned,
+      ),
+    ).toEqual([11, 12, 15, 16, 19, 20])
+    expect(readingPointsOf({ ...base, difficulty: null })).toMatchObject({ earned: 11, factor: 0.55 })
+    expect(readingPointsOf({ ...base, difficulty: 'Z9' as never })).toMatchObject({
+      earned: 11,
+      factor: 0.55,
+    })
   })
 })
 

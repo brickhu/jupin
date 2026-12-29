@@ -4,6 +4,7 @@ import {
   ENERGY_DAILY_FLOOR,
   cookieAwardOf,
   cookiesForEnergyRefill,
+  difficultyFactorOf,
   type ArticleLevel,
   type CookieAward,
   type CookieAwardView,
@@ -66,16 +67,19 @@ export interface CookieComputation extends CookieAward {
  *
  * ⚠️ 只在**打分成功**时才走到这里：读不出来的录音不该给饼干
  *    （「我明明没读成功，怎么算我攻克了」）。
- * ⚠️ 用户 2026-12-29 定：基础 = round(本次句子得分 × 0.1)，最终 = 基础 × 是否最佳战绩；
- *    难度 / 连战 / 名次 / 单词数都不参与（连战奖励另行设计）。
+ * ⚠️ 用户 2026-12-30 定：基础 = round(本次句子得分 × 0.1 × 难度系数)，
+ *    最终 = 基础 × 是否最佳战绩；难度系数走 @jushuo/shared 的难度系数表（缺失按 A1=0.55）。
+ *    连战 / 名次 / 单词数不参与（连战奖励另行设计）。
  */
 export function computeCookies(input: {
   score: number
   highestInSentence: number | null
+  difficulty?: ArticleLevel | null
 }): CookieComputation {
   const award = cookieAwardOf({
     score: input.score,
     bestInSentence: input.highestInSentence,
+    difficulty: input.difficulty,
   })
 
   return {
@@ -85,6 +89,8 @@ export function computeCookies(input: {
       bestInSentence: input.highestInSentence,
       base: award.base,
       isBest: award.isBest,
+      difficulty: input.difficulty ?? null,
+      factor: difficultyFactorOf(input.difficulty),
     },
   }
 }

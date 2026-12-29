@@ -1105,7 +1105,7 @@ Page({
    *    · 固定顺序：排名 → 饼干 → 积分 → 连战
    *    · 排名：**位于第一屏、每次确认必弹**；名次 / 人数来自确认后实时拉取的用户最佳战绩排名
    *    · 饼干：本把真的发了饼干（新句 / 严格超越前高）⇒ 饼干屏
-   *    · 积分：每一次确认的成绩都会按 得分 × 难度系数 发积分（prd §7.6a）⇒ 有积分就弹积分屏
+   *    · 积分：每一次确认的成绩都会按 逐词得分 × 音节数 × 难度系数 发积分（prd §7.6a）⇒ 有积分就弹积分屏
    *    · 连战：这一笔是「今天已计入的首次连战」（服务端 streak.readToday 且前端快照 streakDone=false）⇒ 连战屏
    *    · 每屏的配色 / 场景 / 文案来自 cookieFlowStep / pointsFlowStep / rankFlowStep 与这里；
    *      cursor 原样显示 `第 N 步`（不传总步数），actionKey 沿用 step.key（rank / cookie / points / streak）

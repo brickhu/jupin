@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm'
-import { dayKey } from '@jushuo/shared'
+import { dayKey, readingPointsOf } from '@jushuo/shared'
 
 import { db, type Executor } from '../db'
 import { submissions, users } from '../db/schema'
@@ -7,7 +7,7 @@ import type { CookieAward, ReadingPointsAward } from '@jushuo/shared'
 
 import { computeCookies, highestInSentence } from './cookies'
 import { POINT_REASON, grantPoints } from './points'
-import { computeReadingPointsOf, parseWordScoresOf } from './reading-points'
+import { parseWordScoresOf, readArticleScoringContextOf } from './reading-points'
 import { recordReadIn } from './streak'
 import { countedAsRecord } from './record-rule'
 
@@ -108,25 +108,29 @@ export async function settleIn(
   const read = await recordReadIn(database, userId, dayKey(row.createdAt))
 
   // ---- ② 饼干 / 积分：历史最好分**排除本次提交**；逐词分按原句词位对齐 ----
-  const [bestSentence, points] = await Promise.all([
+  const [bestSentence, scoring] = await Promise.all([
     highestInSentence(userId, row.articleId, submissionId, database),
-    computeReadingPointsOf({
-      score,
-      articleId: row.articleId,
-      wordScores: parseWordScoresOf(row.wordScores),
-    }, database),
+    readArticleScoringContextOf(row.articleId, database),
   ])
+  const points = readingPointsOf({
+    score,
+    refText: scoring.text,
+    articleWords: scoring.words,
+    wordScores: parseWordScoresOf(row.wordScores),
+    difficulty: scoring.difficulty,
+  })
   /**
-   * ⭐ 饼干（用户 2026-12-29 定）：`round(本次句子得分 × 0.01)` 为基础，
-   *    只有新句首次 / 重读严格超过前高（最佳战绩）才发；难度 / 连战 / 名次 / 单词数都不参与。
+   * ⭐ 饼干（用户 2026-12-30 定）：`round(本次句子得分 × 0.1 × 难度系数)` 为基础，
+   *    只有新句首次 / 重读严格超过前高（最佳战绩）才发；连战 / 名次 / 单词数不参与。
    */
   const cookies = computeCookies({
     score,
     highestInSentence: bestSentence,
+    difficulty: scoring.difficulty,
   })
   /**
-   * ⭐ 积分（prd §7.6a）：每一次确认的朗读都给 `round(Σ 单词得分/10 × 音节数)`——
-   *    不分新句 / 重读 / 是否破前高；不再看句子难度（公式见 shared/points.ts）。
+   * ⭐ 积分（prd §7.6a，用户 2026-12-30 定）：
+   *    `round(Σ 单词得分/10 × 音节数 × 难度系数)`——每次确认都给，不分新句 / 重读 / 是否破前高。
    */
 
   // ---- ③ 落库（调用方事务里，一次性、带守卫）----

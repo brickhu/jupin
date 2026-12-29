@@ -19,8 +19,9 @@ const CLIENT = read('../../../miniprogram/src/lib/api/client.ts')
 /** 积分：只增不减的参与累积（prd §7.6a，用户 2026-12-23 定） */
 describe('积分 · 记账与结算（规则见 shared/points.ts 的纯函数与单测）', () => {
   it('⭐ settle 按逐词得分 × 音节数算积分并落快照，同一事务里入账；幂等键是提交 id', () => {
-    expect(SETTLE).toContain('computeReadingPointsOf({')
+    expect(SETTLE).toContain('readingPointsOf({')
     expect(SETTLE).toContain('wordScores: parseWordScoresOf(row.wordScores)')
+    expect(SETTLE).toContain('difficulty: scoring.difficulty')
     expect(SETTLE).not.toContain('readingPointsOf({ score, difficulty')
     expect(SETTLE).toContain('pointsEarned: points.earned')
     expect(SETTLE).not.toContain('pointsMeta')
@@ -98,10 +99,10 @@ describe('背单词积分化 + 连战无一次性里程碑', () => {
     expect(COOKIES_SERVER).not.toContain('vocab_review_session')
   })
 
-  it('⭐ 饼干不再有连战加成 / 难度系数；7 天一次性里程碑（200 块）也不存在', () => {
+  it('⭐ 饼干计入统一的难度系数，但不再有连战加成 / 7 天一次性里程碑', () => {
     expect(SETTLE).toContain('const cookies = computeCookies({')
     expect(SETTLE).toContain('highestInSentence: bestSentence')
-    expect(SETTLE).not.toContain('difficulty: traits.difficulty')
+    expect(SETTLE).toContain('difficulty: scoring.difficulty')
     expect(SETTLE).not.toContain('streakBonus')
     expect(SETTLE).not.toContain('streakMilestoneOf')
     expect(SETTLE).not.toContain('cookiesWithMilestone')

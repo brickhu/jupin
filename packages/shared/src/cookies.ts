@@ -1,4 +1,6 @@
 import { COOKIE_RECHARGE } from './constants/index'
+import { difficultyFactorOf } from './difficulty-factor'
+import type { ArticleLevel } from './types/content'
 
 /**
  * ⭐ 饼干（🍪）—— **奖励 + 可花的虚拟货币**；「只增不减的累计进度」归积分（见 shared/points.ts）。
@@ -11,9 +13,9 @@ import { COOKIE_RECHARGE } from './constants/index'
  *
  * ⭐ 现行发放（用户 2026-12-29 定，prd §7.6）：
  *    · 只有**新句首次确认**或**重读严格超过自己在这句的前高**才发
- *    · 基础 = round(本次句子得分 × 0.1)（0–10；≥5 分开始有 1 块，满分 10 块）
+ *    · 基础 = round(本次句子得分 × 0.1 × 难度系数)（0–10；≥5 分开始有 1 块，满分 10 块）
  *    · 最终 = 基础 × (本次是最佳战绩 ? 1 : 0)
- *    ⚠️ 难度系数、连战加成、单次封顶 20 都已取消；连战奖励另行设计（prd §7.6）。
+ *    ⚠️ 连战加成、单次封顶 20 已取消；难度系数统一取 shared/difficulty-factor（用户 2026-12-30 定）。
  */
 
 /** ⭐ 分数的最小步长（一位小数）—— 所有"还差多少分"的计算都以它为粒度 */
@@ -81,9 +83,10 @@ export function cookieRechargePriceFen(
 }
 
 /**
- * ⭐ **跟读上榜奖励的系数**（用户 2026-12-29 定）：`round(本次句子得分 × 0.1)`。
- *    句子得分 0–100 ⇒ 0–10；≥5 分开始有 1 块，满分 10 块。
- *    ⚠️ 不再有难度系数 / 连战加成 / 单次封顶 20（基础本身最大就是 10）。
+ * ⭐ **跟读上榜奖励的系数**（用户 2026-12-30 定）：
+ *    `round(本次句子得分 × 0.1 × 难度系数)`。
+ *    句子得分 0–100 ⇒ 0–10；≥5 分开始有 1 块，满分 10 块（C2=1 时封顶 10）。
+ *    ⚠️ 难度系数见 shared/difficulty-factor；连战加成 / 单次封顶 20 已取消。
  */
 export const COOKIE_BEST_SCORE_FACTOR = 0.1
 
@@ -92,12 +95,14 @@ export interface CookieAwardInput {
   score: number
   /** 我在这句上的历史最好分（**本次之前**）；null / 0 = 还没读过这句 */
   bestInSentence: number | null | undefined
+  /** 句子难度；缺失/无法识别按 A1=0.55 兜底 */
+  difficulty?: ArticleLevel | string | null
 }
 
 export interface CookieAward {
   /** ⭐ 这一把赚到的饼干（0 = 没有新增） */
   earned: number
-  /** ⭐ 基础（是否最佳战绩之前）= round(本次句子得分 × 0.1)，0–10 */
+  /** ⭐ 基础（是否最佳战绩之前）= round(本次句子得分 × 0.1 × 难度系数)，0–10 */
   base: number
   /** 本次是否是最佳战绩（新句首次，或严格超过自己的前高）—— 决定发不发 */
   isBest: boolean
@@ -105,10 +110,10 @@ export interface CookieAward {
 
 /**
  * ⭐⭐ **一次结算能拿多少饼干**（用户 2026-12-29 定）：
- *   · 基础 = `round(本次句子得分 × 0.1)`（0–10：≥5 分开始有 1 块，满分 10 块）
+ *   · 基础 = `round(本次句子得分 × 0.1 × 难度系数)`（0–10：≥5 分开始有 1 块，满分 10 块）
  *   · 最终 = 基础 × (本次是最佳战绩 ? 1 : 0)
  *   · 新句首次确认是最佳战绩；重读必须**严格超过**自己在这句的已确认前高（追平 / 退步不发）。
- *   ⚠️ 难度、连战、排名、单词数都不再参与；连战奖励另行设计（本次不实现）。
+ *   ⚠️ 难度系数见 shared/difficulty-factor（缺失按 A1=0.55）；连战、排名、单词数不参与。
  */
 export function cookieAwardOf(input: CookieAwardInput): CookieAward {
   const best = Number.isFinite(input.bestInSentence ?? NaN)
@@ -118,7 +123,7 @@ export function cookieAwardOf(input: CookieAwardInput): CookieAward {
   /** ⚠️ 引擎分是 0–100；夹一下，避免脏数据/越界输入把基础推过 10 */
   const score = Math.min(100, Math.max(0, Number(input.score) || 0))
   const isBest = isNew || score > best
-  const base = Math.round(score * COOKIE_BEST_SCORE_FACTOR)
+  const base = Math.round(score * COOKIE_BEST_SCORE_FACTOR * difficultyFactorOf(input.difficulty))
   const earned = isBest ? base : 0
   return { earned, base, isBest }
 }
