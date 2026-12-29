@@ -18,6 +18,7 @@
 
 
 /** 读当前授权状态（异步接口，老基础库也只有这一个）：true/false/undefined 三态 */
+import { COPY } from '../copy/zh-CN'
 function micAuthState(): Promise<'granted' | 'denied' | 'unasked'> {
   return new Promise((resolve) => {
     try {
@@ -52,10 +53,10 @@ function authorizeMic(): Promise<boolean> {
 function guideToSetting(): void {
   try {
     wx.showModal({
-      title: '需要麦克风权限',
-      content: '朗读要有声音才能评分。请在设置里打开「麦克风」后重试。',
-      confirmText: '去设置',
-      cancelText: '算了',
+      title: COPY.messages.lib.mic.guideToSettingTitle,
+      content: COPY.messages.lib.mic.guideToSettingContent,
+      confirmText: COPY.messages.lib.mic.guideToSettingConfirmText,
+      cancelText: COPY.messages.lib.mic.guideToSettingCancelText,
       success: (res) => {
         if (!res.confirm) return
         try {

@@ -11,6 +11,7 @@
  *    历史上会失败（基础库 3.7.1 才修）⇒ 那时才退到 `toDataURL` + 自己写文件。
  */
 import type { ShareCanvasContext, ShareCanvasImage, ShareCanvasNode } from './share-card-canvas'
+import { COPY } from '../copy/zh-CN'
 
 export interface OffscreenCanvasLike {
   width: number
@@ -46,7 +47,7 @@ export function writeBase64(filePath: string, base64: string): Promise<void> {
       data: base64,
       encoding: 'base64',
       success: () => resolve(),
-      fail: (e) => reject(new Error(e?.errMsg || '卡片写入失败')),
+      fail: (e) => reject(new Error(e?.errMsg || COPY.messages.lib.canvasCardExport.fail)),
     })
   })
 }
@@ -61,7 +62,7 @@ function statSize(filePath: string): Promise<number> {
         const first = Array.isArray(stats) ? stats[0] : stats
         resolve(Number(first?.size) || 0)
       },
-      fail: (e) => reject(new Error(e?.errMsg || '读不到卡片文件')),
+      fail: (e) => reject(new Error(e?.errMsg || COPY.messages.lib.canvasCardExport.fail2)),
     })
   })
 }
@@ -72,7 +73,7 @@ function imageSize(src: string): Promise<{ width: number; height: number }> {
     wx.getImageInfo({
       src,
       success: (r) => resolve({ width: Number(r.width) || 0, height: Number(r.height) || 0 }),
-      fail: (e) => reject(new Error(e?.errMsg || '卡片图片解不开')),
+      fail: (e) => reject(new Error(e?.errMsg || COPY.messages.lib.canvasCardExport.fail3)),
     })
   })
 }
@@ -115,7 +116,7 @@ export async function exportOffscreenCard(job: CardExportJob, presetCanvas?: Off
       width: job.width,
       height: job.height,
     }) as unknown as OffscreenCanvasLike)
-  if (!canvas?.getContext) throw new Error(presetCanvas ? '页面分享画布不可用' : '离屏画布创建失败')
+  if (!canvas?.getContext) throw new Error(presetCanvas ? COPY.messages.lib.canvasCardExport.exportOffscreenCard : COPY.messages.lib.canvasCardExport.exportOffscreenCard2)
   canvas.width = job.width
   canvas.height = job.height
 
@@ -135,10 +136,10 @@ export async function exportOffscreenCard(job: CardExportJob, presetCanvas?: Off
   const dataUrl = canvas.toDataURL('image/jpeg', 1)
   const at = String(dataUrl ?? '').indexOf(',')
   const base64 = at >= 0 ? dataUrl.slice(at + 1) : ''
-  if (!base64) throw new Error('离屏画布导出为空')
+  if (!base64) throw new Error(COPY.messages.lib.canvasCardExport.exportOffscreenCard3)
 
   const filePath = await job.fallbackFile(base64)
-  if (!(await verify(filePath))) throw new Error('卡片导出为空（图片解不开）')
+  if (!(await verify(filePath))) throw new Error(COPY.messages.lib.canvasCardExport.exportOffscreenCard4)
   console.info('[share] ' + job.label + ' 导出（兜底）：' + filePath)
   return filePath
 }

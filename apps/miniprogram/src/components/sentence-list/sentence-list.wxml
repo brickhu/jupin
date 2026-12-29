@@ -21,7 +21,7 @@
   <view wx:if="{{rows.length === 0 && error}}" class="card p-5">
     <text class="text-sm text-error block leading-[1.6]">{{error}}</text>
     <view class="mt-3 rounded-[12rpx] bg-page-1 py-2" bindtap="onRetry">
-      <text class="text-sm text-page-on block text-center">重试</text>
+      <text class="text-sm text-page-on block text-center">{{copy.retry}}</text>
     </view>
   </view>
 
@@ -40,7 +40,7 @@
     <view wx:if="{{error}}" class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-xs p-[20rpx] mb-[20rpx] flex items-center"
           bindtap="onRetry">
       <text class="text-xs text-error leading-[1.6] flex-1">{{error}}</text>
-      <text class="text-xs text-accent ml-2 shrink-0">重试</text>
+      <text class="text-xs text-accent ml-2 shrink-0">{{copy.retry}}</text>
     </view>
 
     <!-- ⭐ 一张卡 = 一句：主题底色 + 原文 + 译文 +（可选）右上角取消收藏 -->
@@ -63,9 +63,9 @@
 
     <!-- 底部状态：加载中 / 还能上拉 / 到底了 —— 三种只画一种 -->
     <view class="sl-foot text-center pt-3">
-      <text wx:if="{{loading}}" class="text-xs text-page-on/65">正在加载…</text>
-      <text wx:elif="{{more}}" class="text-xs text-page-on/65">上拉加载更多</text>
-      <text wx:else class="text-xs text-page-on/65">没有更多了</text>
+      <text wx:if="{{loading}}" class="text-xs text-page-on/65">{{copy.loadingEllipsis}}</text>
+      <text wx:elif="{{more}}" class="text-xs text-page-on/65">{{copy.pullUpMore}}</text>
+      <text wx:else class="text-xs text-page-on/65">{{copy.noMore}}</text>
     </view>
   </block>
 

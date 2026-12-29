@@ -15,6 +15,7 @@
  */
 
 import { ARTICLE_ID_LENGTH } from '@jushuo/shared'
+import { COPY } from '../copy/zh-CN'
 
 const PREFIX = 'quote-card-'
 const SUFFIX = '.jpg'
@@ -124,9 +125,9 @@ export function pruneQuoteCardFiles(now: number = Date.now()): void {
 export function writeQuoteCardFile(articleId: string, base64: string): string {
   const id = String(articleId ?? '').trim()
   /** ⚠️ 文件名只能用句子 id（16 位十六进制）—— 挡住任何路径拼接 */
-  if (!new RegExp('^[0-9a-f]{' + ARTICLE_ID_LENGTH + '}$').test(id)) throw new Error('句子 id 不合法，写不了卡片')
+  if (!new RegExp('^[0-9a-f]{' + ARTICLE_ID_LENGTH + '}$').test(id)) throw new Error(COPY.messages.lib.shareCardFiles.writeQuoteCardFile)
   const dir = dirPath()
-  if (!dir) throw new Error('本地目录不可用，写不了卡片')
+  if (!dir) throw new Error(COPY.messages.lib.shareCardFiles.writeQuoteCardFile2)
   const path = dir + '/' + PREFIX + id + SUFFIX
   unlinkQuiet(path)
   fs().writeFileSync(path, base64, 'base64')

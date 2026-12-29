@@ -11,6 +11,7 @@
 import { ARTICLE_ID_LENGTH } from '@jushuo/shared'
 
 import { fetchArticleWxacode, fetchParticipationWxacode } from './api/client'
+import { COPY } from '../copy/zh-CN'
 
 const cache = new Map<string, string>()
 /** 金句卡的码单独一张表：键是 `article:<id>`，与战绩卡的参与 id 不会撞 */
@@ -23,7 +24,7 @@ function writeBase64(filePath: string, base64: string): Promise<void> {
       data: base64,
       encoding: 'base64',
       success: () => resolve(),
-      fail: (err) => reject(new Error(err?.errMsg || '小程序码写入失败')),
+      fail: (err) => reject(new Error(err?.errMsg || COPY.messages.lib.shareQr.fail)),
     })
   })
 }
@@ -34,7 +35,7 @@ function writeBase64(filePath: string, base64: string): Promise<void> {
  */
 export async function ensureShareQrFile(participationId: string, audio = false): Promise<string> {
   const id = String(participationId ?? '').trim()
-  if (!id) throw new Error('这条战绩没有地址，生成不了小程序码')
+  if (!id) throw new Error(COPY.messages.lib.shareQr.ensureShareQrFile)
   /** ⚠️ 缓存键 = id + 是否带语音 + 透明底版本：两种码是两张不同的图 */
   const key = id + (audio ? ':audio' : ':plain') + ':hyaline'
   const hit = cache.get(key)
@@ -49,7 +50,7 @@ export async function ensureShareQrFile(participationId: string, audio = false):
   }
 
   const { base64 } = await fetchParticipationWxacode(id, audio)
-  if (!base64) throw new Error('小程序码是空的')
+  if (!base64) throw new Error(COPY.messages.common.wxacodeEmpty)
   const filePath = wx.env.USER_DATA_PATH + '/share-qr-' + id + (audio ? '-audio' : '') + '.png'
   await writeBase64(filePath, base64)
   cache.set(key, filePath)
@@ -65,7 +66,7 @@ export async function ensureShareQrFile(participationId: string, audio = false):
 export async function ensureArticleQrFile(articleId: string): Promise<string> {
   const id = String(articleId ?? '').trim()
   /** ⚠️ 文件名只用句子 id（16 位十六进制），不含用户输入 —— 没有路径拼接风险 */
-  if (!new RegExp('^[0-9a-f]{' + ARTICLE_ID_LENGTH + '}$').test(id)) throw new Error('这一句没有地址，生成不了小程序码')
+  if (!new RegExp('^[0-9a-f]{' + ARTICLE_ID_LENGTH + '}$').test(id)) throw new Error(COPY.messages.lib.shareQr.ensureArticleQrFile)
 
   const key = 'article:' + id
   const hit = articleCache.get(key)
@@ -79,7 +80,7 @@ export async function ensureArticleQrFile(articleId: string): Promise<string> {
   }
 
   const { base64 } = await fetchArticleWxacode(id)
-  if (!base64) throw new Error('小程序码是空的')
+  if (!base64) throw new Error(COPY.messages.common.wxacodeEmpty)
   const filePath = wx.env.USER_DATA_PATH + '/share-qr-article-' + id + '.png'
   await writeBase64(filePath, base64)
   articleCache.set(key, filePath)

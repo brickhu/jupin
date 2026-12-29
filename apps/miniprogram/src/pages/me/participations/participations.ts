@@ -7,6 +7,7 @@ import { renderWordColors } from '../../../lib/word-colors'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { backToHome } from '../../../lib/route'
 import * as me from '../../../lib/store'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 「参与场次」—— 我在哪些句子上参与过，最近参与的排前面。
@@ -65,10 +66,10 @@ function toRow(r: ParticipationRecord): Row {
       ? partsView.map((v) => ({ label: v.label, pct: Math.round(v.pct) }))
       : d
         ? [
-            { label: '准确度', pct: pctOf(d.accuracy) },
-            { label: '流利度', pct: pctOf(d.fluency) },
-            { label: '标准度', pct: pctOf(d.standard) },
-            { label: '完整度', pct: pctOf(d.integrity) },
+            { label: COPY.messages.pages.meParticipations.toRowLabel, pct: pctOf(d.accuracy) },
+            { label: COPY.messages.pages.meParticipations.toRowLabel2, pct: pctOf(d.fluency) },
+            { label: COPY.messages.pages.meParticipations.toRowLabel3, pct: pctOf(d.standard) },
+            { label: COPY.messages.pages.meParticipations.toRowLabel4, pct: pctOf(d.integrity) },
           ]
         : []
   const text = r.text ?? r.words.map((w) => w.text).join(' ')
@@ -106,6 +107,7 @@ function toRow(r: ParticipationRecord): Row {
 
 Page({
   data: {
+    copy: COPY.pages.meParticipations,
     navTop: 0,
     loading: true,
     error: '',
@@ -146,7 +148,7 @@ Page({
       this.setData({ loading: false, rows, empty: rows.length === 0 })
     } catch (err) {
       // ⚠️ 失败时保留已有列表 —— 拉不到新的不该把已经看到的内容也清掉
-      this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
     }
   },
 
@@ -156,7 +158,7 @@ Page({
 
   /** 录音取不到 / 播放失败 —— 组件只抛事实，怎么说是这一页的事 */
   onAudioError(e: WechatMiniprogram.CustomEvent<{ message?: string }>) {
-    wx.showToast({ title: e.detail?.message || '播放失败', icon: 'none' })
+    wx.showToast({ title: e.detail?.message || COPY.messages.common.playFailed, icon: 'none' })
   },
 
   /**

@@ -28,6 +28,7 @@ export const TROPHY_BG = '#8A38F5'
 export const TROPHY_FG = '#FFF3D8'
 import { beatenPercentOf } from './check-tip'
 import { energyPassExpireText } from '@jushuo/shared'
+import { COPY } from '../copy/zh-CN'
 
 export interface FlowStepTheme {
   /** 页面底色（CSS 颜色，可含 var()） */
@@ -91,7 +92,7 @@ export const THEME_MS = 420
  */
 export const MIN_CONFIRM_DELAY_MS = 200
 
-export const DEFAULT_CONFIRM_TEXT = '我知道了'
+export const DEFAULT_CONFIRM_TEXT = COPY.messages.common.iGotIt
 export const DEFAULT_THEME_BG = 'var(--colors-page-1)'
 export const DEFAULT_THEME_FG = 'var(--colors-page-on, #111111)'
 
@@ -136,16 +137,16 @@ export function emptyFlowStepView(): FlowStepView {
 
 /** 必填项 / 场景名 —— 这些都不会报错，只会静默画不出来 */
 export function flowStepWarnings(steps: unknown): string[] {
-  if (!Array.isArray(steps) || steps.length === 0) return ['steps 为空：至少需要一步']
+  if (!Array.isArray(steps) || steps.length === 0) return [COPY.messages.lib.flashiesSteps.flowStepWarnings]
   const out: string[] = []
   steps.forEach((raw, i) => {
     const n = i + 1
     const step = asRecord(raw)
-    if (!text(step.title)) out.push(`第 ${n} 步缺 title（必填）`)
+    if (!text(step.title)) out.push(`${COPY.messages.common.ordinalPrefixSpace}${n}${COPY.messages.lib.flashiesSteps.flowStepWarnings2}`)
     const scene = text(step.scene)
-    if (!scene) out.push(`第 ${n} 步缺 scene（必填：cookie / trophy / flame / infinity）`)
+    if (!scene) out.push(`${COPY.messages.common.ordinalPrefixSpace}${n}${COPY.messages.lib.flashiesSteps.flowStepWarnings3}`)
     if (typeof asRecord(step.confirm).callback === 'function') {
-      out.push(`第 ${n} 步的 confirm.callback 会被丢掉（steps 过 WXML 数据层会序列化）—— 回调请用 bind:confirm`)
+      out.push(`${COPY.messages.common.ordinalPrefixSpace}${n}${COPY.messages.lib.flashiesSteps.flowStepWarnings4}`)
     }
   })
   return out
@@ -196,8 +197,8 @@ export const COOKIE_FG = '#000000'
 export function cookieFlowStep(earned: number): FlowStep {
   return {
     key: 'cookie',
-    title: '饼干+' + Math.max(0, Math.floor(Number(earned) || 0)),
-    content: '饼干可以补充能量及连战天数',
+    title: COPY.messages.lib.flashiesSteps.cookieFlowStep + Math.max(0, Math.floor(Number(earned) || 0)),
+    content: COPY.messages.lib.flashiesSteps.cookieFlowStepContent,
     /** ⭐ 饼干整屏青绿底黑字；场景：flashies-three 的 cookie（220ms 到账音） */
     theme: { bg: COOKIE_BG, fg: COOKIE_FG },
     scene: 'cookie',
@@ -222,11 +223,11 @@ export function pointsFlowStep(points: number, total?: number): FlowStep {
   const earned = Math.max(0, Math.floor(Number(points) || 0))
   const totalNum = Number(total)
   const content = total !== undefined && Number.isFinite(totalNum)
-    ? '您的总积分已更新为' + Math.max(0, Math.floor(totalNum))
-    : '每次确认成绩都会累积，只增不减'
+    ? COPY.messages.lib.flashiesSteps.pointsFlowStep + Math.max(0, Math.floor(totalNum))
+    : COPY.messages.lib.flashiesSteps.pointsFlowStep2
   return {
     key: 'points',
-    title: '积分+' + earned,
+    title: COPY.messages.lib.flashiesSteps.pointsFlowStep3 + earned,
     content,
     theme: { bg: POINTS_BG, fg: POINTS_FG },
     scene: 'points',
@@ -240,7 +241,7 @@ export const INFINITE_ENERGY_FG = '#FFF5E8'
 /**
  * ⭐ **无限能量到账那一步**（能量页购买成功 / ui-kit 测试入口共用一份）。
  *
- * ⚠️ 文案只在这里：title 固定「无限能量激活」（用户 2026-12-18 简化），content 是服务端给的
+ * ⚠️ 文案在 `copy/zh-CN.ts`：title 固定「无限能量激活」（用户 2026-12-18 简化），content 是服务端给的
  *    `energyInfiniteUntil` 经 `energyPassExpireText` 的「N年N月N日NN:NN失效」。
  *    不要传 undefined —— 传空串时 flash 只显示标题，不编一个假日期。
  * ⚠️ scene = 'infinity'（玻璃 ∞ + 红蓝流动渐变；入场 110ms 液体流过管道音效）。
@@ -248,10 +249,10 @@ export const INFINITE_ENERGY_FG = '#FFF5E8'
 export function infiniteEnergyFlashStep(until: string | null | undefined): FlowStep {
   return {
     key: 'infinity',
-    title: '无限能量激活',
+    title: COPY.messages.lib.flashiesSteps.infiniteEnergyFlashStepTitle,
     content: energyPassExpireText(until),
     theme: { bg: INFINITE_ENERGY_BG, fg: INFINITE_ENERGY_FG },
-    confirm: { text: '我知道了' },
+    confirm: { text: COPY.messages.common.iGotIt },
     scene: 'infinity',
   }
 }
@@ -271,11 +272,11 @@ function rankMessageOf(rank: unknown, participantCount: unknown): { title: strin
   const pct = beatenPercentOf(r, n)
   if (pct === null) return null
   let content: string
-  if (n === 1) content = '你是第一个挑战者'
-  else if (r === n) content = '这次你垫底啦，建议重读！'
-  else if (r <= n / 2) content = '厉害，你打败了' + pct + '%的读友'
-  else content = '不错啊，你打败了' + (n - r) + '个读友'
-  return { title: '位列第' + r, content }
+  if (n === 1) content = COPY.messages.lib.flashiesSteps.rankMessageOf
+  else if (r === n) content = COPY.messages.lib.flashiesSteps.rankMessageOf2
+  else if (r <= n / 2) content = COPY.messages.lib.flashiesSteps.rankMessageOf3 + pct + COPY.messages.lib.flashiesSteps.rankMessageOf4
+  else content = COPY.messages.lib.flashiesSteps.rankMessageOf5 + (n - r) + COPY.messages.lib.flashiesSteps.rankMessageOf6
+  return { title: COPY.messages.common.rankedPrefix + r, content }
 }
 
 /** 排名提示 · 奖杯场景（深紫底 + 暖白；语音确认流程的唯一排名步骤） */

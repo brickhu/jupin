@@ -35,8 +35,8 @@ describe('词典查看组件', () => {
   })
 
   it('底部按钮两态：加入 / 从生词本移除，放 half-screen footer 槽', () => {
-    expect(WXML).toContain('加入生词本')
-    expect(WXML).toContain('从生词本移除')
+    expect(WXML).toContain('copy.addToVocab')
+    expect(WXML).toContain('copy.removeFromVocab')
     expect(WXML).toContain('<view slot="footer">')
     expect(WXML).not.toContain('linear-gradient(to bottom, transparent, var(--colors-page-1) 40%)')
     expect(WXML).not.toContain('h-[260rpx]')
@@ -67,7 +67,7 @@ describe('词典查看组件', () => {
   })
 
   it('加载期间底部按钮还在 footer 槽里，文案置灰 disabled', () => {
-    expect(WXML).toContain("loading ? '加载中…'")
+    expect(WXML).toContain('loading ? copy.loading')
     expect(WXML).toContain('loading || !addable')
     expect(WXML).not.toContain('bottom:calc(208rpx')
     expect(TS).toContain('this.data.loading')

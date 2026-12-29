@@ -55,7 +55,7 @@
           <block wx:if="{{index === cur && sentenceError}}">
             <text class="text-md opacity-70 mb-3">{{sentenceError}}</text>
             <view style="--btn-bg:currentColor;--btn-fg:currentColor">
-              <ui-button size="sm" variant="glass" roundness="full" bind:press="onRetrySentence"><text class="text-sm">重试</text></ui-button>
+              <ui-button size="sm" variant="glass" roundness="full" bind:press="onRetrySentence"><text class="text-sm">{{copy.retry}}</text></ui-button>
             </view>
           </block>
           <!-- 与 boot-overlay / page-loading 同一颗 spinner（尺寸见 components/page-loading） -->
@@ -94,8 +94,8 @@
             <view class="flex items-center gap-2 px-[4rpx] mb-3">
               <text class="text-xl leading-[56rpx]">{{checkPraiseEmoji || '👍'}}</text>
               <text wx:if="{{checkPraiseText}}" class="text-[26rpx] leading-[36rpx] text-page-on/60">{{checkPraiseText}}</text>
-              <text wx:elif="{{checkAttemptNo > 0}}" class="text-[26rpx] leading-[36rpx] text-page-on/60">第{{checkAttemptNo}}次挑战</text>
-              <text wx:else class="text-[26rpx] leading-[36rpx] text-page-on/60">本次挑战</text>
+              <text wx:elif="{{checkAttemptNo > 0}}" class="text-[26rpx] leading-[36rpx] text-page-on/60">{{copy.attemptPrefix}}{{checkAttemptNo}}{{copy.attemptSuffix}}</text>
+              <text wx:else class="text-[26rpx] leading-[36rpx] text-page-on/60">{{copy.thisChallenge}}</text>
             </view>
             <score-panel score="{{checkScoreText}}" dims="{{checkDims}}" revealDelay="{{checkScoreDelayMs}}" />
           </view>
@@ -182,7 +182,7 @@
     <view class="w-full">
     <view wx:if="{{!dockReady}}" class="w-full h-104 rounded-full bg-[length:200%_100%] bg-[linear-gradient(90deg,rgba(19,19,17,0.06)_25%,rgba(19,19,17,0.12)_50%,rgba(19,19,17,0.06)_75%)] animate-dock-shimmer"></view>
     <view wx:elif="{{!dockJoined && !dockPendingText}}" class="w-full">
-      <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:mic" disabled="{{micChecking}}" bind:press="onRecord"><text class="font-medium">跟读金句，挑战上榜</text></ui-button>
+      <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:mic" disabled="{{micChecking}}" bind:press="onRecord"><text class="font-medium">{{copy.followChallengeSlogan}}</text></ui-button>
     </view>
     <!-- -- 给改代码的人 -- 上次出分后没确认（关掉小程序）⇒ 底部是这颗「待确认战绩」胶囊，点它回 confirm -->
     <view wx:elif="{{dockPendingText}}" class="w-full">
@@ -190,7 +190,7 @@
       <view class="w-full flex items-center justify-between">
         <view class="flex items-center">
           <ui-icon class="w-44 h-44 text-[length:44rpx] flex-none animate-dock-ai-breathe" name="local:ai" />
-          <text class="ml-2 text-sm opacity-50">待确认战绩：</text>
+          <text class="ml-2 text-sm opacity-50">{{copy.pendingResultPrefix}}</text>
           <text class="text-sm font-bold">{{dockPendingText}}</text>
         </view>
         <view class="flex items-center gap-[4rpx]">
@@ -206,7 +206,7 @@
           <view class="w-full flex items-center justify-between">
             <view class="flex items-center">
           <ui-icon class="text-[length:48rpx] text-success" name="local:checked" />
-          <text class="ml-2 text-sm opacity-50">最佳：</text>
+          <text class="ml-2 text-sm opacity-50">{{copy.bestPrefix}}</text>
           <view class="text-sm font-bold inline-flex items-end tabular-nums">
             <view wx:if="{{dockScore.h >= 0}}" class="inline-block h-[1em] overflow-hidden leading-none">
               <view class="flex flex-col leading-none will-change-transform transition-transform duration-[620ms] ease-[cubic-bezier(0.22,1,0.36,1)]" style="transform:translateY(-{{dockScore.h}}em)">
@@ -251,15 +251,15 @@
     <view class="flex items-center justify-center gap-1 mt-3 min-h-1n {{unreadCount > 0 ? 'text-accent animate-uv-blink' : 'opacity-50'}}"
           catchtap="onOpenNotifications">
       <ui-icon class="text-xs leading-none" name="local:alert" />
-      <text class="text-xs leading-tight">{{unreadCount}} 条未读</text>
+      <text class="text-xs leading-tight">{{unreadCount}} {{copy.unreadSuffix}}</text>
     </view>
     </view>
     </block>
     <block wx:elif="{{phase === 'recording'}}">
       <view class="w-full player-dock-stop">
-        <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:stop-fill" bind:press="onRecStop"><text class="font-medium">结束录音</text></ui-button>
+        <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:stop-fill" bind:press="onRecStop"><text class="font-medium">{{copy.stopRecording}}</text></ui-button>
       </view>
-      <text class="block min-h-1n mt-3 text-xs leading-tight opacity-50 text-center">录音中，朗读完句子自动结束</text>
+      <text class="block min-h-1n mt-3 text-xs leading-tight opacity-50 text-center">{{copy.recordingTip}}</text>
     </block>
     <block wx:elif="{{phase === 'recorded'}}">
       <view class="w-full flex items-center gap-3">
@@ -267,19 +267,19 @@
           <ui-button variant="glass" size="104rpx" roundness="full" onlyIcon icon="local:close" bind:press="onRecDiscard" />
         </view>
         <view class="flex-1 player-dock-submit">
-          <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:yes" bind:press="onRecSubmit"><text class="font-medium">提交检测口语</text></ui-button>
+          <ui-button variant="fill" size="104rpx" roundness="full" width="full" icon="local:yes" bind:press="onRecSubmit"><text class="font-medium">{{copy.submitCheck}}</text></ui-button>
         </view>
         <view class="flex-none">
           <ui-button variant="glass" size="104rpx" roundness="full" onlyIcon icon="local:mic" disabled="{{micChecking}}" bind:press="onRecRedo" />
         </view>
       </view>
-      <text class="block min-h-1n mt-3 text-xs leading-tight opacity-50 text-center">提交检测将消耗20%能量</text>
+      <text class="block min-h-1n mt-3 text-xs leading-tight opacity-50 text-center">{{copy.submitCheckEnergy}}</text>
     </block>
     <block wx:elif="{{phase === 'checking'}}">
       <view class="w-full player-dock-checking">
-        <ui-button variant="fill" size="104rpx" roundness="full" width="full" loading="{{true}}"><text class="text-sm">口语检测中...</text></ui-button>
+        <ui-button variant="fill" size="104rpx" roundness="full" width="full" loading="{{true}}"><text class="text-sm">{{copy.checking}}</text></ui-button>
       </view>
-      <text class="block min-h-1n mt-3 text-xs leading-tight opacity-50 text-center">本次检测消耗20%能量</text>
+      <text class="block min-h-1n mt-3 text-xs leading-tight opacity-50 text-center">{{copy.checkEnergyCost}}</text>
     </block>
     <block wx:elif="{{phase === 'confirm'}}">
       <!--
@@ -295,7 +295,7 @@
       <view class="w-full h-[2rpx] bg-page-on/15 mb-6"></view>
       <view class="w-full flex items-end justify-between gap-4">
         <view class="min-w-0 flex-1">
-          <text class="block text-xs leading-tight text-page-on/50">{{checkFirstEver ? '最佳战绩' : (checkIsUpdate ? '更新最佳战绩' : '保留最佳战绩')}}</text>
+          <text class="block text-xs leading-tight text-page-on/50">{{checkFirstEver ? copy.bestRecord : (checkIsUpdate ? copy.updateBest : copy.keepBest)}}</text>
           <view class="flex items-center gap-2 mt-[6rpx] tabular-nums">
             <block wx:if="{{checkFirstEver}}">
               <text class="block text-[44rpx] leading-[56rpx] {{checkScoreCls}}">{{checkScoreText}}</text>
@@ -330,7 +330,7 @@
   <view wx:if="{{audioError && phase === 'idle'}}"
         class="fixed left-[56rpx] right-[56rpx] bottom-[calc(160rpx_+_env(safe-area-inset-bottom))] z-[96] flex items-center gap-2 rounded-[20rpx] bg-[rgba(19,19,17,0.86)] text-primary-on py-2 px-3"
         bindtap="onAudioRetry">
-    <text class="text-xs font-medium">原声加载失败</text>
+    <text class="text-xs font-medium">{{copy.originalAudioFailed}}</text>
     <text class="truncate flex-1 opacity-70 text-xxs">{{audioError}}</text>
-    <text class="text-xs font-semibold underline">重试</text>
+    <text class="text-xs font-semibold underline">{{copy.retry}}</text>
   </view>

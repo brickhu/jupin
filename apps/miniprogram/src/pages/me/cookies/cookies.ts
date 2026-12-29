@@ -19,6 +19,7 @@ import { refreshMe } from '../../../lib/join'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { agoText } from '../../../lib/time'
 import { compactNumber } from '../../../lib/number-format'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 「我的饼干」—— **余额卡 + 流水**。
@@ -47,12 +48,12 @@ import { compactNumber } from '../../../lib/number-format'
  *    加一种 reason 不该逼着端侧发版（与能量页那条规矩一样）。
  */
 const REASON_TEXT: Record<string, string> = {
-  streak_makeup: '补签连战',
-  streak_repair: '修复连战',
-  exchange: '补充能量',
+  streak_makeup: COPY.messages.pages.meCookies.reasonTextStreakMakeup,
+  streak_repair: COPY.messages.pages.meCookies.reasonTextStreakRepair,
+  exchange: COPY.messages.common.replenishEnergy,
   /** ⭐ 微信虚拟货币「饼干」充值（1 元 = 100 饼干）到账 */
-  purchase: '充值',
-  admin: '运营调整',
+  purchase: COPY.messages.common.recharge,
+  admin: COPY.messages.common.operationsAdjustment,
 }
 
 /** 朗读得分的行：新句 / 重读 + 难度（「挑战新句 · A2」） */
@@ -60,7 +61,7 @@ function conquerLabel(item: CookieLedgerItem): string {
   /** ⭐ 难度已经是标签（A1..C2） */
   const lv = normalizeLevel(item.difficulty ?? null)
   const level = lv === null ? '' : ' · ' + lv
-  return (item.isNew === false ? '重读挑战' : '挑战新句') + level
+  return (item.isNew === false ? COPY.messages.pages.meCookies.conquerLabel : COPY.messages.pages.meCookies.conquerLabel2) + level
 }
 
 interface LedgerRow {
@@ -86,7 +87,7 @@ function toRow(item: CookieLedgerItem): LedgerRow {
   return {
     id: item.id,
     /** ⭐ 文案与设计稿对齐：挑战新句/重读挑战 + 难度；补签/换能量各自成词 */
-    label: item.reason === 'conquer' ? conquerLabel(item) : (REASON_TEXT[item.reason] ?? '奖励'),
+    label: item.reason === 'conquer' ? conquerLabel(item) : (REASON_TEXT[item.reason] ?? COPY.messages.common.reward),
     // ⚠️ 出账用**减号**（−，U+2212）而不是连字符：它和数字同宽，右对齐时才不歪
     deltaText: (income ? '+' : '−') + Math.abs(item.delta),
     timeText: agoText(at),
@@ -123,7 +124,7 @@ async function waitCookiesArrival(outTradeNo: string, beforeBalance: number): Pr
 function requestVirtualPayment(payData: VirtualPayData): Promise<void> {
   return new Promise((resolve, reject) => {
     if (typeof wx.requestVirtualPayment !== 'function' || !wx.canIUse('requestVirtualPayment')) {
-      reject(new Error('当前微信版本不支持虚拟支付（需要基础库 2.19.2 及以上）—— 请升级微信后重试'))
+      reject(new Error(COPY.messages.common.wxPayUnsupported))
       return
     }
     let settled = false
@@ -137,8 +138,8 @@ function requestVirtualPayment(payData: VirtualPayData): Promise<void> {
       done(() =>
         reject(
           new Error(
-            '支付没有返回结果 —— 如果已经付款了，稍等片刻会到账；' +
-              '没付款的话可以重试',
+            COPY.messages.common.payNoResult +
+              COPY.messages.common.retryIfUnpaid,
           ),
         ),
       )
@@ -166,6 +167,7 @@ function yuanText(fen: number): string {
 
 Page({
   data: {
+    copy: COPY.pages.meCookies,
     navTop: 0,
     loading: true,
     error: '',
@@ -255,7 +257,7 @@ Page({
       }
     } catch (err) {
       // ⚠️ 失败时保留已经画出来的内容 —— 拉不到新的不该把看到的也清掉
-      this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
     }
   },
 
@@ -274,7 +276,7 @@ Page({
       })
     } catch (err) {
       this.setData({ loadingMore: false })
-      wx.showToast({ title: (err as Error).message || '加载失败', icon: 'none' })
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.loadFailed, icon: 'none' })
     }
   },
 
@@ -360,13 +362,13 @@ Page({
     const qty = Number(this.data.rechargeQty)
     if (!unit || this.data.paying) return
     if (!unit.sellable) {
-      wx.showToast({ title: '暂时不能充值', icon: 'none' })
+      wx.showToast({ title: COPY.messages.pages.meCookies.onRechargeTitle, icon: 'none' })
       return
     }
     if (!isValidCookieRechargeQuantity(qty)) {
       const normalized = normalizeCookieRechargeQuantity(qty)
       this.setRecharge(unit, normalized)
-      wx.showToast({ title: '已按 100 的整数倍调整为 ' + normalized + ' 个', icon: 'none' })
+      wx.showToast({ title: COPY.messages.pages.meCookies.onRecharge + normalized + COPY.messages.common.countSuffix, icon: 'none' })
       return
     }
     this.setData({ paying: true })
@@ -379,12 +381,12 @@ Page({
       await this.load()
       void refreshMe()
       if (!arrived) {
-        wx.showToast({ title: '支付成功，到账可能要一会儿 —— 稍后会自动到账', icon: 'none', duration: 2600 })
+        wx.showToast({ title: COPY.messages.common.paySuccessDelayed, icon: 'none', duration: 2600 })
       } else {
-        wx.showToast({ title: '已到账 +' + order.points + ' 饼干', icon: 'none' })
+        wx.showToast({ title: COPY.messages.common.receivedPlus + order.points + COPY.messages.common.cookieSuffix, icon: 'none' })
       }
     } catch (err) {
-      wx.showToast({ title: (err as Error).message || '支付失败', icon: 'none', duration: 2600 })
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.payFailed, icon: 'none', duration: 2600 })
     } finally {
       this.setData({ paying: false })
     }

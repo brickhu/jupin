@@ -14,7 +14,9 @@ const AD = readFileSync(DIR + '../lib/ad-energy.ts', 'utf-8')
 
 describe('能量页 · 看广告补能量反馈', () => {
   it('成功 toast 是「能量补给20%」（数字来自 AD_ENERGY_REWARD）', () => {
-    expect(AD).toContain("return '能量补给' + AD_ENERGY_REWARD + '%'")
+    expect(AD).toContain(
+      "return COPY.messages.pages.meLibAdEnergy.adRewardToast + AD_ENERGY_REWARD + '%'",
+    )
     expect(TS).toContain('const toast = adRewardToast(res)')
   })
 
@@ -44,10 +46,14 @@ describe('能量页 · 吃饼干前确认框（wx.showModal）', () => {
 
   it('弹确认框：标题 / 内容（扣 N 块、补足到 floor%、剩 M 块）/ 取消 + 确认', () => {
     expect(body).toContain('wx.showModal({')
-    expect(body).toContain("title: '扣除饼干 ' + cost + ' 块'")
-    expect(body).toContain("content: '将扣除' + cost + '块饼干，将能量补足到' + floor + '%，剩余饼干' + left + '块'")
-    expect(body).toContain("cancelText: '取消'")
-    expect(body).toContain("confirmText: '确认'")
+    expect(body).toContain(
+      'title: COPY.messages.pages.meEnergy.onExchange + cost + COPY.messages.pages.meEnergy.onExchange2',
+    )
+    expect(body).toContain(
+      'content: COPY.messages.pages.meEnergy.onExchange3 + cost + COPY.messages.pages.meEnergy.onExchange4 + floor + COPY.messages.pages.meEnergy.onExchange5 + left + COPY.messages.common.pieceUnit',
+    )
+    expect(body).toContain('cancelText: COPY.messages.common.cancel')
+    expect(body).toContain('confirmText: COPY.messages.pages.meEnergy.onExchangeConfirmText')
     // 数从 data 现取：cost / floor / balance（剩余 = 余额 − cost）
     expect(body).toContain('const cost = Number(this.data.cookieCost) || 0')
     expect(body).toContain('const floor = Number(this.data.dailyFloor) || 100')
@@ -57,7 +63,9 @@ describe('能量页 · 吃饼干前确认框（wx.showModal）', () => {
 
   it('兑换成功 toast「能量补充到100%」；随后的 load() 让数字 + 圆环补间', () => {
     // toast 里的百分比用 dailyFloor（100），不写死
-    const toastAt = body.indexOf("wx.showToast({ title: '能量补充到' + floor + '%', icon: 'none' })")
+    const toastAt = body.indexOf(
+      "wx.showToast({ title: COPY.messages.pages.meEnergy.onExchange6 + floor + '%', icon: 'none' })",
+    )
     expect(toastAt).toBeGreaterThan(-1)
     // 成功后 refreshMe() → load()（load 里对能量变多走 animateEnergyUp）
     const loadAt = body.indexOf('await this.load()', toastAt)

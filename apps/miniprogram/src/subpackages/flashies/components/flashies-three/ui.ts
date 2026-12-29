@@ -39,6 +39,7 @@ import {
   layoutActionButtons,
   layoutCursor,
 } from './ui-layout'
+import { COPY } from '../../../../copy/zh-CN'
 
 const FONT = "-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif"
 
@@ -72,15 +73,15 @@ export function createHudUI(w, h, dpr) {
   const pxH = Math.max(1, Math.round(cssH * ratio))
 
   if (typeof wx === 'undefined' || typeof wx.createOffscreenCanvas !== 'function') {
-    throw new Error('当前基础库不支持 wx.createOffscreenCanvas（HUD 无法绘制）')
+    throw new Error(COPY.messages.subpackages.flashiesComponentsFlashiesThreeUi.createHudUI)
   }
   const surface = wx.createOffscreenCanvas({ type: '2d', width: pxW, height: pxH })
-  if (!surface || typeof surface.getContext !== 'function') throw new Error('HUD 离屏画布创建失败')
+  if (!surface || typeof surface.getContext !== 'function') throw new Error(COPY.messages.subpackages.flashiesComponentsFlashiesThreeUi.createHudUI2)
   /** 先定画布像素尺寸（会重置 2D 状态），再拿 context 并做 dpr 缩放 */
   surface.width = pxW
   surface.height = pxH
   const ctx = surface.getContext('2d')
-  if (!ctx) throw new Error('HUD 离屏画布无法获取 2D 上下文')
+  if (!ctx) throw new Error(COPY.messages.subpackages.flashiesComponentsFlashiesThreeUi.createHudUI3)
   ctx.scale(ratio, ratio)
 
   // ── overlay：一个全屏 plane（整张 HUD 纹理）+ spinner 小 plane；正交相机取屏幕 CSS 像素坐标 ──

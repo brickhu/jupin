@@ -1,5 +1,6 @@
 import { MAX_MAKEUP_DAYS, makeupCostOf } from '@jushuo/shared'
 import type { MakeupState } from '@jushuo/shared'
+import { COPY } from '../copy/zh-CN'
 
 /**
  * ⭐ **连战提醒的分级** —— 打开小程序时该提醒到什么程度。规格：prd §7.8.1。
@@ -78,9 +79,9 @@ export function streakNudgeOf(
     if (gap === 1) {
       return {
         level: 'gap1',
-        title: '昨天没读 · 断了 1 天',
-        note: '还有 ' + room + ' 天可以补 —— 补签 ' + cost + ' 点就能接上',
-        action: '去补签',
+        title: COPY.messages.lib.streakNudge.streakNudgeOfTitle,
+        note: COPY.messages.common.andMorePrefix + room + COPY.messages.lib.streakNudge.streakNudgeOf + cost + COPY.messages.lib.streakNudge.streakNudgeOf2,
+        action: COPY.messages.common.goMakeup,
         gapDays: gap,
         cost,
       }
@@ -88,18 +89,18 @@ export function streakNudgeOf(
     if (gap === 2) {
       return {
         level: 'gap2',
-        title: '断了 2 天',
-        note: '还有 ' + room + ' 天可以补（补签 ' + cost + ' 点）—— 再不来就补不了了',
-        action: '去补签',
+        title: COPY.messages.lib.streakNudge.streakNudgeOfTitle2,
+        note: COPY.messages.common.andMorePrefix + room + COPY.messages.lib.streakNudge.streakNudgeOf3 + cost + COPY.messages.lib.streakNudge.streakNudgeOf4,
+        action: COPY.messages.common.goMakeup,
         gapDays: gap,
         cost,
       }
     }
     return {
       level: 'gap3',
-      title: '断了 3 天 · **今天是最后一天**',
-      note: '补签 ' + cost + ' 点就能接上 —— 明天起就只能重新开始了',
-      action: '去补签',
+      title: COPY.messages.lib.streakNudge.streakNudgeOfTitle3,
+      note: COPY.messages.lib.streakNudge.streakNudgeOf5 + cost + COPY.messages.lib.streakNudge.streakNudgeOf6,
+      action: COPY.messages.common.goMakeup,
       gapDays: gap,
       cost,
     }
@@ -109,8 +110,8 @@ export function streakNudgeOf(
   if (makeup.reason === 'no-gap') {
     return {
       level: 'today',
-      title: '今天还没读',
-      note: streakBest > 0 ? '连战还连着，读一句就续上' : '读一句就开个头',
+      title: COPY.messages.lib.streakNudge.streakNudgeOfTitle4,
+      note: streakBest > 0 ? COPY.messages.lib.streakNudge.streakNudgeOf7 : COPY.messages.lib.streakNudge.streakNudgeOf8,
       action: '',
       gapDays: 0,
       cost: 0,
@@ -122,11 +123,11 @@ export function streakNudgeOf(
   if (makeup.reason === 'too-long') {
     return {
       level: 'restart',
-      title: '连战重来了',
+      title: COPY.messages.lib.streakNudge.streakNudgeOfTitle5,
       note:
         streakBest > 0
-          ? '不过你最长的 ' + streakBest + ' 天还在 —— 从今天开始新的一根'
-          : '从今天开始新的一根',
+          ? COPY.messages.lib.streakNudge.streakNudgeOf9 + streakBest + COPY.messages.lib.streakNudge.streakNudgeOf10
+          : COPY.messages.lib.streakNudge.streakNudgeOf11,
       action: '',
       gapDays: makeup.gapDays,
       cost: 0,

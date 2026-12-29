@@ -32,6 +32,7 @@ import {
 } from '@jushuo/shared'
 
 import { lookupDict } from './client'
+import { COPY } from '../../copy/zh-CN'
 
 export interface DictSentence {
   en: string
@@ -136,7 +137,7 @@ export function lookupWord(
   raw: string,
 ): Promise<{ entry: DictEntry | null; error?: string }> {
   const word = cleanWord(raw)
-  if (!word) return Promise.resolve({ entry: null, error: '空词' })
+  if (!word) return Promise.resolve({ entry: null, error: COPY.messages.lib.apiDict.lookupWordError })
 
   const store = load()
   const hit = store[word]
@@ -152,13 +153,13 @@ export function lookupWord(
   const task = (async (): Promise<{ entry: DictEntry | null; error?: string }> => {
     try {
       const { entry } = await lookupDict(word)
-      if (!entry) return { entry: null, error: '词典里查不到这个词' }
+      if (!entry) return { entry: null, error: COPY.messages.lib.apiDict.lookupWordError2 }
       const parsed = toDictEntry(entry)
       store[word] = parsed
       save()
       return { entry: parsed }
     } catch (err) {
-      return { entry: null, error: (err as Error)?.message || '查词失败' }
+      return { entry: null, error: (err as Error)?.message || COPY.messages.lib.apiDict.lookupWord }
     } finally {
       inflight.delete(word)
     }

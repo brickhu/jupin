@@ -42,7 +42,7 @@ describe('生词复习的积分奖励（积分 Flash：points 场景）', () => 
     expect(TS).toContain('this.showPointsFlashies(res.pointsEarned, res.pointsTotal)')
     expect(TS).toContain('me.applyPointsTotal(res.pointsTotal)')
     expect(TS.indexOf('me.applyPointsTotal(res.pointsTotal)')).toBeLessThan(TS.indexOf('this.showPointsFlashies(res.pointsEarned, res.pointsTotal)'))
-    expect(TS).toContain("cursor: '第 1 步'")
+    expect(TS).toContain('cursor: COPY.messages.common.step1')
     expect(TS).toContain("title: step.title")
     expect(TS).toContain("actions: [{ key: step.key || 'points', label: step.confirm?.text || DEFAULT_CONFIRM_TEXT }]")
     expect(TS).toContain("if (key && key !== 'points') return")
@@ -54,8 +54,8 @@ describe('生词复习的积分奖励（积分 Flash：points 场景）', () => 
   })
 
   it('结算失败留在汇总页给重试，不提前离开；不再出现饼干口径', () => {
-    expect(TS).toContain("settleError: (err as Error).message || '结算失败，点重试'")
-    expect(WXML).toContain('重试结算')
+    expect(TS).toContain('settleError: (err as Error).message || COPY.messages.pages.meVocabReview.settleAndFinish')
+    expect(WXML).toContain('copy.retrySettle')
     expect(TS).not.toContain('cookieFlowStep')
     expect(TS).not.toContain('饼干已到账')
     expect(TS).not.toContain('showEarnedFlashies')

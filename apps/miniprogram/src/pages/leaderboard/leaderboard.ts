@@ -25,6 +25,7 @@ import {
   type LeaderboardCardView,
   type SentenceView,
 } from '../../lib/leaderboard-view'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * ⭐ **排行榜首页**（2026-12-18 改版；设计稿 1551:5201）—— 按**名次顺序**横向滑动的参与卡。
@@ -54,6 +55,7 @@ type RowWithAvatar = ArticleParticipationRow & { avatarSrc: string }
 
 Page({
   data: {
+    copy: COPY.pages.leaderboard,
     navTop: 0,
     loading: true,
     error: '',
@@ -69,7 +71,7 @@ Page({
     /** 我的参与状态（swiper 下方那行） */
     participated: false,
     myText: '',
-    ctaText: '参与挑战',
+    ctaText: COPY.messages.common.joinChallenge,
 
     /** 「最新参与」入口的头像堆栈 */
     recentAvatars: [] as string[],
@@ -133,7 +135,7 @@ Page({
   async load() {
     const articleId = this.articleId
     if (!articleId) {
-      this.setData({ loading: false, error: '没有指定是哪一句' })
+      this.setData({ loading: false, error: COPY.messages.common.noArticleSpecified })
       return
     }
     const generation = ++this.listGeneration
@@ -185,7 +187,7 @@ Page({
       })
     } catch (err) {
       if (generation !== this.listGeneration) return
-      this.setData({ loading: false, error: (err as Error).message || '榜单加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.pages.leaderboard.load })
     }
   },
 
@@ -218,7 +220,7 @@ Page({
         total: page.total,
       })
     } catch (err) {
-      wx.showToast({ title: (err as Error).message || '加载失败', icon: 'none' })
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.loadFailed, icon: 'none' })
     } finally {
       if (generation === this.listGeneration) this.setData({ loadingMore: false })
     }
@@ -298,10 +300,10 @@ Page({
    */
   onListenDenied() {
     wx.showModal({
-      title: '无法收听录音',
-      content: '仅限参与者可收听上榜者语音',
+      title: COPY.messages.common.cannotListenRecording,
+      content: COPY.messages.common.participantsOnlyAudio,
       showCancel: false,
-      confirmText: '我知道了',
+      confirmText: COPY.messages.common.iGotIt,
     })
   },
 
@@ -372,19 +374,19 @@ Page({
         fetchParticipationAudio(participationId),
       ])
       if (!isLive() || generation !== this.listGeneration) return
-      if (!details) throw new Error('这条战绩不在了')
+      if (!details) throw new Error(COPY.messages.common.recordGone)
       const detail = details[index]
-      if (!detail) throw new Error('这个词没有评分明细')
-      if (!(detail.endMs > detail.startMs)) throw new Error('这一遍没有分段录音')
+      if (!detail) throw new Error(COPY.messages.common.noScoreDetail)
+      if (!(detail.endMs > detail.startMs)) throw new Error(COPY.messages.common.noSegmentedRecording)
 
       const src = audio.audio?.src
-      if (!src) throw new Error('录音已经不在了')
+      if (!src) throw new Error(COPY.messages.common.recordingGone)
 
       stopAudio()
       /** 与首页 / 词级面板同一套客户端波形修正（讯飞词边界外扩 + 最短可听时长） */
       const segment = await refinedWordSegmentOf(src, { startMs: detail.startMs, endMs: detail.endMs })
       if (!isLive()) return
-      await playAudioUrl(src, '我的发音', () => this.finishWordSpeak(token), segment)
+      await playAudioUrl(src, COPY.messages.common.myPronunciation, () => this.finishWordSpeak(token), segment)
       if (!isLive()) return
       this.setData({ 'wordSpeakToast.playing': true })
       if (s.endTimer !== null) clearTimeout(s.endTimer)
@@ -396,7 +398,7 @@ Page({
       if (!isLive()) return
       this.finishWordSpeak(token)
       wx.showToast({
-        title: (err as Error).message || '这个词的录音放不出来',
+        title: (err as Error).message || COPY.messages.common.recordingCannotPlay,
         icon: 'none',
       })
     }
@@ -445,7 +447,7 @@ Page({
     const generation = this.listGeneration
     try {
       let details: WordScoreDetail[] | null
-      wx.showLoading({ title: '加载中', mask: true })
+      wx.showLoading({ title: COPY.messages.common.loadingPlain, mask: true })
       try {
         details = await this.ensureWordDetails(participationId)
       } finally {
@@ -453,7 +455,7 @@ Page({
       }
       if (generation !== this.listGeneration) return
       if (!details) {
-        wx.showToast({ title: '这条战绩不在了', icon: 'none' })
+        wx.showToast({ title: COPY.messages.common.recordGone, icon: 'none' })
         return
       }
       const detail = details[index]
@@ -467,7 +469,7 @@ Page({
         },
       })
     } catch (err) {
-      wx.showToast({ title: (err as Error).message || '词块评分加载失败', icon: 'none' })
+      wx.showToast({ title: (err as Error).message || COPY.messages.pages.leaderboard.onWordLongPress, icon: 'none' })
     }
   },
 
@@ -526,7 +528,7 @@ Page({
             [`rows[${j}].likeCount`]: before.likeCount,
           })
         }
-        wx.showToast({ title: (err as Error).message || '点赞失败，请重试', icon: 'none' })
+        wx.showToast({ title: (err as Error).message || COPY.messages.common.likeFailed, icon: 'none' })
       }
     } finally {
       this.likeInFlight.delete(participationId)

@@ -233,7 +233,7 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
       'wx:if="{{title && !grabber}}" class="hsd-titlebar-default flex items-center justify-between',
     )
     expect(WXML.indexOf('>{{title}}<')).toBeLessThan(WXML.indexOf('bindtap="onCloseTap"'))
-    expect(WXML).toContain('aria-label="关闭"')
+    expect(WXML).toContain('aria-label="{{copy.close}}"')
     expect(WXML).toContain('aria-role="button"')
     expect(WXML).toContain('name="local:close"')
     expect(JSON_SRC.usingComponents).toEqual({ 'ui-icon': '/components/ui-icon/ui-icon' })
@@ -244,11 +244,11 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
 
   it('默认关闭钮为 24×24px ghost 点击区，图标 16×16px，默认不带文字', () => {
     expect(WXML).toContain('flex-none w-[24px] h-[24px] flex items-center justify-center bg-transparent rounded-full')
-    expect(WXML).toContain('aria-label="关闭"')
+    expect(WXML).toContain('aria-label="{{copy.close}}"')
     expect(WXML).toContain('<ui-icon name="local:close" class="text-md leading-none" />')
     expect(WXML).not.toContain('>关闭<')
-    expect(WXML).toContain('aria-label="关闭" hover-class="opacity-60" bindtap="onCloseTap">')
-    expect(WXML).not.toMatch(/aria-label="关闭"[^>]*catchtouchstart/)
+    expect(WXML).toContain('aria-label="{{copy.close}}" hover-class="opacity-60" bindtap="onCloseTap">')
+    expect(WXML).not.toMatch(/aria-label="\{\{copy\.close\}\}"[^>]*catchtouchstart/)
   })
 
   it('抓手行总高 36px；条固定 4px 高 / 2px 圆角 / page-on，拖动只改透明度不变形', () => {
@@ -265,7 +265,7 @@ describe('half-screen-dialog 的精简标题条与安全区', () => {
     expect(WXML).toContain('opacity:{{grabberFull && !grabberShowBar ? 1 : 0}};')
     expect(WXML).toContain('absolute left-2 w-[24px] h-[24px]')
     expect(WXML).toContain('top:50%;transform:translateY(-50%);')
-    expect(WXML).toContain('aria-label="收起"')
+    expect(WXML).toContain('aria-label="{{copy.collapse}}"')
     expect(WXML).not.toContain('right:calc(50% + 24px)')
     expect(WXML).toContain('w-[24px] h-[24px] box-border rounded-full flex items-center justify-center bg-page-on/5')
     expect(WXML).not.toContain('border-[2rpx] border-solid border-page-on/50')

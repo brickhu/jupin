@@ -8,6 +8,7 @@ import {
 } from '@jushuo/shared'
 
 import { wordToneOf } from './word-colors'
+import { COPY } from '../copy/zh-CN'
 
 /**
  * ⭐ **词级评分明细**（确认页 / 最佳战绩页共用的数据层）。
@@ -16,7 +17,7 @@ import { wordToneOf } from './word-colors'
  *   · 确认页：这一把的 `SubmitResponse.words`（`WordScore[]`）；
  *   · 最佳战绩页：参与记录 `wordScores`（= 被采纳那份的 `WordScore[]`）。
  * 但画出来的都是「这个词读得怎么样」——所以对齐（`alignWordScores`）、
- * 分值档位（`wordToneOf` 的 0–90 十档）、错法文案都在这里算一次，两个页面 + 抽屉组件不各写一份。
+ * 分值档位（`wordToneOf` 的 0–90 十档）在这里算一次，错法文案取自 `copy/zh-CN.ts`，两个页面 + 抽屉组件不各写一份。
  *
  * ⚠️ 引擎词表可能多/少词：不能按下标硬套，必须走 `alignWordScores`。
  * ⚠️ 对不上 / 老数据没有逐词结果 ⇒ 该词 `score = -1`（界面显示「—」），不许猜分。
@@ -24,11 +25,11 @@ import { wordToneOf } from './word-colors'
 
 /** 错法代号 → 给人看的文案（与旧 confirm 逐词抽屉同一套） */
 const DP_LABEL: Record<string, string> = {
-  normal: '发音正常',
-  omission: '漏读',
-  insertion: '多读',
-  repetition: '重复读',
-  mispronunciation: '发音不准',
+  normal: COPY.messages.lib.wordScoreDetail.dpLabelNormal,
+  omission: COPY.messages.lib.wordScoreDetail.dpLabelOmission,
+  insertion: COPY.messages.lib.wordScoreDetail.dpLabelInsertion,
+  repetition: COPY.messages.lib.wordScoreDetail.dpLabelRepetition,
+  mispronunciation: COPY.messages.lib.wordScoreDetail.dpLabelMispronunciation,
 }
 
 export function dpLabelOf(dp: string): string {
@@ -86,9 +87,9 @@ export interface WordScoreView {
 
 function stressLabelOf(v: unknown): string {
   const n = Number(v)
-  if (n === 1) return '重读'
-  if (n === -1) return '弱读'
-  if (n === 0) return '普通'
+  if (n === 1) return COPY.messages.common.stressRead
+  if (n === -1) return COPY.messages.common.weakRead
+  if (n === 0) return COPY.messages.lib.wordScoreDetail.stressLabelOf
   return ''
 }
 
@@ -154,7 +155,7 @@ export function wordScoreViewOf(detail: WordScoreDetail | null | undefined): Wor
     score: d.score,
     scoreText: hasScore ? String(d.score) : '—',
     scoreClass: hasScore ? (wordToneOf(d.score)?.textClass ?? '') : '',
-    dpLabel: hasScore ? dpLabelOf(d.dp) : '没有这一词的评分',
+    dpLabel: hasScore ? dpLabelOf(d.dp) : COPY.messages.lib.wordScoreDetail.wordScoreViewOf,
     badPhones: d.badPhones,
     sylls: d.sylls.map((s) => ({
       text: s.text,
@@ -164,10 +165,10 @@ export function wordScoreViewOf(detail: WordScoreDetail | null | undefined): Wor
     phones: d.phones.map((p) => {
       if (youdao) {
         const detailText = [
-          p.calibration ? '读成 /' + p.calibration + '/' : '',
-          p.prominence !== undefined ? '重音 ' + Number(p.prominence).toFixed(2) : '',
-          p.stressRef !== undefined ? '参考重音 ' + (p.stressRef ? '是' : '否') : '',
-          p.stressDetect !== undefined ? '实际重音 ' + (p.stressDetect ? '是' : '否') : '',
+          p.calibration ? COPY.messages.lib.wordScoreDetail.wordScoreViewOf2 + p.calibration + '/' : '',
+          p.prominence !== undefined ? COPY.messages.lib.wordScoreDetail.wordScoreViewOf3 + Number(p.prominence).toFixed(2) : '',
+          p.stressRef !== undefined ? COPY.messages.lib.wordScoreDetail.wordScoreViewOf4 + (p.stressRef ? COPY.messages.common.yes : COPY.messages.common.no) : '',
+          p.stressDetect !== undefined ? COPY.messages.lib.wordScoreDetail.wordScoreViewOf5 + (p.stressDetect ? COPY.messages.common.yes : COPY.messages.common.no) : '',
           p.startMs !== undefined && p.endMs !== undefined ? p.startMs + '–' + p.endMs + 'ms' : '',
         ]
           .filter(Boolean)
@@ -193,7 +194,7 @@ export function wordScoreViewOf(detail: WordScoreDetail | null | undefined): Wor
     }),
     phoneMode: youdao ? 'youdao' : 'xfyun',
     phoneTitle: youdao
-      ? '音素（分数 / 对错 / 读成 / 重音 / 时间）'
-      : '音素（讯飞音标，括号内为 gwpp，低于 -4 判读错）',
+      ? COPY.messages.lib.wordScoreDetail.wordScoreViewOf6
+      : COPY.messages.lib.wordScoreDetail.wordScoreViewOf7,
   }
 }

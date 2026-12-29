@@ -1,5 +1,6 @@
 import { addDays } from '@jushuo/shared'
 import type { RepairPlan } from '@jushuo/shared'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 整段修复页 / 快速修复卡片的展示逻辑（纯函数）。
@@ -8,7 +9,7 @@ import type { RepairPlan } from '@jushuo/shared'
 
 export function monthDayText(date: string): string {
   const [, m, d] = date.split('-')
-  return Number(m) + '月' + Number(d) + '日'
+  return Number(m) + COPY.messages.common.month + Number(d) + COPY.messages.common.day
 }
 
 /**
@@ -31,7 +32,7 @@ export function repairDateGroupsOf(dates: string[]): string[] {
     const start = monthDayText(g.start)
     if (g.start === g.end) return start
     if (g.start.slice(0, 7) === g.end.slice(0, 7)) {
-      return start + '–' + Number(g.end.slice(8, 10)) + '日'
+      return start + '–' + Number(g.end.slice(8, 10)) + COPY.messages.common.day
     }
     return start + '–' + monthDayText(g.end)
   })
@@ -39,8 +40,8 @@ export function repairDateGroupsOf(dates: string[]): string[] {
 
 /** 方案卡片上的日期摘要：「12月18日、12月19日 · 2 天」 / 「… · 共 5 天」 */
 export function repairPlanDatesTextOf(plan: RepairPlan): string {
-  const prefix = plan.days > 2 ? '共 ' : ''
-  return repairDateGroupsOf(plan.dates).join('、') + ' · ' + prefix + plan.days + ' 天'
+  const prefix = plan.days > 2 ? COPY.messages.pages.meLibRepairView.repairPlanDatesTextOf : ''
+  return repairDateGroupsOf(plan.dates).join('、') + ' · ' + prefix + plan.days + COPY.messages.common.daySuffix
 }
 
 /** 规范化日期参数（去重、排序） */
@@ -68,10 +69,10 @@ export function parseRepairDatesParam(raw: string | undefined): string[] {
 export function repairFailureTextOf(reason?: string, shortfall = 0): string {
   switch (reason) {
     case 'not-enough-cookies':
-      return '饼干还差 ' + shortfall + '，去获取后再修复'
+      return COPY.messages.common.cookiesShortBy + shortfall + COPY.messages.pages.meLibRepairView.repairFailureTextOf
     case 'invalid-plan':
-      return '这个修复方案已失效，请返回刷新后再试'
+      return COPY.messages.common.repairPlanExpired
     default:
-      return '现在无法修复'
+      return COPY.messages.pages.meLibRepairView.repairFailureTextOf2
   }
 }

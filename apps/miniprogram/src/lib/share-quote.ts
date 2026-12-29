@@ -8,6 +8,7 @@
 import { APP_TZ_OFFSET_MINUTES, BRAND } from '@jushuo/shared'
 
 import { SHARE_CARD_FG, SHARE_QUOTE_BG } from './share-card'
+import { COPY } from '../copy/zh-CN'
 
 export interface QuoteCardModel {
   /** 顶部分享时间：`N年N月N日 NN:NN`（应用时区，见 `shareTimeTextOf`） */
@@ -51,11 +52,11 @@ export function shareTimeTextOf(
   const shifted = new Date(now.getTime() + offsetMinutes * 60_000)
   return (
     shifted.getUTCFullYear() +
-    '年' +
+    COPY.messages.common.year +
     (shifted.getUTCMonth() + 1) +
-    '月' +
+    COPY.messages.common.month +
     shifted.getUTCDate() +
-    '日 ' +
+    COPY.messages.common.daySpace +
     pad2(shifted.getUTCHours()) +
     ':' +
     pad2(shifted.getUTCMinutes())

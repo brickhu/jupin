@@ -15,7 +15,7 @@ const WXML_NO_COMMENTS = WXML.replace(/<!--[\s\S]*?-->/g, '')
  */
 describe('个人主页 · 2026-12-25 设计稿', () => {
   it('显示近 7 日表现、概要三卡与 CEFR 参与统计', () => {
-    expect(WXML_NO_COMMENTS).toContain('近 7 日表现')
+    expect(WXML_NO_COMMENTS).toContain('{{copy.last7Days}}')
     expect(WXML_NO_COMMENTS).toContain('weekChart.segments')
     expect(WXML_NO_COMMENTS).toContain('{{conqueredCount}}')
     expect(WXML_NO_COMMENTS).toContain('{{pointsMain}}')
@@ -34,7 +34,7 @@ describe('个人主页 · 2026-12-25 设计稿', () => {
 
   it('访客主页显示关注；关注切换走 onFollowTap', () => {
     expect(WXML_NO_COMMENTS).toContain('wx:elif="{{showFollowButton}}"')
-    expect(WXML_NO_COMMENTS).toContain("isFollowing ? '已关注' : '关注'")
+    expect(WXML_NO_COMMENTS).toContain('isFollowing ? copy.followed : copy.follow')
     expect(WXML_NO_COMMENTS).toContain('bindtap="onFollowTap"')
     expect(TS).toContain('showFollowButton: !p.isSelf')
     expect(TS).toContain('followUser(this.viewId)')
@@ -61,15 +61,19 @@ describe('个人主页 · 2026-12-25 设计稿', () => {
     expect(WXML_NO_COMMENTS).toContain(
       'style="width:136rpx !important;max-width:136rpx !important;min-width:0 !important;flex:none;padding:0 !important;margin:0 !important;"',
     )
-    expect(WXML_NO_COMMENTS).toContain('shrink-0 whitespace-nowrap text-xs leading-tight text-page-on/50">关注')
-    expect(WXML_NO_COMMENTS).toContain('shrink-0 whitespace-nowrap text-xs leading-tight text-page-on/50">粉丝')
+    expect(WXML_NO_COMMENTS).toContain(
+      'shrink-0 whitespace-nowrap text-xs leading-tight text-page-on/50">{{copy.follow}}',
+    )
+    expect(WXML_NO_COMMENTS).toContain(
+      'shrink-0 whitespace-nowrap text-xs leading-tight text-page-on/50">{{copy.fans}}',
+    )
   })
 
   it('个人简介在页面尾部，有内容才渲染；空白等同没有', () => {
     expect(TS).toContain("bioText: (p.bio ?? '').trim()")
     expect(WXML_NO_COMMENTS).toContain('wx:if="{{bioText}}"')
     expect(WXML_NO_COMMENTS).toContain('>{{bioText}}</text>')
-    expect(WXML_NO_COMMENTS).toContain('>个人简介</text>')
+    expect(WXML_NO_COMMENTS).toContain('>{{copy.bio}}</text>')
     const introAt = WXML_NO_COMMENTS.indexOf('{{bioText}}</text>')
     const levelsAt = WXML_NO_COMMENTS.indexOf('wx:for="{{levelRows}}"')
     expect(introAt).toBeGreaterThan(levelsAt)

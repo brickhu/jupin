@@ -1,5 +1,6 @@
 import { AD_UNIT_ID } from '../config'
 import { adErrorText } from '../pages/me/lib/ad-energy'
+import { COPY } from '../copy/zh-CN'
 
 /**
  * ⭐ **播一条激励视频**（一次性 Promise 包装）—— 能量用完时弹窗里的「看广告」用它。
@@ -34,7 +35,7 @@ export function showRewardedAd(): Promise<RewardedAdResult> {
   return new Promise<RewardedAdResult>((resolve) => {
     const ad = ensureAd()
     if (!ad) {
-      resolve({ ok: false, ended: false, errorText: '当前微信版本暂不支持广告' })
+      resolve({ ok: false, ended: false, errorText: COPY.messages.lib.rewardedAd.showRewardedAdErrorText })
       return
     }
 
@@ -63,7 +64,7 @@ export function showRewardedAd(): Promise<RewardedAdResult> {
       /** 首次通常要 load 一次再 show —— 这是官方推荐的兜底顺序 */
       ad.load()
         .then(() => ad.show())
-        .catch(() => finish({ ok: false, ended: false, errorText: '广告加载失败，稍后再试' }))
+        .catch(() => finish({ ok: false, ended: false, errorText: COPY.messages.common.adLoadFailed }))
     })
   })
 }

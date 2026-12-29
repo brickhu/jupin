@@ -7,10 +7,11 @@
  * ⚠️ action-sheet 自关闭后还会抛 `close`，这里原样透传给页面把 show 同步成 false。
  */
 import type { ActionSheetMenuItem } from '../action-sheet/action-sheet-model'
+import { COPY } from '../../copy/zh-CN'
 
 const BEST_SHARE_MENUS: ActionSheetMenuItem[] = [
-  { key: 'plain', label: '分享最佳战绩' },
-  { key: 'voice', label: '分享最佳战绩及语音' },
+  { key: 'plain', label: COPY.messages.components.bestShare.bestShareMenusLabel },
+  { key: 'voice', label: COPY.messages.components.bestShare.bestShareMenusLabel2 },
 ]
 
 Component({

@@ -14,6 +14,7 @@ import {
   type WeekChartView,
 } from './lib/profile-view'
 import * as me from '../../lib/store'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * ⭐ 「个人主页」—— 按**用户 id** 取一份（prd §7.10，2026-12-25 设计稿 v3）。
@@ -32,6 +33,7 @@ let avatarKey = ''
 
 Page({
   data: {
+    copy: COPY.pages.profile,
     navTop: 0,
     loading: true,
     error: '',
@@ -88,7 +90,7 @@ Page({
     this.viewId = id
     if (!id) {
       // ⚠️ 没有 id 不是「取不到」：那是「还没加入」
-      this.setData({ loading: false, hasProfile: false, error: '', nickname: '还没加入句拼' })
+      this.setData({ loading: false, hasProfile: false, error: '', nickname: COPY.messages.pages.profile.loadNickname })
       return
     }
 
@@ -107,7 +109,7 @@ Page({
       loading: false,
       error: '',
       hasProfile: true,
-      nickname: (p.nickname ?? '').trim() || '未设置昵称',
+      nickname: (p.nickname ?? '').trim() || COPY.messages.common.noNickname,
       isSelf: p.isSelf,
       isFollowing: p.isFollowing,
       followBusy: false,
@@ -168,7 +170,7 @@ Page({
     const auth = await ensureAuthed()
     if (auth !== 'joined') {
       this.setData({ followBusy: false })
-      if (auth === 'unknown') wx.showToast({ title: '网络不太好，请再试一次', icon: 'none' })
+      if (auth === 'unknown') wx.showToast({ title: COPY.messages.pages.profile.onFollowTapTitle, icon: 'none' })
       return
     }
     try {
@@ -182,7 +184,7 @@ Page({
       })
     } catch (err) {
       this.setData({ followBusy: false })
-      wx.showToast({ title: (err as Error).message || '操作失败', icon: 'none' })
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.operationFailed, icon: 'none' })
     }
   },
 
@@ -190,25 +192,25 @@ Page({
   onWeekHelp() {
     const hasViewer = !!this.data.weekChart?.hasViewer
     wx.showModal({
-      title: '近 7 日表现',
+      title: COPY.messages.pages.profile.onWeekHelpTitle,
       content:
-        '每天获得的积分，按北京时间自然日汇总。朗读积分归提交当天，背单词积分归结算当天。' +
-        (hasViewer ? '橙线是 TA，灰线是你。' : ''),
+        COPY.messages.pages.profile.onWeekHelp +
+        (hasViewer ? COPY.messages.pages.profile.onWeekHelp2 : ''),
       showCancel: false,
-      confirmText: '知道了',
+      confirmText: COPY.messages.common.gotIt,
     })
   },
 
   /** ⭐ 本人主页的「分享」按钮（open-type=share）：分享的是个人主页地址。 */
   onShareAppMessage() {
     return {
-      title: this.data.nickname + ' 的句拼主页',
+      title: this.data.nickname + COPY.messages.common.homePageSuffix,
       path: '/pages/profile/profile?u=' + this.viewId,
     }
   },
 
   /** 朋友圈只能用 query 带参数 */
   onShareTimeline() {
-    return { title: this.data.nickname + ' 的句拼主页', query: 'u=' + this.viewId }
+    return { title: this.data.nickname + COPY.messages.common.homePageSuffix, query: 'u=' + this.viewId }
   },
 })

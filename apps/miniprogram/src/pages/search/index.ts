@@ -24,6 +24,7 @@ import {
   rowsFromArticles,
   type SentenceRow,
 } from '../../lib/sentence-list'
+import { COPY } from '../../copy/zh-CN'
 
 /** 一页拉多少（与标签浏览页同一量级） */
 const PAGE_SIZE = 20
@@ -33,17 +34,18 @@ const DEBOUNCE_MS = 250
 const FOCUS_AFTER_MS = 320
 
 /** 空关键词时的引导文案 */
-const EMPTY_PROMPT = '输入关键词搜索金句'
+const EMPTY_PROMPT = COPY.messages.pages.searchIndex.emptyPrompt
 /** 搜了但没命中时的文案 */
-const EMPTY_RESULT = '没有找到相关句子'
+const EMPTY_RESULT = COPY.messages.pages.searchIndex.emptyResult
 
 function errorText(err: unknown): string {
-  return (err as Error | undefined)?.message || '搜索失败'
+  return (err as Error | undefined)?.message || COPY.messages.pages.searchIndex.errorText
 }
 
 Page({
   data: {
     /** 导航栏让位（px）：顶栏是 fixed 浮层，页面根节点必须自己让出这块 */
+    copy: COPY.pages.searchIndex,
     navTop: 0,
     /** 输入框里的原始文本 */
     query: '',

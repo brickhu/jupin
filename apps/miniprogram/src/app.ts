@@ -13,6 +13,7 @@ import { pageColors } from './lib/page-theme'
 import { clearAllMeta } from './lib/item-cache'
 import { clearAudioCache } from './lib/audio/standard'
 import { loadTags } from './lib/tags-cache'
+import { COPY } from './copy/zh-CN'
 
 /**
  * 小程序入口。
@@ -55,7 +56,7 @@ function maybeNoticeEnergyRestored(before: number | null | undefined, after: num
    */
   setTimeout(() => {
     try {
-      wx.showToast({ title: '⚡️能量已恢复至100%', icon: 'none', duration: 2200 })
+      wx.showToast({ title: COPY.messages.app.maybeNoticeEnergyRestoredTitle, icon: 'none', duration: 2200 })
     } catch {
       /* toast 失败不影响任何逻辑 */
     }
@@ -236,7 +237,7 @@ App({
         markCloudInit(true)
         console.log('[app] 云能力已初始化' + (CLOUD_ENV_ID ? ' env=' + CLOUD_ENV_ID : ' (默认环境)'))
       } else {
-        markCloudInit(false, '当前基础库没有 wx.cloud')
+        markCloudInit(false, COPY.messages.app.onLaunch)
         console.warn('[app] 当前基础库不支持 wx.cloud，音频直传不可用')
       }
     } catch (err) {

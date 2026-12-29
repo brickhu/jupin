@@ -13,6 +13,7 @@ import { splitWordBlock } from '@jushuo/shared'
 
 import type { ShareCardModel, ShareCardToken } from './share-card'
 import type { QuoteCardModel } from './share-quote'
+import { COPY } from '../copy/zh-CN'
 
 export const SHARE_CARD_W = 640
 export const SHARE_CARD_H = 1160
@@ -348,7 +349,7 @@ function drawAvatar(
     setFont(ctx, Math.round(r * 0.9), FONT_FAMILY, '600')
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(model.nickname || '句').slice(0, 1), cx, cy + 1)
+    ctx.fillText(String(model.nickname || COPY.messages.lib.shareCardCanvas.drawAvatar).slice(0, 1), cx, cy + 1)
   }
   ctx.restore()
 
@@ -412,7 +413,7 @@ function drawQr(
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   setFont(ctx, 20, FONT_FAMILY)
-  ctx.fillText('小程序码', x + size / 2, y + size / 2)
+  ctx.fillText(COPY.messages.lib.shareCardCanvas.drawQr, x + size / 2, y + size / 2)
   ctx.restore()
 }
 
@@ -493,7 +494,7 @@ export function drawShareCard(
   const nameX = PAD + AVATAR_SIZE + 16
   const nameMax = voiceRight - 40 - nameX - 16
   /** 头像旁：`<username>的金句听读`（用户 2026-12-17 改文案，20px） */
-  const nameBase = String(model.nickname || '句拼用户').trim() + '的金句听读'
+  const nameBase = String(model.nickname || COPY.messages.common.appUser).trim() + COPY.messages.lib.shareCardCanvas.drawShareCard
   let name = nameBase
   setFont(ctx, NAME_FONT, FONT_FAMILY, '500')
   while (name.length > 1 && ctx.measureText(name).width > nameMax) name = name.slice(0, -1)

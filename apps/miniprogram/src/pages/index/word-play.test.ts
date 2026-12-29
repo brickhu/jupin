@@ -44,7 +44,7 @@ describe('首页浏览态短按单词听发音', () => {
 
   it('⭐ 有逐词起止就先播默认标准音里的原声段，没有就退回词典链路', () => {
     expect(PAGE).not.toContain('wordSegmentOf')
-    expect(PLAY).toContain("playAudioUrl(audio.src, '原声'")
+    expect(PLAY).toContain('playAudioUrl(audio.src, COPY.messages.pages.index.onWordPlay')
     expect(PAGE).toContain('const WORD_PLAY_TAIL_MS = 120')
     expect(PLAY).toContain('endMs + WORD_PLAY_TAIL_MS')
     expect(PLAY).toContain('endMs: playEndMs')
@@ -127,7 +127,7 @@ describe('首页浏览态短按单词听发音', () => {
   it('播不出来给一句人话提示（没有别的界面反馈）', () => {
     expect(PLAY).toContain('if (!ok) {')
     expect(PLAY).toContain('this.finishWordSpeak(token)')
-    expect(PLAY).toContain("wx.showToast({ title: '这个单词没播出来，再试一次', icon: 'none' })")
+    expect(PLAY).toContain('wx.showToast({ title: COPY.messages.pages.index.onWordPlayTitle, icon: \'none\' })')
   })
 
   it('取消：代次 +1 并停掉旁路声音；切屏 / 离页 / 离开浏览态 / 弹词卡都会调用', () => {
@@ -180,7 +180,7 @@ describe('战绩确认页单击词块：播这一把的词音 + 带分数的同�
     expect(CONFIRM_PLAY).toContain('controller.wordAt(wi)')
     expect(CONFIRM_PLAY).toContain('controller.checkSubmissionId()')
     expect(CONFIRM_PLAY).toContain('fetchSubmissionAudio(submissionId)')
-    expect(CONFIRM_PLAY).toContain("playAudioUrl(src, '我的发音'")
+    expect(CONFIRM_PLAY).toContain('playAudioUrl(src, COPY.messages.common.myPronunciation')
     expect(CONFIRM_PLAY).toContain('startMs: detail.startMs')
     expect(CONFIRM_PLAY).toContain('endMs: detail.endMs')
     expect(CONFIRM_PLAY).toContain('wordToneOf(detail.score)?.variant')

@@ -9,6 +9,7 @@ import { openShareImageMenu } from './share-image-menu'
 import { ensureShareQrFile } from './share-qr'
 import { shareCardModelOf } from './share-card'
 import type { OffscreenCanvasLike } from './canvas-card-export'
+import { COPY } from '../copy/zh-CN'
 
 /**
  * ⭐⭐ **分享最佳战绩**（prd §7.11a）—— 从首页 pb 态搬到「最佳战绩」二级页（用户 2026-12-11）。
@@ -52,7 +53,7 @@ export async function shareBestRecord(
       }
     }
     if (!rec) {
-      wx.showToast({ title: '这一句还没有战绩', icon: 'none' })
+      wx.showToast({ title: COPY.messages.lib.shareBest.shareBestRecordTitle, icon: 'none' })
       return
     }
     let detail: Awaited<ReturnType<typeof fetchArticleContent>> | null = null
@@ -72,7 +73,7 @@ export async function shareBestRecord(
       voiceOpen,
     })
 
-    wx.showLoading({ title: '正在生成分享卡', mask: true })
+    wx.showLoading({ title: COPY.messages.lib.shareBest.shareBestRecordTitle2, mask: true })
     try {
       const qrFile = await ensureShareQrFile(rec.id, voiceOpen)
       /** ⭐ 离屏画布生成 → 保存成本地图片 → 交给系统分享面板（页面里没有 canvas） */
@@ -91,12 +92,12 @@ export async function shareBestRecord(
       wx.hideLoading()
       /** ⚠️ 把服务端原因带出来：真机上"没生成"到底是 404 / 502 / 权限，一眼能分 */
       const raw = String((err as Error)?.message || '').trim()
-      const hint = /404|not found|不存在|接口/i.test(raw) ? '\n如果刚更新过功能，请先部署 dev 后端。' : ''
+      const hint = /404|not found|不存在|接口/i.test(raw) ? COPY.messages.common.devDeployHint : ''
       wx.showModal({
-        title: '暂时不能分享',
-        content: (raw || '生成分享卡失败，请稍后再试') + hint,
+        title: COPY.messages.lib.shareBest.shareBestRecordTitle3,
+        content: (raw || COPY.messages.lib.shareBest.shareBestRecord) + hint,
         showCancel: false,
-        confirmText: '知道了',
+        confirmText: COPY.messages.common.gotIt,
       })
     }
   } finally {

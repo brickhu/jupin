@@ -21,17 +21,17 @@
 
           <!-- 读不准的具体音素（引擎检出时才有） -->
           <view wx:if="{{view.badPhones.length}}" class="flex items-center flex-wrap gap-2">
-            <text class="text-xs text-page-on/65">读不准的音</text>
+            <text class="text-xs text-page-on/65">{{copy.mispronouncedSounds}}</text>
             <text wx:for="{{view.badPhones}}" wx:key="*this" class="text-sm text-warning font-semibold">/{{item}}/</text>
           </view>
 
           <!-- 音节明细：读了什么 / 哪一拍错了 -->
           <view wx:if="{{view.sylls.length}}" class="flex flex-col gap-1">
-            <text class="text-xs leading-[1.4] text-page-on/40">音节</text>
+            <text class="text-xs leading-[1.4] text-page-on/40">{{copy.syllable}}</text>
             <view wx:for="{{view.sylls}}" wx:key="index" class="flex items-baseline gap-2 py-[6rpx] border-b-[1rpx] border-b-solid border-page-on/10">
               <text class="flex-1 font-jupin text-sm leading-[1.6] text-page-on">{{item.text}}</text>
               <text class="text-sm leading-[1.6] tabular-nums {{item.bad ? 'text-warning' : 'text-page-on/50'}}">{{item.scoreText}}</text>
-              <text wx:if="{{item.bad}}" class="text-xxs leading-[1.4] text-warning">读错</text>
+              <text wx:if="{{item.bad}}" class="text-xxs leading-[1.4] text-warning">{{copy.readWrong}}</text>
             </view>
           </view>
 
@@ -58,12 +58,12 @@
             </view>
           </view>
 
-          <text wx:if="{{!view.sylls.length && !view.phones.length}}" class="text-sm leading-[1.6] text-page-on/50">这个词没有音节 / 音素明细（mock 引擎或历史数据）</text>
+          <text wx:if="{{!view.sylls.length && !view.phones.length}}" class="text-sm leading-[1.6] text-page-on/50">{{copy.noSyllableDetail}}</text>
 
           <!-- A/B 试听：我这一遍 vs 标准 -->
           <view class="flex gap-2">
-            <ui-button size="sm" variant="ghost" bind:press="onPlayMine">听我这一遍</ui-button>
-            <ui-button size="sm" variant="ghost" bind:press="onPlayStd">听标准</ui-button>
+            <ui-button size="sm" variant="ghost" bind:press="onPlayMine">{{copy.listenMine}}</ui-button>
+            <ui-button size="sm" variant="ghost" bind:press="onPlayStd">{{copy.listenStandard}}</ui-button>
           </view>
 
           <!-- 词典释义（与词卡同一条 lookupWord 缓存） -->

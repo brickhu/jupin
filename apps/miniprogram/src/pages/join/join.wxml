@@ -6,10 +6,10 @@
 -->
 <view class="px-6 pb-[calc(160rpx_+_env(safe-area-inset-bottom))] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
   <boot-overlay />
-  <nav-bar id="nav" title="加入句拼" loading="{{submitting}}" />
+  <nav-bar id="nav" title="{{copy.joinApp}}" loading="{{submitting}}" />
 
   <view class="pt-10">
-    <profile-form submit-label="确认加入" auto-focus="{{true}}" register-mode="{{true}}"
+    <profile-form submit-label="{{copy.confirmJoin}}" auto-focus="{{true}}" register-mode="{{true}}"
                   bind:busychange="onBusyChange" bind:saved="onSaved" bind:failed="onFailed" />
   </view>
 </view>

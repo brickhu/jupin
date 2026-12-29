@@ -19,6 +19,7 @@ import {
   knownTagsOf,
 } from '@jushuo/shared'
 import type { ArticleDetail } from '@jushuo/shared'
+import { COPY } from '../../copy/zh-CN'
 
 /** 还没拉到的数字怎么显示：`—` 是「未知」，绝不用 0 代替（0 是"确实没有"这个答案） */
 export const UNKNOWN_TEXT = '—'
@@ -138,8 +139,8 @@ export interface SentenceView {
  *    真正的重读 / 弱读落点淹掉。
  */
 export function stressLabelOf(stress: number): string {
-  if (stress === 1) return '重读'
-  if (stress === -1) return '弱读'
+  if (stress === 1) return COPY.messages.common.stressRead
+  if (stress === -1) return COPY.messages.common.weakRead
   return ''
 }
 
@@ -202,10 +203,10 @@ export function buildSentenceView(
     grammarPoints: study ? study.grammar.map((s) => s.trim()).filter(Boolean) : [],
     lexisPoints: study ? study.lexis.map((s) => s.trim()).filter(Boolean) : [],
     stressSummary:
-      words.filter((w) => w.stressLabel === '重读').length +
-      '重读，' +
-      words.filter((w) => w.stressLabel === '弱读').length +
-      '弱读',
+      words.filter((w) => w.stressLabel === COPY.messages.common.stressRead).length +
+      COPY.messages.pages.sentenceSentenceView.buildSentenceView +
+      words.filter((w) => w.stressLabel === COPY.messages.common.weakRead).length +
+      COPY.messages.common.weakRead,
     challenge: String(detail.challenge ?? '').trim(),
     /**
      * ⭐ 学习建议：新结构按「句型拆解 / 朗读拆解 / 词汇与短语」三块渲染；
@@ -255,14 +256,14 @@ function readingChunksOf(k: Extract<ArticleDetail['tips'], { schemaVersion: 1 }>
   const chunks = k.reading.chunks
   return chunks.map((chunk, i) => {
     const notes: string[] = []
-    if (chunk.stress.length > 0) notes.push(`重读：${chunk.stress.join('、')}`)
-    if (chunk.weak.length > 0) notes.push(`弱读：${chunk.weak.map((w) => `${w.text} ${w.say}`).join('；')}`)
+    if (chunk.stress.length > 0) notes.push(`${COPY.messages.pages.sentenceSentenceView.readingChunksOf}${chunk.stress.join('、')}`)
+    if (chunk.weak.length > 0) notes.push(`${COPY.messages.pages.sentenceSentenceView.readingChunksOf2}${chunk.weak.map((w) => `${w.text} ${w.say}`).join('；')}`)
     for (const s of chunk.sound) {
       const label = READING_SOUND_LABELS[s.type]
       const note = s.note ? `（${s.note}）` : ''
       notes.push(`${label}：${s.between[0]}‿${s.between[1]}，${s.say}${note}`)
     }
-    notes.push(i === chunks.length - 1 ? '句尾降调收住' : '读完停一拍')
+    notes.push(i === chunks.length - 1 ? COPY.messages.pages.sentenceSentenceView.readingChunksOf3 : COPY.messages.pages.sentenceSentenceView.readingChunksOf4)
     return { index: i + 1, text: chunk.text, meaning: chunk.meaning, notes }
   })
 }

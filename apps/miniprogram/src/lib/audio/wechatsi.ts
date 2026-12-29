@@ -14,6 +14,7 @@
  */
 
 /** app.json 的 plugins 键名 —— 改这里要连 app.json 一起改 */
+import { COPY } from '../../copy/zh-CN'
 export const PLUGIN_NAME = 'WechatSI'
 /**
  * ⚠️⚠️ **`getPlugin` 里那句 `requirePlugin(...)` 必须写【字面量】** ✗
@@ -27,7 +28,7 @@ void _pluginNameGuard
 
 /** 一次性配置没做时的统一话术 —— 它比"调用失败"有用得多 */
 export const PLUGIN_HINT =
-  '同声传译插件没生效：请在微信公众平台「设置 → 第三方设置 → 插件管理」里添加「微信同声传译」，再重新编译'
+  COPY.messages.lib.audioWechatsi.pluginHint
 
 /**
  * 拿插件实例；没在 app.json 声明 / 平台上没添加 / 版本不对时返回 null。

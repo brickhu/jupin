@@ -61,6 +61,7 @@ import { BASE_URL, CLOUD_ENV_ID, CLOUD_SERVICE, ENV_VERSION, PLATFORM, SDK_VERSI
  *    ⇒ ⭐ 这里 import 它**不会形成循环** ✓✓
  */
 import { applyProfile } from '../store'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * ⭐ 云能力（wx.cloud.init）的结果 —— 由 app.ts 在 onLaunch 里记录。
@@ -80,7 +81,7 @@ let cloudInit: { ok: boolean; error: string } | null = null
 
 /** app.ts 的 onLaunch 里调它 —— 成功失败都要调（见上面那段说明） */
 export function markCloudInit(ok: boolean, err?: unknown): void {
-  cloudInit = { ok, error: ok ? '' : String((err as Error)?.message ?? err ?? '未知原因') }
+  cloudInit = { ok, error: ok ? '' : String((err as Error)?.message ?? err ?? COPY.messages.common.unknownReason) }
 }
 
 /**
@@ -92,18 +93,18 @@ export function markCloudInit(ok: boolean, err?: unknown): void {
 export function containerDiag(): string {
   const init = cloudInit
     ? cloudInit.ok
-      ? 'wx.cloud.init 成功'
-      : 'wx.cloud.init 失败：' + cloudInit.error
-    : 'wx.cloud.init 未执行'
-  return `基础库 ${SDK_VERSION} · ${PLATFORM} / ${ENV_VERSION} 版 · ${TARGET} · ${init}`
+      ? COPY.messages.lib.apiClient.containerDiag
+      : COPY.messages.lib.apiClient.containerDiag2 + cloudInit.error
+    : COPY.messages.lib.apiClient.containerDiag3
+  return `${COPY.messages.lib.apiClient.containerDiag4}${SDK_VERSION} · ${PLATFORM} / ${ENV_VERSION}${COPY.messages.lib.apiClient.containerDiag5}${TARGET} · ${init}`
 }
 
 /** callContainer 这条通道根本不存在时的统一话术（含诊断） */
 function noContainerHint(): string {
   return (
-    '当前环境没有 wx.cloud.callContainer —— 这条通道要基础库 ≥ 2.23.0，' +
-    '或 wx.cloud.init() 没成功。请把手机微信升级到最新，' +
-    '并在小程序后台「设置 → 功能设置 → 基础库最低版本设置」填 2.23.0 或更高。' +
+    COPY.messages.lib.apiClient.noContainerHint +
+    COPY.messages.lib.apiClient.noContainerHint2 +
+    COPY.messages.lib.apiClient.noContainerHint3 +
     '（' + containerDiag() + '）'
   )
 }
@@ -239,7 +240,7 @@ class AuthExpiredError extends Error {
   code = 'AUTH_EXPIRED'
 
   constructor(code?: string) {
-    super('登录已过期')
+    super(COPY.messages.lib.apiClient.text)
     this.name = 'AuthExpiredError'
     if (code) this.code = code
   }
@@ -330,7 +331,7 @@ function handleResponse<T>(
   //    典型就是冷启动期间网关返回的 503 HTML。**只有这两种才重试**，
   //    业务失败（4xx + 正常信封）绝不能重试 —— 比如冷却 429，重试只会白烧额度。
   if (res.statusCode >= 500 || (res.statusCode < 400 && !isEnvelope(body))) {
-    reject(new RetryableError(`HTTP ${res.statusCode}（不是本服务的响应）`, res.statusCode))
+    reject(new RetryableError(`HTTP ${res.statusCode}${COPY.messages.lib.apiClient.handleResponse}`, res.statusCode))
     return
   }
 
@@ -340,12 +341,12 @@ function handleResponse<T>(
     const failure = body as { error?: string; code?: string } | undefined
     // ⭐ 「正在打分」走可重试分支，不要报成错误
     if (failure?.code === 'SCORING') {
-      reject(new StillScoringError(failure.error ?? '正在打分'))
+      reject(new StillScoringError(failure.error ?? COPY.messages.lib.apiClient.handleResponse2))
       return
     }
     reject(
       new ApiError(
-        failure?.error ?? '请求失败',
+        failure?.error ?? COPY.messages.common.requestFailed,
         failure?.code,
         failure as Record<string, unknown> | undefined,
       ),
@@ -464,12 +465,12 @@ function containerRequest<T>(path: string, options: RequestOptions): Promise<T> 
  *    （其余失败仍然原样抛出，交给上层的冷启动重试去处理，只是把诊断拼在后面。）
  */
 function containerFailure(path: string, err: { errMsg?: string }): Error {
-  const raw = err?.errMsg || '云托管调用失败'
+  const raw = err?.errMsg || COPY.messages.lib.apiClient.containerFailure
   if (/undefined is not an object|is not a function|Cloud API isn't enabled|Cloud API is not enabled/i.test(raw)) {
     return new ApiError(
-      '云托管通道不可用（底层报错原文「' + raw + '」）—— 多半是手机微信的基础库低于 2.23.0：' +
-        '① 把手机微信升级到最新版；' +
-        '② 在小程序后台「设置 → 功能设置 → 基础库最低版本设置」填 2.23.0 或更高。' +
+      COPY.messages.lib.apiClient.containerFailure2 + raw + COPY.messages.lib.apiClient.containerFailure3 +
+        COPY.messages.lib.apiClient.containerFailure4 +
+        COPY.messages.lib.apiClient.containerFailure5 +
         '（' + TARGET + ' · ' + path + ' · ' + containerDiag() + '）',
       'CONTAINER_UNAVAILABLE',
     )
@@ -582,8 +583,8 @@ function exhaustedError(e: Error, startedAt: number): ApiError {
   const scoring = e instanceof StillScoringError
   return new ApiError(
     scoring
-      ? '打分还在进行中（长句要十几秒），再点一次「提交检测」即可拿到结果 —— 不会重复计费'
-      : '服务正在启动中（云托管冷启动要十几秒），请再试一次',
+      ? COPY.messages.lib.apiClient.exhaustedError
+      : COPY.messages.lib.apiClient.exhaustedError2,
     scoring ? 'SCORING' : 'COLD_START',
     {
       attempts: RETRY_DELAYS_MS.length,
@@ -671,7 +672,7 @@ async function requestWithRetries<T>(path: string, options: RequestOptions = {})
   ) {
     throw exhaustedError(lastErr, startedAt)
   }
-  throw lastErr ?? new Error('请求失败')
+  throw lastErr ?? new Error(COPY.messages.common.requestFailed)
 }
 
 /**

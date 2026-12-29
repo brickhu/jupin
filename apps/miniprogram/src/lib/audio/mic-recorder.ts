@@ -11,6 +11,7 @@ import {
   silenceThresholdOf,
 } from './vad'
 import type { VadState } from './vad'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * ⭐⭐ **录音管线（headless）** —— 麦克风 / 帧解码 / VAD / 静音自停 / 定稿，一个都没有 UI。
@@ -115,7 +116,7 @@ export function createMicRecorder(opts: MicRecorderOptions): MicRecorder {
     /** 看门狗：3 秒还没等到回调就当这一轮失败（清除点：onDone / fail / dispose） */
     stopWatchdog = setTimeout(() => {
       stopWatchdog = null
-      fail('录音没有正常结束，请重试')
+      fail(COPY.messages.lib.audioMicRecorder.requestStop)
     }, STOP_WATCHDOG_MS)
   }
 
@@ -182,7 +183,7 @@ export function createMicRecorder(opts: MicRecorderOptions): MicRecorder {
     session = createSpeechSession({
       onFrame: (f) => void onFrame(f),
       onDone: (r) => onDone(r),
-      onError: (e) => fail(e.message || '录音失败，请重试'),
+      onError: (e) => fail(e.message || COPY.messages.common.recordingFailed),
     })
     session.start()
     opts.onStarted?.()

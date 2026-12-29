@@ -6,10 +6,10 @@
 -->
 <view class="px-6 pb-[calc(48rpx_+_env(safe-area-inset-bottom))] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
   <boot-overlay />
-  <nav-bar id="nav" title="修改资料" loading="{{submitting}}" />
+  <nav-bar id="nav" title="{{copy.editProfile}}" loading="{{submitting}}" />
 
   <view class="pt-10">
-    <profile-form submit-label="保存" show-bio="{{true}}"
+    <profile-form submit-label="{{copy.save}}" show-bio="{{true}}"
                   bind:busychange="onBusyChange" bind:saved="onSaved" bind:failed="onFailed" />
   </view>
 </view>

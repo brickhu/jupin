@@ -40,11 +40,11 @@ describe('能量页 · 无限能量激活 flash', () => {
     expect(TS).toContain('this.showInfiniteFlash(passUntil)')
     expect(TS).toContain('infiniteEnergyFlashStep(until)')
     expect(TS).toContain("scene: step.scene")
-    expect(TS).toContain("cursor: '第 1 步'")
+    expect(TS).toContain('cursor: COPY.messages.common.step1')
     expect(TS).toContain('waitForFlashies(this, { alive: () => this.flashiesOpen })')
     // 文案 / 配色来自同一份 flashies-steps：标题「无限能量激活」、bg #502C8E
     const steps = readFileSync(new URL('../../../lib/flashies-steps.ts', import.meta.url), 'utf-8')
-    expect(steps).toContain("title: '无限能量激活'")
+    expect(steps).toContain('title: COPY.messages.lib.flashiesSteps.infiniteEnergyFlashStepTitle')
     expect(steps).toContain("INFINITE_ENERGY_BG = '#502C8E'")
     // 到账前不能提前 show（避免余额还是旧值时闪屏）
     const arr = TS.indexOf('passUntil = await waitPassArrival')
@@ -81,8 +81,8 @@ describe('能量页 · 无限能量激活 flash', () => {
     expect(TS).toContain("energyRemainText: display.infinite ? energyPassRemainingText(energy.energyInfiniteUntil) : ''")
     expect(WXML).toContain('wx:if="{{infinite}}">{{energyRemainText}}</text>')
     // 购买区的「当前生效中 · 截止…」仍用 energyEndText（绝对日期）
-    expect(WXML).toContain('当前生效中 · {{energyEndText}}')
-    expect(WXML).toContain('无限能量生效期间，提交口语测评不消耗能量，也不产生流水；')
+    expect(WXML).toContain('{{copy.activePrefix}} {{energyEndText}}')
+    expect(WXML).toContain('{{copy.infiniteEnergyNoDeduct}}')
     expect(WXML).not.toContain('截止前提交口语测评不消耗能量')
   })
 })

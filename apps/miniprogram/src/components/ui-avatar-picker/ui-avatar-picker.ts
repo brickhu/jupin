@@ -8,6 +8,7 @@
  *    这里只抛 `choose`，上传和落库仍由资料表单统一处理。
  * ⚠️ 选择中的 disabled 会同时挡掉按钮与事件；加载时不能让用户换头像。
  */
+import { COPY } from '../../copy/zh-CN'
 Component({
   options: { virtualHost: true },
 
@@ -25,7 +26,7 @@ Component({
 
   data: {
     /** 头像下方文案 / aria-label 共用 */
-    actionLabel: '添加头像',
+    actionLabel: COPY.messages.common.addAvatar,
   },
 
   lifetimes: {
@@ -36,7 +37,7 @@ Component({
 
   methods: {
     syncActionLabel(src: string) {
-      const actionLabel = src ? '修改头像' : '添加头像'
+      const actionLabel = src ? COPY.messages.components.uiAvatarPicker.syncActionLabel : COPY.messages.common.addAvatar
       if (this.data.actionLabel !== actionLabel) this.setData({ actionLabel })
     },
 

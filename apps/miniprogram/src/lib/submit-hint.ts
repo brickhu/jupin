@@ -20,6 +20,7 @@
  */
 
 /** 判断"读得有点慢"的倍数 —— 用户给的口径是 2 倍 */
+import { COPY } from '../copy/zh-CN'
 export const SLOW_RATIO = 2
 
 /**
@@ -81,11 +82,11 @@ export function submitHintOf(input: SubmitHintInput): SubmitHint {
    *    前者是"这一步过不去"，后者是"你可以考虑一下" —— 按钮都灰了，措辞不能还留着商量的余地。
    */
   if (missed > 0 && misread > 0) {
-    return { text: '漏读 ' + missed + ' 个单词，读错 ' + misread + ' 个单词，请重新朗读', level: 'block' }
+    return { text: COPY.messages.common.omissionPrefix + missed + COPY.messages.lib.submitHint.submitHintOf + misread + COPY.messages.common.missingWordsSuffix, level: 'block' }
   }
-  if (missed > 0) return { text: '漏读 ' + missed + ' 个单词，请重新朗读', level: 'block' }
+  if (missed > 0) return { text: COPY.messages.common.omissionPrefix + missed + COPY.messages.common.missingWordsSuffix, level: 'block' }
 
-  if (misread > 0) return { text: '读错 ' + misread + ' 个单词，建议重试', level: 'warn' }
-  if (slow) return { text: '读得有点慢，建议重读一遍后提交', level: 'warn' }
-  return { text: '朗读完整，点击提交 AI 检测并打分', level: 'ok' }
+  if (misread > 0) return { text: COPY.messages.lib.submitHint.submitHintOf2 + misread + COPY.messages.lib.submitHint.submitHintOf3, level: 'warn' }
+  if (slow) return { text: COPY.messages.lib.submitHint.submitHintOfText, level: 'warn' }
+  return { text: COPY.messages.lib.submitHint.submitHintOfText2, level: 'ok' }
 }

@@ -8,6 +8,7 @@
  *    再长也不会裁掉英文（至少保证所有 token 都在画布里）。
  */
 import { ensureCanvasFont } from './share-card-export'
+import { COPY } from '../copy/zh-CN'
 
 export const SHARE_THUMB_W = 640
 export const SHARE_THUMB_H = 512
@@ -173,7 +174,7 @@ export async function buildShareThumb(text: string, key = '', coverUrl = ''): Pr
   ctx.textBaseline = 'middle'
   ctx.fillStyle = 'rgba(0,0,0,0.6)'
   ctx.font = '28px ' + FONT
-  ctx.fillText('金句听读，挑战上榜 →', TEXT_PAD_X, centerY)
+  ctx.fillText(COPY.messages.lib.shareThumb.buildShareThumb, TEXT_PAD_X, centerY)
   ctx.fillStyle = FG
   ctx.textBaseline = 'top'
   if (mic) {
@@ -190,7 +191,7 @@ export async function buildShareThumb(text: string, key = '', coverUrl = ''): Pr
       data: base64,
       encoding: 'base64',
       success: () => resolve(),
-      fail: (e) => reject(new Error(e?.errMsg || '分享缩略图写入失败')),
+      fail: (e) => reject(new Error(e?.errMsg || COPY.messages.lib.shareThumb.fail)),
     })
   })
   return filePath

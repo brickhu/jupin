@@ -23,6 +23,7 @@ import {
 import { exportOffscreenCard, unlink, writeBase64, type OffscreenCanvasLike } from './canvas-card-export'
 import type { ShareCardModel } from './share-card'
 import { SHARE_FONT_URL } from '../config'
+import { COPY } from '../copy/zh-CN'
 
 /** 固定文件名：每次覆盖上一张，避免 USER_DATA_PATH 越攒越多 */
 const CARD_FILE = () => wx.env.USER_DATA_PATH + '/share-card-latest.jpg'
@@ -164,7 +165,7 @@ export async function exportShareCard(
     {
       width: SHARE_CARD_W * SHARE_CARD_SCALE,
       height: SHARE_CARD_H * SHARE_CARD_SCALE,
-      label: '战绩卡',
+      label: COPY.messages.lib.shareCardExport.exportShareCardLabel,
       draw: async (canvas) => {
         const node = canvas as unknown as ShareCanvasNode
         const ctx = node.getContext('2d')
@@ -177,7 +178,7 @@ export async function exportShareCard(
           loadShareCanvasImage(node, qrFile, 4000),
         ])
         /** ⚠️ 码没加载出来就不要导出：那会发出一张写着「小程序码」的空框 */
-        if (!qr) throw new Error('小程序码图片没加载出来，请重试')
+        if (!qr) throw new Error(COPY.messages.common.wxacodeLoadFailed)
 
         ctx.setTransform(SHARE_CARD_SCALE, 0, 0, SHARE_CARD_SCALE, 0, 0)
         drawShareCard(ctx, model, { avatar, qr })

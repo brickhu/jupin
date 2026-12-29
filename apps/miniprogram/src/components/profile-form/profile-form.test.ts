@@ -34,18 +34,18 @@ describe('profile-form 的统一表单', () => {
   it('不再直接写原生 input / textarea；加入页四块按头像 → 表单 → 条款 → 按钮排布', () => {
     expect(WXML).not.toMatch(/<(?:input|textarea)\b/)
     expect(WXML).toContain('<view class="flex flex-col gap-8">')
-    const order = ['<ui-avatar-picker', '<ui-field label="昵称"', '<ui-checkbox', '<ui-button']
+    const order = ['<ui-avatar-picker', '<ui-field label="{{copy.nickname}}"', '<ui-checkbox', '<ui-button']
       .map((needle) => FLAT.indexOf(needle))
     expect(order.every((i) => i >= 0)).toBe(true)
     expect(order).toEqual([...order].sort((a, b) => a - b))
   })
 
   it('昵称：必填标记 / 错误态 / 微信昵称能力 / 服务端 32 字上限（本地校验 10 字）', () => {
-    expect(FLAT).toContain('<ui-field label="昵称" required="{{true}}" error="{{nicknameError}}" disabled="{{saving}}">')
+    expect(FLAT).toContain('<ui-field label="{{copy.nickname}}" required="{{true}}" error="{{nicknameError}}" disabled="{{saving}}">')
     for (const attr of [
       '<ui-input type="nickname"',
       'maxlength="{{32}}"',
-      'placeholder="10个字内"',
+      'placeholder="{{copy.nicknamePlaceholder}}"',
       'value="{{nickname}}"',
       'focus="{{focusNickname}}"',
       'bind:input="onNickname"',
@@ -56,24 +56,24 @@ describe('profile-form 的统一表单', () => {
   })
 
   it('性别与年龄走同一个 ui-select：日期选择器、统一 placeholder、可回传错误态', () => {
-    expect(FLAT).toContain('<ui-field label="性别" disabled="{{saving}}">')
+    expect(FLAT).toContain('<ui-field label="{{copy.gender}}" disabled="{{saving}}">')
     expect(FLAT).toContain('mode="selector"')
-    expect(FLAT).toContain('placeholder="点击选择"')
+    expect(FLAT).toContain('placeholder="{{copy.tapToChoose}}"')
     expect(FLAT).toContain('bind:change="onGender"')
-    expect(FLAT).toContain('<ui-field label="年龄" error="{{ageError}}" disabled="{{saving}}">')
+    expect(FLAT).toContain('<ui-field label="{{copy.age}}" error="{{ageError}}" disabled="{{saving}}">')
     expect(FLAT).toContain('mode="date"')
-    expect(FLAT).toContain('placeholder="年/月/日"')
+    expect(FLAT).toContain('placeholder="{{copy.datePlaceholder}}"')
     expect(FLAT).toContain('start="{{birthDateStart}}" end="{{birthDateEnd}}"')
     expect(FLAT).toContain('bind:change="onAgeChange"')
   })
 
   it('简介只在 showBio=true 时出现，仍走 ui-textarea 且自动增高', () => {
     expect(FLAT).toContain('<block wx:if="{{showBio}}">')
-    expect(FLAT).toContain('<ui-field label="简介" vertical="{{true}}" disabled="{{saving}}">')
+    expect(FLAT).toContain('<ui-field label="{{copy.bioLabel}}" vertical="{{true}}" disabled="{{saving}}">')
     for (const attr of [
       '<ui-textarea maxlength="{{200}}"',
       'auto-height="{{true}}"',
-      'placeholder="介绍一下自己（选填）"',
+      'placeholder="{{copy.bioPlaceholder}}"',
       'value="{{bio}}"',
       'bind:input="onBio"',
     ]) {
@@ -83,7 +83,7 @@ describe('profile-form 的统一表单', () => {
 
   it('勾选控件与确认按钮：条款文案、按钮 lg + accent、loading / disabled 双向联动', () => {
     expect(FLAT).toContain('<ui-checkbox checked="{{agreed}}" disabled="{{saving}}" bind:change="onAgreeChange" />')
-    expect(WXML).toContain('「句拼服务条款」')
+    expect(WXML).toContain('{{copy.termsTitle}}')
     for (const attr of [
       '<ui-button variant="fill" color="accent" size="lg" roundness="full" width="full"',
       'loading="{{saving}}"',

@@ -13,6 +13,7 @@ import { lookupWord } from '../api/dict'
 import { playAudioUrl } from '../playback'
 import { dictAudioSrcOfEntry, markDictWordKnown } from './dict-audio'
 import { speak } from './tts'
+import { COPY } from '../../copy/zh-CN'
 
 export interface WordPronounceOptions {
   /** 这次请求现在还该不该出声（默认总是出声） */
@@ -41,7 +42,7 @@ export async function playWordPronunciation(
   if (!isLive()) return false
   try {
     if (src) {
-      await playAudioUrl(src, '词典发音', onEnded)
+      await playAudioUrl(src, COPY.messages.common.dictVoice, onEnded)
       markDictWordKnown(clean)
       return true
     }
@@ -53,7 +54,7 @@ export async function playWordPronunciation(
   try {
     const file = await speak(clean)
     if (!isLive() || !file) return false
-    await playAudioUrl(file, '插件发音', onEnded)
+    await playAudioUrl(file, COPY.messages.common.pluginVoice, onEnded)
     return true
   } catch {
     return false

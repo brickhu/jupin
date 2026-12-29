@@ -6,7 +6,7 @@
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
-  <nav-bar id="nav" title="能量流水" />
+  <nav-bar id="nav" title="{{copy.energyLedger}}" />
 
   <view class="mt-4">
     <ledger-item wx:for="{{rows}}" wx:key="id"
@@ -15,7 +15,7 @@
   </view>
 
   <!-- 空态 -->
-  <text class="text-xs text-page-on/50 block py-8 text-center" wx:if="{{!loading && rows.length === 0}}">还没有能量流水 —— 提交一次口语测评就有记录</text>
+  <text class="text-xs text-page-on/50 block py-8 text-center" wx:if="{{!loading && rows.length === 0}}">{{copy.noEnergyLedger}}</text>
 
   <!-- 加载中（首屏） -->
   <page-loading wx:if="{{loading && rows.length === 0}}" />
@@ -23,13 +23,13 @@
   <!-- 还有更早的 -->
   <view class="mt-4 text-center py-[20rpx] rounded-full bg-page-1 text-page-on/50 text-26rpx"
         wx:if="{{hasMore}}" bindtap="onMore" hover-class="active__opacity-60">
-    {{loadingMore ? '加载中…' : '加载更早的'}}
+    {{loadingMore ? copy.loading : copy.loadEarlier}}
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->
   <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-xs p-[20rpx] mt-3" wx:if="{{error}}">
     <text class="text-xs text-error leading-[1.6]">{{error}}</text>
-    <text class="text-xs text-accent ml-2" bindtap="onRetry">重试</text>
+    <text class="text-xs text-accent ml-2" bindtap="onRetry">{{copy.retry}}</text>
   </view>
 
 </view>

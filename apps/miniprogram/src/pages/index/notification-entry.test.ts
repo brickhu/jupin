@@ -17,7 +17,7 @@ describe('首页未读通知入口', () => {
   it('player 的「N 条未读」替换旧操作提示：note 图标 + 数字文案', () => {
     expect(PLAYER_WXML).not.toContain('滑动切句，点词听发音，长按看释义')
     expect(PLAYER_WXML).toContain('name="local:alert"')
-    expect(PLAYER_WXML).toContain('{{unreadCount}} 条未读')
+    expect(PLAYER_WXML).toContain('{{unreadCount}} {{copy.unreadSuffix}}')
     expect(PLAYER_WXML).toContain('catchtap="onOpenNotifications"')
   })
 

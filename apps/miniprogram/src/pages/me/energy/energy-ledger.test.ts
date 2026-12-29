@@ -52,16 +52,16 @@ describe('能量流水 · 独立页面', () => {
     expect(LEDGER_TS).toContain('const res = await fetchEnergy(last.id)')
     expect(LEDGER_TS).toContain('hasMore: res.nextBefore !== null')
     expect(LEDGER_TS).toContain('onPullDownRefresh()')
-    expect(LEDGER_WXML).toContain('还没有能量流水')
+    expect(LEDGER_WXML).toContain('{{copy.noEnergyLedger}}')
     // reason 文案映射在这一页（能量页不再有）
-    expect(LEDGER_TS).toContain("ad_reward: '看视频'")
+    expect(LEDGER_TS).toContain('ad_reward: COPY.messages.pages.meEnergyLedger.reasonTextAdReward')
     expect(ENERGY_TS).not.toContain('ad_reward')
   })
 })
 
 describe('购买无限能量包 · 能量流水里的权益条目', () => {
   it('reason infinite_pass → 「购买无限能量包」；delta=0 显示 ∞、绿色入账', () => {
-    expect(LEDGER_TS).toContain("infinite_pass: '购买无限能量包'")
+    expect(LEDGER_TS).toContain('infinite_pass: COPY.messages.common.buyInfinitePass')
     expect(LEDGER_TS).toContain("if (item.reason === 'infinite_pass')")
     expect(LEDGER_TS).toContain("deltaText: '∞'")
     expect(LEDGER_TS).toContain('income: true')

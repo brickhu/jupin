@@ -14,6 +14,7 @@ import {
   repairDateGroupsOf,
   repairFailureTextOf,
 } from '../lib/repair-view'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 「修复结算」页 —— 整段修复的二级结算页（prd §7.8）。
@@ -24,6 +25,7 @@ import {
  */
 Page({
   data: {
+    copy: COPY.pages.meRepair,
     navTop: 0,
     loading: true,
     loaded: false,
@@ -32,7 +34,7 @@ Page({
 
     chips: [] as string[],
     days: 0,
-    daysText: '0 天',
+    daysText: COPY.messages.pages.meRepair.DaysText,
     currentStreak: 0,
     restoredStreak: 0,
     cost: 0,
@@ -77,7 +79,7 @@ Page({
         this.setData({
           loading: false,
           loaded: true,
-          error: '这个修复方案已失效，请返回刷新后再试',
+          error: COPY.messages.common.repairPlanExpired,
           canPay: false,
         })
         return
@@ -92,13 +94,13 @@ Page({
         dates: plan.dates,
         chips: repairDateGroupsOf(plan.dates),
         days: plan.days,
-        daysText: plan.days + ' 天',
+        daysText: plan.days + COPY.messages.common.daySuffix,
         currentStreak: record.streakDays,
         restoredStreak: plan.restoredStreak,
         cost: plan.cost,
         costText: groupedNumber(plan.cost),
-        payText: '确认支付 ' + groupedNumber(plan.cost) + ' 饼干',
-        noteText: '修复后，这 ' + plan.days + ' 天记为已读。',
+        payText: COPY.messages.common.confirmPayPrefix + groupedNumber(plan.cost) + COPY.messages.common.cookieSuffix,
+        noteText: COPY.messages.pages.meRepair.load + plan.days + COPY.messages.pages.meRepair.load2,
         balanceText: groupedNumber(balance),
         afterBalanceText: groupedNumber(after),
         shortfall,
@@ -109,7 +111,7 @@ Page({
       this.setData({
         loading: false,
         loaded: true,
-        error: (err as Error).message || '加载失败',
+        error: (err as Error).message || COPY.messages.common.loadFailed,
         canPay: false,
       })
     }
@@ -127,7 +129,7 @@ Page({
       const r = await repairStreak(this.data.dates)
       if (r.ok) {
         await refreshMe().catch(() => {})
-        markPendingToast('连战已恢复为 ' + r.restoredStreak + ' 天')
+        markPendingToast(COPY.messages.pages.meRepair.onPay + r.restoredStreak + COPY.messages.common.daySuffix)
         this.setData({ paying: false })
         wx.navigateBack({
           delta: 1,
@@ -139,7 +141,7 @@ Page({
       // 余额不足 / 方案失效（别处已变）都刷新一次，页面状态以服务端为准
       await this.load()
     } catch (err) {
-      wx.showToast({ title: (err as Error).message || '修复失败', icon: 'none' })
+      wx.showToast({ title: (err as Error).message || COPY.messages.pages.meRepair.onPay2, icon: 'none' })
     } finally {
       this.setData({ paying: false })
     }

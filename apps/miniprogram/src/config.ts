@@ -31,6 +31,7 @@
 // ⚠️ 这些 declare 只参与类型检查，运行时早被 esbuild 替换成字面量了。
 //    不要 import 它们，也不要给它们赋值。
 // ----------------------------------------------------------------
+import { COPY } from './copy/zh-CN'
 declare const __MP_LOCAL_API_URL__: string
 declare const __MP_DEV_ENV_ID__: string
 declare const __MP_PROD_ENV_ID__: string
@@ -119,9 +120,9 @@ function detectSdkVersion(): string {
     /* 老基础库没有 getAppBaseInfo，退回下面 */
   }
   try {
-    return wx.getSystemInfoSync().SDKVersion || '未知'
+    return wx.getSystemInfoSync().SDKVersion || COPY.messages.common.unknown
   } catch {
-    return '未知'
+    return COPY.messages.common.unknown
   }
 }
 

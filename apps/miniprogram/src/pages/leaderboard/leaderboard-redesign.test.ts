@@ -108,10 +108,10 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(CARD_TS).toContain("triggerEvent('listendenied')")
     expect(WXML).toContain('canListen="{{participated}}"')
     expect(WXML).toContain('bind:listendenied="onListenDenied"')
-    expect(PAGE).toContain("title: '无法收听录音'")
-    expect(PAGE).toContain("content: '仅限参与者可收听上榜者语音'")
+    expect(PAGE).toContain('title: COPY.messages.common.cannotListenRecording')
+    expect(PAGE).toContain('content: COPY.messages.common.participantsOnlyAudio')
     expect(PAGE).toContain('showCancel: false')
-    expect(PAGE).toContain("confirmText: '我知道了'")
+    expect(PAGE).toContain('confirmText: COPY.messages.common.iGotIt')
   })
 
   it('⭐ 单击词块：播这个用户自己录音里该词的片段 + 同款提示条（带分值色和分数）', () => {
@@ -124,7 +124,7 @@ describe('排行榜首页（2026-12-18 改版）', () => {
       '/components/word-speak-toast/word-speak-toast',
     )
     expect(PAGE).toContain('async onWordPlay(')
-    expect(PAGE).toContain("playAudioUrl(src, '我的发音'")
+    expect(PAGE).toContain('playAudioUrl(src, COPY.messages.common.myPronunciation')
     expect(PAGE).toContain('startMs: detail.startMs')
     expect(PAGE).toContain('tone: point?.tone ?? \'\'')
     expect(PAGE).toContain('fetchParticipationAudio(participationId)')

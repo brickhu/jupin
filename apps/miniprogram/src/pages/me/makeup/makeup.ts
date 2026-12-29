@@ -14,6 +14,7 @@ import {
   makeupUnavailableTextOf,
   type MakeupTimelineCell,
 } from '../lib/makeup-page'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 「补签」页 —— 断档后从首页录音按钮的补签提醒进入（prd §7.8）。
@@ -24,6 +25,7 @@ import {
  */
 Page({
   data: {
+    copy: COPY.pages.meMakeup,
     navTop: 0,
     loading: true,
     loaded: false,
@@ -89,7 +91,7 @@ Page({
         gapDays: makeup.gapDays,
         cost: makeup.cost,
         costText: groupedNumber(makeup.cost),
-        payText: '确认支付 ' + groupedNumber(makeup.cost) + ' 饼干',
+        payText: COPY.messages.common.confirmPayPrefix + groupedNumber(makeup.cost) + COPY.messages.common.cookieSuffix,
         cells: timeline.cells,
         lastReadText: timeline.lastReadText,
         balance,
@@ -100,7 +102,7 @@ Page({
         canPay: shortfall <= 0,
       })
     } catch (err) {
-      this.setData({ loading: false, loaded: true, error: (err as Error).message || '加载失败' })
+      this.setData({ loading: false, loaded: true, error: (err as Error).message || COPY.messages.common.loadFailed })
     }
   },
 
@@ -117,7 +119,7 @@ Page({
       const r = await makeUpStreak()
       if (r.ok) {
         await refreshMe().catch(() => {})
-        markPendingToast('已补签 ' + r.gapDays + ' 天，连战接上了')
+        markPendingToast(COPY.messages.pages.meMakeup.onPay + r.gapDays + COPY.messages.pages.meMakeup.onPay2)
         this.setData({ paying: false })
         /**
          * 回首页：正常情况是从首页压进来的，navigateBack 回原位；
@@ -129,7 +131,7 @@ Page({
       wx.showToast({ title: makeupFailureTextOf(r.reason, r.shortfall), icon: 'none' })
       await this.load()
     } catch (err) {
-      wx.showToast({ title: (err as Error).message || '补签失败', icon: 'none' })
+      wx.showToast({ title: (err as Error).message || COPY.messages.pages.meMakeup.onPay3, icon: 'none' })
     } finally {
       this.setData({ paying: false })
     }

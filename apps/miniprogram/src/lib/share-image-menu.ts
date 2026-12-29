@@ -5,6 +5,7 @@
  * ⚠️ 系统面板是原生浮层，**小程序不能主动关闭它**；用户选完 / 取消后由微信自己收起。
  * ⚠️ 旧基础库没有这个 API ⇒ 退化成预览，用户长按保存 / 转发。
  */
+import { COPY } from '../copy/zh-CN'
 export interface ShareImageMenuOptions {
   /** 本地图片路径 */
   path: string
@@ -40,7 +41,7 @@ export function openShareImageMenu(opts: ShareImageMenuOptions): void {
       fail: (e) => {
         /** 用户点取消不算错误，不弹提示 */
         const msg = String(e?.errMsg || '')
-        if (!/cancel/i.test(msg)) wx.showToast({ title: msg || '分享失败', icon: 'none' })
+        if (!/cancel/i.test(msg)) wx.showToast({ title: msg || COPY.messages.lib.shareImageMenu.fail, icon: 'none' })
         done()
       },
     })
@@ -48,6 +49,6 @@ export function openShareImageMenu(opts: ShareImageMenuOptions): void {
   }
   /** 老基础库：退化成预览，用户长按图片保存 / 转发 */
   wx.previewImage({ urls: [opts.path] })
-  wx.showToast({ title: '长按图片可保存 / 转发', icon: 'none' })
+  wx.showToast({ title: COPY.messages.lib.shareImageMenu.openShareImageMenuTitle, icon: 'none' })
   done()
 }

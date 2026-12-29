@@ -8,13 +8,13 @@
 <view class="px-3 pb-[60rpx] min-h-[100vh] box-border flex flex-col" style="padding-top:{{navTop}}px">
 
   <boot-overlay />
-  <nav-bar id="nav" title="生词本" />
+  <nav-bar id="nav" title="{{copy.vocabBook}}" />
 
   <page-loading wx:if="{{loading}}" />
   <view class="card p-5 mt-3" wx:elif="{{error}}">
     <text class="text-sm text-error block leading-[1.6]">{{error}}</text>
     <view class="mt-4 h-88 rounded-full bg-page-2 text-page-on flex items-center justify-center text-sm"
-          bindtap="onRetry" hover-class="active__opacity-60">重试</view>
+          bindtap="onRetry" hover-class="active__opacity-60">{{copy.retry}}</view>
   </view>
 
   <block wx:else>
@@ -45,24 +45,24 @@
       <!-- 前景：小考两态（待完成 / 已完成 + 倒计时）；数字永远是本次小考的词数 -->
       <view class="relative z-10 w-full flex flex-col items-center pt-[12vh]">
         <text class="text-[160rpx] font-bold leading-none text-page-on">{{examCount}}</text>
-        <text class="mt-1 text-[26rpx] leading-[1.4] {{examPhase === 'completed' ? 'text-success' : 'text-page-on/60'}}">{{examPhase === 'completed' ? '个生词小考已完成' : '个生词小考待完成'}}</text>
+        <text class="mt-1 text-[26rpx] leading-[1.4] {{examPhase === 'completed' ? 'text-success' : 'text-page-on/60'}}">{{examPhase === 'completed' ? copy.quizDoneSuffix : copy.quizPendingSuffix}}</text>
         <view wx:if="{{examPhase === 'completed'}}"
-              class="mt-[15vh] w-[360rpx] h-[88rpx] rounded-full flex items-center justify-center text-sm bg-page-2 text-page-on/60">下次小考：{{countdownText}}</view>
+              class="mt-[15vh] w-[360rpx] h-[88rpx] rounded-full flex items-center justify-center text-sm bg-page-2 text-page-on/60">{{copy.nextQuizPrefix}}{{countdownText}}</view>
         <view wx:else
               class="mt-[15vh] w-[360rpx] h-[88rpx] rounded-full flex items-center justify-center text-sm bg-primary text-primary-on {{examCount === 0 ? 'opacity-40' : ''}}"
-              bindtap="onStart" hover-class="{{examCount === 0 ? 'none' : 'active__opacity-60'}}">完成小考赚积分</view>
+              bindtap="onStart" hover-class="{{examCount === 0 ? 'none' : 'active__opacity-60'}}">{{copy.quizRewardPoints}}</view>
         <view class="mt-3 text-[26rpx] leading-[1.4] text-page-on/70 {{total - masteredCount === 0 ? 'opacity-40' : ''}}"
-              bindtap="onRandom" hover-class="{{total - masteredCount === 0 ? 'none' : 'active__opacity-60'}}">随机抽查</view>
+              bindtap="onRandom" hover-class="{{total - masteredCount === 0 ? 'none' : 'active__opacity-60'}}">{{copy.randomCheck}}</view>
       </view>
     </view>
 
     <view class="relative z-10 mt-auto flex flex-col items-center pt-3">
-      <text wx:if="{{total === 0}}" class="mb-3 text-xs text-page-on/40">读句子时长按任意单词，点「加入生词本」</text>
+      <text wx:if="{{total === 0}}" class="mb-3 text-xs text-page-on/40">{{copy.vocabHint}}</text>
       <view class="flex items-center" bindtap="onOpenList" hover-class="active__opacity-60">
-        <text class="text-[30rpx] leading-[1.4] text-page-on">已添加 {{total}} 个生词</text>
+        <text class="text-[30rpx] leading-[1.4] text-page-on">{{copy.added}} {{total}} {{copy.vocabCountSuffix}}</text>
         <ui-icon class="ml-1 text-xs text-page-on" name="mdi:chevron-right" />
       </view>
-      <text class="mt-[12rpx] text-xs leading-[1.4] text-page-on/50">{{masteredCount}}个掌握，{{total - masteredCount}}个待掌握</text>
+      <text class="mt-[12rpx] text-xs leading-[1.4] text-page-on/50">{{masteredCount}}{{copy.masteredMiddle}}{{total - masteredCount}}{{copy.toMasterSuffix}}</text>
     </view>
   </block>
 </view>

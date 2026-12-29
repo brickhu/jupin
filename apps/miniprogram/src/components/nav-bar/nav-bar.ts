@@ -7,6 +7,7 @@ import { openJoinPage } from '../../lib/join'
 import { getNavMetrics, navSolidFrom } from '../../lib/nav'
 import * as me from '../../lib/store'
 import { streakDaysText } from '../../lib/number-format'
+import { COPY } from '../../copy/zh-CN'
 
 /** 首页路径 —— 回首页 / 返回失败时的兜底，只在这里写一次 */
 const HOME_URL = '/pages/index/index'
@@ -160,6 +161,7 @@ Component({
 
   data: {
     /** ⭐ 最近一次的进度（环的渲染参数，fg 变化时要用它重画） */
+    copy: COPY.components.navBar,
     ringPctCache: -1,
     /** ⭐ 能量环的 data URI 图片（空 = 不画） */
     ringSrc: '',
@@ -176,7 +178,7 @@ Component({
     /** 已加入 = 有账号（见 store 的 hasJoined）—— 还没加入时这一格画的是「加入」按钮 */
     joined: false,
     /** 连战天数的展示文案（365 天以上折成 N年M天） */
-    streakText: '0天',
+    streakText: COPY.messages.common.days0,
     /**
      * ⭐ 身份还没解析完（启动登录中）—— 这时左侧画 spinner，而不是「加入」。
      * ⚠️ 「还没问到」和「问到了但没有账号」是两件事，见 store 的 SessionState。
@@ -453,7 +455,7 @@ Component({
       const r = await refreshMe()
       if (r === 'unknown') {
         // 仍然连不上：说一句能做什么，别乱跳
-        wx.showToast({ title: '连不上服务，稍后再试', icon: 'none' })
+        wx.showToast({ title: COPY.messages.components.navBar.onRetryIdentityTitle, icon: 'none' })
         return
       }
       if (r === 'unregistered') {

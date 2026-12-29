@@ -1,4 +1,5 @@
 import type { ScoreParts } from '@jushuo/shared'
+import { COPY } from '../copy/zh-CN'
 
 /**
  * ⭐ 出分确认页顶部的中文点评 —— 6 个类别（用户 2026-12-17 定）。
@@ -37,13 +38,13 @@ export interface VoiceFeedback extends VoiceFeedbackCopy {
   key: VoiceFeedbackKey
 }
 
-const COPY: Record<VoiceFeedbackKey, VoiceFeedbackCopy> = {
-  excellence: { emoji: '💯', text: '太惊艳了！' },
-  'impressive-accent': { emoji: '👍', text: '很标准！' },
-  'very-fluent': { emoji: '👍', text: '很流利！' },
-  'very-accurate': { emoji: '👍', text: '很精确！' },
-  'not-bad': { emoji: '👏', text: '还不错！' },
-  'keep-it-up': { emoji: '💪', text: '继续加油！' },
+const FEEDBACK_COPY: Record<VoiceFeedbackKey, VoiceFeedbackCopy> = {
+  excellence: { emoji: '💯', text: COPY.messages.lib.voiceFeedback.feedbackCopyText },
+  'impressive-accent': { emoji: '👍', text: COPY.messages.lib.voiceFeedback.feedbackCopyText2 },
+  'very-fluent': { emoji: '👍', text: COPY.messages.lib.voiceFeedback.feedbackCopyText3 },
+  'very-accurate': { emoji: '👍', text: COPY.messages.lib.voiceFeedback.feedbackCopyText4 },
+  'not-bad': { emoji: '👏', text: COPY.messages.lib.voiceFeedback.feedbackCopyText5 },
+  'keep-it-up': { emoji: '💪', text: COPY.messages.lib.voiceFeedback.feedbackCopyText6 },
 }
 
 const HIGHEST_KEY: Record<VoiceFeedbackDimension, VoiceFeedbackKey> = {
@@ -76,5 +77,5 @@ export function voiceFeedbackOf(
   } else {
     key = HIGHEST_KEY[highest.dimension]
   }
-  return { key, ...COPY[key] }
+  return { key, ...FEEDBACK_COPY[key] }
 }

@@ -11,7 +11,7 @@
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
-  <nav-bar id="nav" title="收藏的句子" />
+  <nav-bar id="nav" title="{{copy.favoriteSentences}}" />
 
   <sentence-list id="list"
                  rows="{{rows}}"
@@ -19,7 +19,7 @@
                  error="{{error}}"
                  more="{{false}}"
                  removable="{{true}}"
-                 empty-text="还没有收藏"
+                 empty-text="{{copy.noFavorites}}"
                  empty-glyph="❤"
                  height="calc(100vh - {{navTop}}px)"
                  bind:select="onOpen"

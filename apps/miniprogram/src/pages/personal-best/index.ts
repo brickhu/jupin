@@ -10,6 +10,7 @@ import { recordTextOf } from '../../lib/share-card'
 import { shareBestRecordFromPage } from '../../lib/share-best'
 import { renderWordColors, wordVariantOf } from '../../lib/word-colors'
 import { wordScoreDetailsOf, type WordScoreDetail } from '../../lib/word-score-detail'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * ⭐⭐ **「最佳战绩」二级页**（用户 2026-12-11 定；设计稿 `2.pages/personal-best/index`）。
@@ -41,6 +42,7 @@ interface CardView {
 Page({
   data: {
     /** 顶部要让开自定义导航栏的高度（见 lib/nav 的说明） */
+    copy: COPY.pages.personalBestIndex,
     navTop: 0,
     loading: true,
     error: '',
@@ -92,7 +94,7 @@ Page({
 
   async load() {
     if (!this.articleId) {
-      this.setData({ loading: false, error: '没有指定是哪一句' })
+      this.setData({ loading: false, error: COPY.messages.common.noArticleSpecified })
       return
     }
     this.setData({ loading: true, error: '', empty: false })
@@ -100,7 +102,7 @@ Page({
     try {
       rec = await fetchParticipation(this.articleId)
     } catch (err) {
-      this.setData({ loading: false, error: (err as Error).message || '战绩没取到，请重试' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.pages.personalBestIndex.load })
       return
     }
     if (!rec) {

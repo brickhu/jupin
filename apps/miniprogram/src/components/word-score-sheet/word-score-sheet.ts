@@ -5,6 +5,7 @@ import { speak } from '../../lib/audio/tts'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
 import { refinedWordSegmentOf } from '../../lib/audio/word-segment'
 import { wordScoreViewOf, type WordScoreDetail } from '../../lib/word-score-detail'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * ⭐ **词级评分明细抽屉**（half-screen-dialog 外壳）—— 确认页 / 最佳战绩页共用。
@@ -51,6 +52,7 @@ Component({
   },
 
   data: {
+    copy: COPY.components.wordScoreSheet,
     view: wordScoreViewOf(null),
     /** 词典释义（加载中时是「查询中…」） */
     meaning: '',
@@ -62,7 +64,7 @@ Component({
       p.lookupSeq++
       if (!show) return
       const view = wordScoreViewOf(detail)
-      this.setData({ view, meaning: view.word ? '查询中…' : '' })
+      this.setData({ view, meaning: view.word ? COPY.messages.common.querying : '' })
       if (view.word) void this.loadMeaning(view.word)
     },
   },
@@ -85,7 +87,7 @@ Component({
       if (seq !== p.lookupSeq) return
       if (!this.data.show || this.data.view.word !== word) return
       this.setData({
-        meaning: entry?.senses?.[0] ?? '词典没取到：' + (error || '未知原因'),
+        meaning: entry?.senses?.[0] ?? COPY.messages.common.dictMissingPrefix + (error || COPY.messages.common.unknownReason),
       })
     },
 
@@ -98,25 +100,25 @@ Component({
       const detail = this.data.detail as WordScoreDetail | null
       if (!detail) return
       if (!(detail.endMs > detail.startMs)) {
-        wx.showToast({ title: '这一遍没有分段录音', icon: 'none' })
+        wx.showToast({ title: COPY.messages.common.noSegmentedRecording, icon: 'none' })
         return
       }
       const participationId = String(this.data.participationId || '')
       const sid = String(this.data.submissionId || '')
       if (!sid && !participationId) {
-        wx.showToast({ title: '这一遍没有分段录音', icon: 'none' })
+        wx.showToast({ title: COPY.messages.common.noSegmentedRecording, icon: 'none' })
         return
       }
       try {
         /** 排行榜：按参与记录公开点听；其它页面（确认页 / 最佳战绩）仍按 submissionId 走本人通道 */
         const r = participationId ? await fetchParticipationAudio(participationId) : await fetchSubmissionAudio(sid)
         const src = r.audio?.src
-        if (!src) throw new Error('录音已经不在了')
+        if (!src) throw new Error(COPY.messages.common.recordingGone)
         stopAudio()
         const segment = await refinedWordSegmentOf(src, { startMs: detail.startMs, endMs: detail.endMs })
-        await playAudioUrl(src, '我的发音', () => {}, segment)
+        await playAudioUrl(src, COPY.messages.common.myPronunciation, () => {}, segment)
       } catch (err) {
-        wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
+        wx.showToast({ title: (err as Error).message || COPY.messages.common.cannotPlay, icon: 'none' })
       }
     },
 
@@ -129,7 +131,7 @@ Component({
         const { entry } = await lookupWord(word)
         const src = await dictAudioSrcOfEntry(word, 1, entry)
         if (src) {
-          await playAudioUrl(src, '标准发音', () => {})
+          await playAudioUrl(src, COPY.messages.common.standardPronunciation, () => {})
           markDictWordKnown(word)
           return
         }
@@ -138,9 +140,9 @@ Component({
       }
       try {
         const file = await speak(word)
-        if (file) await playAudioUrl(file, '标准发音', () => {})
+        if (file) await playAudioUrl(file, COPY.messages.common.standardPronunciation, () => {})
       } catch (err) {
-        wx.showToast({ title: (err as Error).message || '放不出来', icon: 'none' })
+        wx.showToast({ title: (err as Error).message || COPY.messages.common.cannotPlay, icon: 'none' })
       }
     },
   },

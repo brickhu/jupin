@@ -8,19 +8,19 @@
   ⚠️ nav-bar 是 fixed 浮层，根节点必须自己留出 navTop。
 -->
 <view class="box-border bg-page-1" style="padding-top:{{navTop}}px">
-  <nav-bar id="nav" title="搜索" />
+  <nav-bar id="nav" title="{{copy.search}}" />
 
   <view class="box-border flex items-center gap-2 h-2.25n mx-3 mb-3 px-3 rounded-full bg-page-1">
     <ui-icon class="flex-none text-md text-page-on/50" name="local:search" />
     <input id="search-input"
            class="flex-1 min-w-0 h-2.25n text-sm text-page-on"
            value="{{query}}" focus="{{inputFocus}}"
-           placeholder="搜索金句" placeholder-class="text-page-on/50"
+           placeholder="{{copy.searchQuotes}}" placeholder-class="text-page-on/50"
            confirm-type="search"
            bindinput="onInput" bindconfirm="onConfirm" />
     <!-- 清空按钮：只在有内容时出现；点击后键盘保持弹起 -->
     <view wx:if="{{query}}" class="w-[56rpx] h-[56rpx] flex items-center justify-center flex-none"
-          hover-class="opacity-60" aria-role="button" aria-label="清空搜索词" bindtap="onClear">
+          hover-class="opacity-60" aria-role="button" aria-label="{{copy.clearSearch}}" bindtap="onClear">
       <text class="text-sm leading-[1] text-page-on/50">×</text>
     </view>
   </view>

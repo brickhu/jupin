@@ -20,6 +20,7 @@
 /** 只声明我们用到的部分（小程序 typings 里 WebAudio 类型不完整） */
 import { BASE_URL } from '../../config'
 import { resolveCloudFileUrl } from '../cloud-file'
+import { COPY } from '../../copy/zh-CN'
 
 interface WebAudioBuffer {
   duration: number
@@ -140,9 +141,9 @@ function readArrayBuffer(src: string): Promise<ArrayBuffer> {
         success: (res) => {
           const data = res.data as ArrayBuffer
           if (data && typeof (data as { byteLength?: number }).byteLength === 'number') resolve(data)
-          else reject(new Error('音频数据为空'))
+          else reject(new Error(COPY.messages.lib.audioWebaudio.success))
         },
-        fail: (res) => reject(new Error((res && res.errMsg) || '音频下载失败')),
+        fail: (res) => reject(new Error((res && res.errMsg) || COPY.messages.common.audioDownloadFailed)),
       })
       return
     }
@@ -152,10 +153,10 @@ function readArrayBuffer(src: string): Promise<ArrayBuffer> {
       fs.readFile({
         filePath: src,
         success: (res) => resolve(res.data as ArrayBuffer),
-        fail: (res) => reject(new Error((res && res.errMsg) || '音频读取失败')),
+        fail: (res) => reject(new Error((res && res.errMsg) || COPY.messages.common.audioReadFailed)),
       })
     } catch (err) {
-      reject(err instanceof Error ? err : new Error('音频读取失败'))
+      reject(err instanceof Error ? err : new Error(COPY.messages.common.audioReadFailed))
     }
   })
 }
@@ -168,7 +169,7 @@ function downloadCloudFile(fileID: string): Promise<string> {
   const cloud = (wx as unknown as { cloud?: { downloadFile?: (o: unknown) => void } }).cloud
   if (typeof cloud?.downloadFile !== 'function') {
     return resolveCloudFileUrl(fileID).then((url) => {
-      if (!url) throw new Error('音频地址获取失败')
+      if (!url) throw new Error(COPY.messages.common.audioUrlFailed)
       return url
     })
   }
@@ -178,9 +179,9 @@ function downloadCloudFile(fileID: string): Promise<string> {
       success: (res: { tempFilePath?: string }) => {
         const p = res?.tempFilePath ?? ''
         if (p) resolve(p)
-        else reject(new Error('音频下载为空'))
+        else reject(new Error(COPY.messages.lib.audioWebaudio.success2))
       },
-      fail: (err: { errMsg?: string }) => reject(new Error(err?.errMsg || '音频下载失败')),
+      fail: (err: { errMsg?: string }) => reject(new Error(err?.errMsg || COPY.messages.common.audioDownloadFailed)),
     })
   })
 }
@@ -193,7 +194,7 @@ export function decodeAudio(src: string): Promise<WebAudioBuffer> {
     .then(
       (data) =>
         new Promise<WebAudioBuffer>((resolve, reject) => {
-          audioCtx().decodeAudioData(data, resolve, (err) => reject(new Error('音频解码失败：' + String(err))))
+          audioCtx().decodeAudioData(data, resolve, (err) => reject(new Error(COPY.messages.lib.audioWebaudio.decodeAudio + String(err))))
         }),
     )
     .catch((err) => {
@@ -294,7 +295,7 @@ export async function playWebAudio(src: string, fromMs = 0, opts: { loop?: boole
   } catch (err) {
     status = 'idle'
     source = null
-    throw err instanceof Error ? err : new Error('播放失败')
+    throw err instanceof Error ? err : new Error(COPY.messages.common.playFailed)
   }
   void opts
 }
@@ -402,7 +403,7 @@ export async function playVoice(src: string, fromMs = 0): Promise<void> {
   } catch (err) {
     voiceStatus = 'idle'
     voiceSource = null
-    throw err instanceof Error ? err : new Error('录音播放失败')
+    throw err instanceof Error ? err : new Error(COPY.messages.lib.audioWebaudio.playVoice)
   }
 }
 
@@ -461,12 +462,12 @@ function readPackageAudio(src: string): Promise<ArrayBuffer> {
         success: (res) => {
           const data = res.data as ArrayBuffer
           if (data && typeof (data as { byteLength?: number }).byteLength === 'number') resolve(data)
-          else reject(new Error('音效数据为空'))
+          else reject(new Error(COPY.messages.lib.audioWebaudio.success3))
         },
-        fail: (res) => reject(new Error((res && res.errMsg) || '音效读取失败')),
+        fail: (res) => reject(new Error((res && res.errMsg) || COPY.messages.common.sfxReadFailed)),
       })
     } catch (err) {
-      reject(err instanceof Error ? err : new Error('音效读取失败'))
+      reject(err instanceof Error ? err : new Error(COPY.messages.common.sfxReadFailed))
     }
   })
 }
@@ -479,7 +480,7 @@ function decodeCue(src: string): Promise<WebAudioBuffer> {
     .then(
       (data) =>
         new Promise<WebAudioBuffer>((resolve, reject) => {
-          audioCtx().decodeAudioData(data, resolve, (err) => reject(new Error('音效解码失败：' + String(err))))
+          audioCtx().decodeAudioData(data, resolve, (err) => reject(new Error(COPY.messages.lib.audioWebaudio.decodeCue + String(err))))
         }),
     )
     .catch((err) => {
@@ -577,7 +578,7 @@ export async function playWebAudioCue(src: string, opts: { volume?: number } = {
       } catch {
         /* ignore */
       }
-      reject(err instanceof Error ? err : new Error('音效播放失败'))
+      reject(err instanceof Error ? err : new Error(COPY.messages.lib.audioWebaudio.playWebAudioCue))
     }
   })
 }

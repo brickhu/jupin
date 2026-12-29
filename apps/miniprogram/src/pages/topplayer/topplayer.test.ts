@@ -65,7 +65,7 @@ describe('全站排行榜 = 用户积分榜（周榜 / 月榜 / 总榜）', () =
 
   it('入口从分类面板「排行榜」进入，不再弹「即将上线」', () => {
     expect(CATEGORY).toContain("key: 'leaderboard'")
-    expect(CATEGORY).toContain("text: '排行榜'")
+    expect(CATEGORY).toContain('text: COPY.messages.components.categorySheet.otherMenusText')
     expect(CATEGORY).not.toContain("text: '全站排行榜'")
     expect(INDEX).toContain('onOpenLeaderboard()')
     expect(INDEX).toContain('go(ROUTES.topPlayers.url)')

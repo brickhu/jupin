@@ -20,6 +20,7 @@ import { energyDisplay } from '@jushuo/shared'
 import { compactNumber, streakDaysText } from '../../lib/number-format'
 
 import { ringDataUri } from '../../lib/ring'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * 组件实例上的**私有字段**（不参与渲染）。
@@ -61,20 +62,20 @@ interface MenuEntry {
 }
 
 const MENU: MenuEntry[] = [
-    { key: 'participations', icon: 'mdi:book-open-outline', text: '读过的金句' },
-    { key: 'collection', icon: 'clarity:favorite-line', text: '喜欢的金句' },
+    { key: 'participations', icon: 'mdi:book-open-outline', text: COPY.messages.components.userSheet.menuText },
+    { key: 'collection', icon: 'clarity:favorite-line', text: COPY.messages.components.userSheet.menuText2 },
     /**
      * ⭐ 生词本（prd §7.12）—— 右侧灰字是「今天 N」（有待复习才显示）。
      * ⚠️ 图标是 bookmark 空心态：生词本是"收起来的词"，与收藏同一个语义家族。
      */
-    { key: 'vocab', icon: 'mdi:bookmark-outline', text: '生词本' },
+    { key: 'vocab', icon: 'mdi:bookmark-outline', text: COPY.messages.components.userSheet.menuText3 },
     /**
      * ⭐ 学习报告 —— 先占位、暂不可点（用户 2026-12 定）。
      *    disabled 由 menu-item 收起点击；label 说明原因，避免"按钮坏了"。
      */
-    { key: 'report', icon: 'mdi:clipboard-text-outline', text: '学习报告', label: '敬请期待', disabled: true },
+    { key: 'report', icon: 'mdi:clipboard-text-outline', text: COPY.messages.components.userSheet.menuText4, label: COPY.messages.components.userSheet.menuLabel, disabled: true },
     /** ⭐ 个人主页永远排最后（设计稿顺序：读过的 / 收藏的 / 学习报告 / 个人主页） */
-    { key: 'home', icon: 'mdi:home', text: '个人主页' },
+    { key: 'home', icon: 'mdi:home', text: COPY.messages.components.userSheet.menuText5 },
   ]
 
 Component({
@@ -95,8 +96,9 @@ Component({
 
   data: {
     /** ⭐ 构建标记：排查"真机看到的是旧包"用（每次构建更新这里） */
+    copy: COPY.components.userSheet,
     buildStamp: __MP_BUILD_TIME__,
-    nickname: '未设置昵称',
+    nickname: COPY.messages.common.noNickname,
     /** 有没有起过名字 —— 决定点进去的是「补资料」还是「修改资料」 */
     named: false,
     avatarUrl: '',
@@ -134,9 +136,9 @@ Component({
     /** ⭐ 能量主文案（头像右侧）：无限期固定 100%，否则「80%」 */
     energyText: '0%',
     /** 饼干余额（1.1k / 100k / 1m） */
-    cookiesText: '0块',
+    cookiesText: COPY.messages.components.userSheet.CookiesText,
     /** 连战天数（1年N天） */
-    streakText: '0天',
+    streakText: COPY.messages.common.days0,
     /** 0 值时数值降到 50% 透明度 */
     energyZero: true,
     pointsZero: true,
@@ -175,7 +177,7 @@ Component({
       /** ⭐ 能量页显示 ♾️ + 截止日；用户面板改成左侧 100% + 右侧 ∞，不显示截止日 */
       const display = energyDisplay(p?.energy ?? 0, p?.energyInfiniteUntil)
       this.setData({
-        nickname: (p?.nickname ?? '').trim() || '未设置昵称',
+        nickname: (p?.nickname ?? '').trim() || COPY.messages.common.noNickname,
         named: !!p?.nickname,
         avatarUrl: p?.avatarUrl ?? '',
         conqueredCount: p?.conqueredCount ?? 0,
@@ -183,7 +185,7 @@ Component({
         energyInfinite: display.infinite,
         energyZero: !display.infinite && (p?.energy ?? 0) <= 0,
         cookies: p?.cookies ?? { total: 0, balance: 0 },
-        cookiesText: compactNumber(p?.cookies?.balance ?? 0) + '块',
+        cookiesText: compactNumber(p?.cookies?.balance ?? 0) + COPY.messages.common.pieceUnit,
         cookiesZero: (p?.cookies?.balance ?? 0) <= 0,
         streakText: streakDaysText(p?.streak?.streakDays ?? 0),
         streakZero: (p?.streak?.streakDays ?? 0) <= 0,
@@ -211,7 +213,7 @@ Component({
           const auto =
             m.key === 'vocab'
               ? this.data.vocabDueCount > 0
-                ? '今天 ' + this.data.vocabDueCount
+                ? COPY.messages.common.todaySpace + this.data.vocabDueCount
                 : ''
               : n === undefined
                 ? ''

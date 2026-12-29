@@ -4,19 +4,19 @@
 -->
 <view class="px-3 pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
   <boot-overlay />
-  <nav-bar id="nav" title="生词列表" />
+  <nav-bar id="nav" title="{{copy.vocabList}}" />
 
   <page-loading wx:if="{{loading && rows.length === 0}}" />
   <view class="card p-5 mt-3" wx:elif="{{error}}">
     <text class="text-sm text-error block leading-[1.6]">{{error}}</text>
     <view class="mt-4 h-88 rounded-full bg-page-2 text-page-on flex items-center justify-center text-sm"
-          bindtap="onRetry" hover-class="active__opacity-60">重试</view>
+          bindtap="onRetry" hover-class="active__opacity-60">{{copy.retry}}</view>
   </view>
 
   <block wx:else>
     <view wx:if="{{rows.length === 0}}" class="card p-5 mt-3 flex flex-col items-center">
-      <text class="text-sm text-page-on/65 text-center leading-[1.6]">生词本还是空的</text>
-      <text class="text-xs text-page-on/50 text-center leading-[1.6] mt-1">读句子时长按任意单词，点「加入生词本」</text>
+      <text class="text-sm text-page-on/65 text-center leading-[1.6]">{{copy.vocabEmpty}}</text>
+      <text class="text-xs text-page-on/50 text-center leading-[1.6] mt-1">{{copy.vocabHint}}</text>
     </view>
 
     <view wx:else class="mt-3">
@@ -27,7 +27,7 @@
         </view>
         <text class="flex-1 min-w-0 text-md text-page-on truncate">{{item.word}}</text>
         <text class="shrink-0 text-[26rpx] {{item.mastered ? 'text-accent' : 'text-page-on/50'}}"
-              data-word="{{item.word}}" data-mastered="{{item.mastered ? 1 : 0}}" catchtap="onMaster">{{item.mastered ? '已掌握' : '未掌握'}}</text>
+              data-word="{{item.word}}" data-mastered="{{item.mastered ? 1 : 0}}" catchtap="onMaster">{{item.mastered ? copy.mastered : copy.notMastered}}</text>
         <view class="w-2.25n h-2.25n flex items-center justify-center shrink-0" data-word="{{item.word}}" catchtap="onRemove">
           <ui-icon class="text-md text-page-on" name="local:close" />
         </view>

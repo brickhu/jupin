@@ -24,7 +24,7 @@ describe('通知中心页', () => {
     expect(JSON_SRC.enablePullDownRefresh).toBe(true)
     expect(ROUTES).toContain("notifications: {")
     expect(ROUTES).toContain("url: '/pages/me/notifications/notifications'")
-    expect(WXML).toContain('<nav-bar id="nav" title="通知" />')
+    expect(WXML).toContain('<nav-bar id="nav" title="{{copy.notifications}}" />')
   })
 
   it('列表行：头像 / 文案 / 原文 / 相对时间；未读红点在日期后，已读无红点、无底色区分', () => {
@@ -46,7 +46,7 @@ describe('通知中心页', () => {
   it('没有未读时不显示顶部提示；有未读时才显示未读数和全部已读', () => {
     expect(WXML).not.toContain('没有未读通知')
     expect(WXML).toContain('<view wx:if="{{unreadCount > 0}}" class="flex items-center justify-between mt-2 mb-3">')
-    expect(WXML).toContain('{{unreadCount}} 条未读')
+    expect(WXML).toContain('{{unreadCount}} {{copy.unreadSuffix}}')
   })
 
   it('取数：首屏 fetchNotifications() / 续页 fetchNotifications(cursor) / 头像换址 / 游标', () => {
@@ -56,7 +56,7 @@ describe('通知中心页', () => {
     expect(TS).toContain('nextCursor')
     expect(TS).toContain('onReachBottom()')
     expect(WXML).toContain('bindtap="onMore"')
-    expect(WXML).toContain('加载更早的通知')
+    expect(WXML).toContain('copy.loadEarlierNotifications')
   })
 
   it('点一条：乐观标已读（ids:[id]）后按目标跳转；home 目标回首页并锁定；失败不挡跳转', () => {
@@ -76,7 +76,7 @@ describe('通知中心页', () => {
   })
 
   it('空态 / 加载中 / 错误重试 / 下拉刷新都在', () => {
-    expect(WXML).toContain('还没有通知')
+    expect(WXML).toContain('{{copy.noNotifications}}')
     expect(WXML).toContain('<page-loading wx:if="{{loading && rows.length === 0}}" />')
     expect(WXML).toContain('bindtap="onRetry"')
     expect(TS).toContain('onPullDownRefresh()')

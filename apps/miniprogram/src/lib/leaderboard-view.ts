@@ -4,6 +4,7 @@ import type { ArticleParticipationRow, ParticipationRecord, ScoreParts } from '@
 import { renderParts } from './score-parts'
 import { relTimeText } from './time-text'
 import { renderWordColors, wordToneOf, wordVariantOf, type WordToneVariant } from './word-colors'
+import { COPY } from '../copy/zh-CN'
 
 /**
  * ⭐ **排行榜 / 最新参与的纯视图映射**（不取数、不调 wx API —— 可以直接单测）。
@@ -148,7 +149,7 @@ export function leaderboardCardOf(
     variants: own.variants,
     wordPoints: own.wordPoints,
     durationMs: Number(row.bestDurationMs) || 0,
-    timeText: time ? time + '上榜' : '',
+    timeText: time ? time + COPY.messages.lib.leaderboardView.leaderboardCardOf : '',
     likeCount: Number(row.likeCount) || 0,
     liked: opts.liked === true,
   }
@@ -162,12 +163,12 @@ export function leaderboardCardOf(
 export function myStandingOf(record: ParticipationRecord | null | undefined): MyStandingView {
   const ok = !!record && !!record.bestSubmissionId
   if (!ok) {
-    return { participated: false, text: '你还没有参与这一句', ctaText: '参与挑战' }
+    return { participated: false, text: COPY.messages.lib.leaderboardView.myStandingOfText, ctaText: COPY.messages.common.joinChallenge }
   }
   return {
     participated: true,
-    text: '你的最佳得分' + formatScore(Number(record.bestScore)) + '，位列第' + record.rank,
-    ctaText: '重读一次，再次冲榜',
+    text: COPY.messages.lib.leaderboardView.myStandingOf + formatScore(Number(record.bestScore)) + COPY.messages.lib.leaderboardView.myStandingOf2 + record.rank,
+    ctaText: COPY.messages.lib.leaderboardView.myStandingOfCtaText,
   }
 }
 
@@ -189,7 +190,7 @@ export function newestRowOf(
     participationId: row.participationId,
     userId: Number(row.userId),
     avatar: row.avatarSrc || '',
-    text: '发起第' + Number(row.attempts) + '次挑战，最佳战绩' + formatScore(Number(row.bestScore)),
+    text: COPY.messages.lib.leaderboardView.newestRowOf + Number(row.attempts) + COPY.messages.lib.leaderboardView.newestRowOf2 + formatScore(Number(row.bestScore)),
     timeText: relTimeText(row.lastAt),
   }
 }

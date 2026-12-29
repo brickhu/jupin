@@ -5,5 +5,5 @@
   ⚠️「转发金句给好友」需要原生 <button open-type="share">（用户点它才能拉起转发面板）；
      action-sheet 的菜单项用 openType: 'share' 声明，由它渲染原生按钮并复用同一行样式。
 -->
-<action-sheet show="{{show}}" title="分享这一句" menus="{{menus}}"
+<action-sheet show="{{show}}" title="{{copy.shareQuote}}" menus="{{menus}}"
               bind:select="onSelect" bind:close="onClose" />

@@ -14,6 +14,7 @@ import type { ArticleDetail, ParticipationRecord } from '@jushuo/shared'
 import { scoreLevelOf } from './score-colors'
 import { renderParts } from './score-parts'
 import { wordToneOf } from './word-colors'
+import { COPY } from '../copy/zh-CN'
 
 /** ⭐ 战绩卡固定视觉：纯色底（用户 2026-12-17 定：去掉封面图）+ 基础文字色 */
 export const SHARE_CARD_BG = '#FDFDFD'
@@ -137,7 +138,7 @@ export function shareCardModelOf(input: ShareCardInput): ShareCardModel {
   const { record } = input
   const text = recordTextOf(record, input.detail?.text ?? '')
   return {
-    nickname: String(input.nickname ?? '').trim() || '句拼用户',
+    nickname: String(input.nickname ?? '').trim() || COPY.messages.common.appUser,
     avatarUrl: String(input.avatarUrl ?? '').trim(),
     scoreText: formatScore(Number(record.bestScore)),
     scoreColor: shareScoreColorOf(Number(record.bestScore)),

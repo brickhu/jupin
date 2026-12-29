@@ -142,8 +142,8 @@ describe('句子详情页 · 视图模型', () => {
 
   it('⭐ 朗读技巧 / 语法理解各自成组，编号 1. 2. 3. 展示', () => {
     const wxml = readFileSync(new URL('./index.wxml', import.meta.url), 'utf-8')
-    expect(wxml).toContain('>朗读技巧<')
-    expect(wxml).toContain('>语法理解<')
+    expect(wxml).toContain('>{{copy.readingTips}}<')
+    expect(wxml).toContain('>{{copy.grammarUnderstanding}}<')
     expect(wxml).toContain('{{index + 1}}. {{item}}')
   })
 
@@ -159,14 +159,14 @@ describe('句子详情页 · 视图模型', () => {
 
   it('详情页采用 Figma 的句子资料布局与词汇表标题', () => {
     const wxml = readFileSync(new URL('./index.wxml', import.meta.url), 'utf-8')
-    expect(wxml).toContain('>词汇表<')
-    expect(wxml).toContain('金句出处')
-    expect(wxml).toContain('标准示范')
+    expect(wxml).toContain('>{{copy.vocabulary}}<')
+    expect(wxml).toContain('{{copy.quoteSource}}')
+    expect(wxml).toContain('{{copy.standardDemo}}')
     expect(wxml).toContain('{{stressSummary}}')
     expect(wxml).toContain('{{tagsText}}')
-    expect(wxml).toContain('朗读技巧')
-    expect(wxml).toContain('语法理解')
-    expect(wxml).toContain('分享金句')
+    expect(wxml).toContain('{{copy.readingTips}}')
+    expect(wxml).toContain('{{copy.grammarUnderstanding}}')
+    expect(wxml).toContain('{{copy.shareSentence}}')
   })
 
   it('⭐⭐ 新结构化 tips：三块视图各自成形，旧两组为空', () => {
@@ -234,11 +234,15 @@ describe('句子详情页 · 视图模型', () => {
 
   it('⭐⭐ 新结构 WXML 具备固定顺序：句型 → 朗读 → 词汇与短语；块边界不靠自由文本', () => {
     const wxml = readFileSync(new URL('./index.wxml', import.meta.url), 'utf-8')
-    expect(wxml).toContain('>句型拆解<')
-    expect(wxml).toContain('>朗读拆解<')
-    expect(wxml).toContain('>词汇与短语<')
-    expect(wxml.indexOf('>句型拆解<')).toBeLessThan(wxml.indexOf('>朗读拆解<'))
-    expect(wxml.indexOf('>朗读拆解<')).toBeLessThan(wxml.indexOf('>词汇与短语<'))
+    expect(wxml).toContain('>{{copy.sentenceBreakdown}}<')
+    expect(wxml).toContain('>{{copy.readingBreakdown}}<')
+    expect(wxml).toContain('>{{copy.vocabAndPhrases}}<')
+    expect(wxml.indexOf('>{{copy.sentenceBreakdown}}<')).toBeLessThan(
+      wxml.indexOf('>{{copy.readingBreakdown}}<'),
+    )
+    expect(wxml.indexOf('>{{copy.readingBreakdown}}<')).toBeLessThan(
+      wxml.indexOf('>{{copy.vocabAndPhrases}}<'),
+    )
     expect(wxml).toContain('wx:if="{{grammarClauses.length}}"')
     expect(wxml).toContain('wx:if="{{readingChunks.length}}"')
     expect(wxml).toContain('wx:if="{{lexis.length}}"')
@@ -261,7 +265,7 @@ describe('句子详情页 · 视图模型', () => {
     expect(v.readingTips).toEqual([])
     expect(v.grammarTips).toEqual([])
     const wxml = readFileSync(new URL('./index.wxml', import.meta.url), 'utf-8')
-    expect(wxml).toContain('>学习建议<')
+    expect(wxml).toContain('>{{copy.studyAdvice}}<')
     expect(wxml).toContain('{{adviceText}}')
   })
 
@@ -296,9 +300,9 @@ describe('句子详情页 · 视图模型', () => {
     expect(v.adviceText).toBe('')
 
     const wxml = readFileSync(new URL('./index.wxml', import.meta.url), 'utf-8')
-    expect(wxml).toContain('>怎么读<')
-    expect(wxml).toContain('>发音技巧<')
-    expect(wxml).toContain('>重点词汇与短语<')
+    expect(wxml).toContain('>{{copy.howToRead}}<')
+    expect(wxml).toContain('>{{copy.pronunciationTips}}<')
+    expect(wxml).toContain('>{{copy.keyVocabAndPhrases}}<')
     expect(wxml).toContain('wx:if="{{readingWords.length}}"')
     expect(wxml).toContain('{{item.afterLabel}}')
     expect(wxml).toContain('{{item.pauseAfter}}')

@@ -9,7 +9,7 @@ const TS = read('./user-sheet/user-sheet.ts')
 /** 用户面板统计卡第一格（原能量位置）：标题「积分」+ 当前积分数 + ⭐，点击进积分详情页 */
 describe('用户面板 · 积分卡', () => {
   it('⭐ 标题「积分」+ 数量 + ⭐ emoji（不再显示通知铃铛 / noticeCount）', () => {
-    expect(WXML).toContain('label="积分"')
+    expect(WXML).toContain('label="{{copy.points}}"')
     expect(WXML).toContain('bindtap="onOpenPoints"')
     expect(WXML).toContain('{{pointsText}}')
     expect(WXML).toContain('⭐')

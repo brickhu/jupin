@@ -1,6 +1,7 @@
 import { HOME_PAGE } from '../../lib/join'
 import { navPadTop } from '../../lib/nav'
 import { stopProfileEntryGuard, syncProfileEntryGuard } from '../../lib/profile-entry'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * ⭐ 「加入句拼」页 —— 用户从「一个打开小程序的人」变成「榜上有名字的人」。
@@ -15,6 +16,7 @@ import { stopProfileEntryGuard, syncProfileEntryGuard } from '../../lib/profile-
 Page({
   data: {
     /** 导航栏让出的高度（见 lib/nav.ts） */
+    copy: COPY.pages.join,
     navTop: 0,
     /** 与 profile-form 的 saving 同步：导航栏 loading / 返回禁用靠它 */
     submitting: false,
@@ -41,7 +43,7 @@ Page({
 
   /** 加入失败统一文案；输入值保留，按钮 / 导航栏已在 form 的 finally 里释放 */
   onFailed() {
-    wx.showToast({ title: '加入失败', icon: 'none' })
+    wx.showToast({ title: COPY.messages.pages.join.onFailedTitle, icon: 'none' })
   },
 
   /**
@@ -52,11 +54,11 @@ Page({
     wx.reLaunch({
       url: HOME_PAGE,
       success: () => {
-        wx.showToast({ title: '恭喜你成为句拼的一员', icon: 'none', duration: 2500 })
+        wx.showToast({ title: COPY.messages.pages.join.successTitle, icon: 'none', duration: 2500 })
       },
       fail: () => {
         this.setData({ submitting: false })
-        wx.showToast({ title: '返回首页失败，请重试', icon: 'none' })
+        wx.showToast({ title: COPY.messages.pages.join.failTitle, icon: 'none' })
       },
     })
   },

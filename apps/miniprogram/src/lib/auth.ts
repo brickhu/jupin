@@ -2,6 +2,7 @@ import { ApiError, fetchMe, setNotRegisteredHandler } from './api/client'
 import { JOIN_URL, goPublic } from './route'
 import * as me from './store'
 import { clearParticipationCache } from './item-cache'
+import { COPY } from '../copy/zh-CN'
 
 /**
  * ⭐⭐⭐ **全站唯一的 auth** —— 判断的是「**这个人在 `users` 里有没有记录**」。
@@ -56,7 +57,7 @@ export type MeFetchResult =
  * ⭐ 「没问到」时给用户的那一句（全站同一句，别各写各的）。
  * ⚠️ 它说的是**能做什么**（检查网络、再点一次），不是"失败"两个字。
  */
-export const AUTH_RETRY_HINT = '没连上服务器，检查网络后再点一次'
+export const AUTH_RETRY_HINT = COPY.messages.lib.auth.authRetryHint
 
 /**
  * ⭐ 本机此刻"有没有记录" —— **只读、不发请求**，给界面用（header 那一格）。
@@ -247,10 +248,10 @@ function promptJoin(): Promise<boolean> {
   return new Promise((resolve) => {
     try {
       wx.showModal({
-        title: '请加入后继续',
-        content: '该功能需要加入句拼后才能继续使用',
-        confirmText: '加入',
-        cancelText: '取消',
+        title: COPY.messages.lib.auth.promptJoinTitle,
+        content: COPY.messages.lib.auth.promptJoinContent,
+        confirmText: COPY.messages.lib.auth.promptJoinConfirmText,
+        cancelText: COPY.messages.common.cancel,
         success: (res) => resolve(res.confirm === true),
         fail: () => resolve(false),
       })

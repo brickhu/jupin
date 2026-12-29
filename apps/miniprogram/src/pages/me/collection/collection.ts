@@ -6,6 +6,7 @@ import { navPadTop } from '../../../lib/nav'
 import { noteMyFavoriteToggle } from '../../../lib/stats'
 import { backToHome } from '../../../lib/route'
 import { rowsFromFavorites, type SentenceRow } from '../../../lib/sentence-list'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 「我的收藏」—— 我收过的句子，最近收的排前面。
@@ -28,6 +29,7 @@ import { rowsFromFavorites, type SentenceRow } from '../../../lib/sentence-list'
 Page({
   data: {
     /** 页面内容上沿（自绘导航栏让出来的那块） */
+    copy: COPY.pages.meCollection,
     navTop: 0,
     loading: true,
     error: '',
@@ -62,7 +64,7 @@ Page({
       void ensureParticipation(this.raw.map((r) => r.articleId))
     } catch (err) {
       // ⚠️ 失败时保留已有列表 —— 拉不到新的不该把已经看到的内容也清掉
-      this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
     }
   },
 
@@ -108,11 +110,11 @@ Page({
       await setFavorite(articleId, false)
       // ⭐ 收藏总量跟着减一（store 是全局的：别的页面读到的也是这个数）
       noteMyFavoriteToggle(articleId, false)
-      wx.showToast({ title: '已取消收藏', icon: 'none', duration: 1200 })
+      wx.showToast({ title: COPY.messages.common.unfavorited, icon: 'none', duration: 1200 })
     } catch (err) {
       this.setData({ rows: prevRows })
       this.raw = prevRaw
-      wx.showToast({ title: (err as Error).message || '操作失败', icon: 'none', duration: 2000 })
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.operationFailed, icon: 'none', duration: 2000 })
     }
   },
 })

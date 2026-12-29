@@ -39,9 +39,9 @@
   <view wx:if="{{feedError}}" class="fixed top-0 right-0 bottom-0 left-0 z-60 flex flex-col items-center justify-center gap-4 bg-page-1">
     <text class="text-sm text-page-on/65">{{feedError}}</text>
     <text wx:if="{{feedDetail}}" class="text-[22rpx] opacity-60 mt-1 text-page-on/65">{{feedDetail}}</text>
-    <text class="text-[22rpx] opacity-60 mt-1 text-page-on/65">当前环境：{{envName}}</text>
-    <view class="py-2 px-6 rounded-full bg-primary text-primary-on text-sm" bindtap="onRetryFeed">重试</view>
-    <view wx:if="{{canGoRecommended}}" class="text-sm text-accent" bindtap="onGoRecommended">回到推荐</view>
+    <text class="text-[22rpx] opacity-60 mt-1 text-page-on/65">{{copy.envPrefix}}{{envName}}</text>
+    <view class="py-2 px-6 rounded-full bg-primary text-primary-on text-sm" bindtap="onRetryFeed">{{copy.retry}}</view>
+    <view wx:if="{{canGoRecommended}}" class="text-sm text-accent" bindtap="onGoRecommended">{{copy.backToRecommended}}</view>
   </view>
 
   <!-- ⭐ 点词释义：word-sheet 组件自带 half-screen-dialog / 词典 / 发音 -->

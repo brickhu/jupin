@@ -57,9 +57,9 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
   })
 
   it('底部两态文案与设计稿一致：参与过 / 还没有参与过，主按钮随之变', () => {
-    expect(PAGE).toContain("'你还没有参与过'")
-    expect(PAGE).toContain("'参与挑战这一句'")
-    expect(PAGE).toContain("'再次挑战这一句'")
+    expect(PAGE).toContain('COPY.messages.pages.index.openSharedInvite')
+    expect(PAGE).toContain('COPY.messages.pages.index.openSharedInvite3')
+    expect(PAGE).toContain('COPY.messages.pages.index.openSharedInvite2')
     expect(PAGE).toContain('myStandingOf(')
     expect(WXML).toContain('{{myText}}')
     expect(WXML).toContain('{{ctaText}}')
@@ -109,7 +109,7 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
       expect(PAGE_WXML).toContain('bind:' + ev + '="onSharedInvite')
     }
     expect(PAGE).toContain('onSharedInviteListenDenied()')
-    expect(PAGE).toContain("title: '无法收听录音'")
+    expect(PAGE).toContain('title: COPY.messages.common.cannotListenRecording')
     expect(PAGE).toContain('wordScoreDetailsOf(')
     expect(PAGE).toContain('fetchMyParticipationLikes(')
     expect(PAGE).toContain('refreshParticipation(')

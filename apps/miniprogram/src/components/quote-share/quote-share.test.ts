@@ -66,7 +66,7 @@ describe('quote-share 的外壳与菜单', () => {
     expect(JSON_SRC.usingComponents).toEqual({
       'action-sheet': '/components/action-sheet/action-sheet',
     })
-    expect(WXML).toContain('<action-sheet show="{{show}}" title="分享这一句" menus="{{menus}}"')
+    expect(WXML).toContain('<action-sheet show="{{show}}" title="{{copy.shareQuote}}" menus="{{menus}}"')
     expect(WXML).toContain('bind:select="onSelect" bind:close="onClose"')
     expect(WXML).not.toContain('half-screen-dialog')
     expect(WXML.replace(/<!--[\s\S]*?-->/g, '')).not.toContain('<button')
@@ -78,8 +78,10 @@ describe('quote-share 的外壳与菜单', () => {
       { key: 'forward', label: '转发金句给好友', openType: 'share' },
       { key: 'card', label: '生成金句分享卡' },
     ])
-    expect(TS).toContain("{ key: 'forward', label: '转发金句给好友', openType: 'share' }")
-    expect(TS).toContain("{ key: 'card', label: '生成金句分享卡' }")
+    expect(TS).toContain(
+      "{ key: 'forward', label: COPY.messages.components.quoteShare.quoteShareMenusLabel, openType: 'share' }",
+    )
+    expect(TS).toContain("{ key: 'card', label: COPY.messages.components.quoteShare.quoteShareMenusLabel2 }")
     expect(TS).toContain("if (key !== 'card') return")
   })
 })

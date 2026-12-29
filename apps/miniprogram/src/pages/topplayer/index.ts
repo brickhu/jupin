@@ -8,6 +8,7 @@ import {
   type SiteLeaderboardPeriod,
   type SiteLeaderboardRowView,
 } from './lib/site-leaderboard-view'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * ⭐ **全站排行榜 = 用户积分榜**（`pages/topplayer/index`）—— 公开页。
@@ -39,7 +40,7 @@ function isPeriod(v: unknown): v is SiteLeaderboardPeriod {
 }
 
 function emptyTextOf(period: SiteLeaderboardPeriod): string {
-  return SITE_LEADERBOARD_TABS.find((t) => t.key === period)?.emptyText ?? '还没有人获得积分'
+  return SITE_LEADERBOARD_TABS.find((t) => t.key === period)?.emptyText ?? COPY.messages.common.noPointsYet
 }
 
 function hintTextOf(period: SiteLeaderboardPeriod): string {
@@ -56,6 +57,7 @@ async function fetchBoard(
 
 Page({
   data: {
+    copy: COPY.pages.topplayerIndex,
     navTop: 0,
     tabs: SITE_LEADERBOARD_TABS,
     active: DEFAULT_PERIOD as SiteLeaderboardPeriod,
@@ -120,7 +122,7 @@ Page({
       this.setData({ loading: false, error: '', rows: board.rows, total: board.total })
     } catch (err) {
       if (generation !== this.generation) return
-      this.setData({ loading: false, error: (err as Error).message || '排行榜加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.pages.topplayerIndex.loadBoard })
     }
   },
 

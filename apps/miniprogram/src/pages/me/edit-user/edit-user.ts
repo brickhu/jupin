@@ -1,5 +1,6 @@
 import { navPadTop } from '../../../lib/nav'
 import { stopProfileEntryGuard, syncProfileEntryGuard } from '../../../lib/profile-entry'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 「修改资料」页 —— 改昵称 / 头像 / 性别 / 年龄 / 简介（私有表单）。
@@ -13,6 +14,7 @@ import { stopProfileEntryGuard, syncProfileEntryGuard } from '../../../lib/profi
 Page({
   data: {
     /** 导航栏让出的高度（见 lib/nav.ts） */
+    copy: COPY.pages.meEditUser,
     navTop: 0,
     /** 与 profile-form 的 saving 同步：导航栏 loading / 返回禁用靠它 */
     submitting: false,
@@ -38,11 +40,11 @@ Page({
   },
 
   onFailed(e: WechatMiniprogram.CustomEvent<{ message?: string }>) {
-    wx.showToast({ title: e.detail?.message || '保存失败', icon: 'none' })
+    wx.showToast({ title: e.detail?.message || COPY.messages.pages.meEditUser.onFailed, icon: 'none' })
   },
 
   /** 保存成功 → 留在当前页，只 toast；表单自己把新值设成 dirty 基线 */
   onSaved() {
-    wx.showToast({ title: '资料修改成功', icon: 'none' })
+    wx.showToast({ title: COPY.messages.pages.meEditUser.onSavedTitle, icon: 'none' })
   },
 })

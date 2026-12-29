@@ -24,8 +24,10 @@
  *    组件再存一份就是「两份真相」。
  */
 import type { SentenceRow } from '../../lib/sentence-list'
+import { COPY } from '../../copy/zh-CN'
 
 Component({
+  data: { copy: COPY.components.sentenceList },
   properties: {
     /**
      * 归一化后的行：`{ articleId, text, translation, bg, fg, fav? }`。
@@ -41,7 +43,7 @@ Component({
     /** 显示右上角「取消收藏」（收藏页传 true；标签浏览页只读） */
     removable: { type: Boolean, value: false },
     /** 空态文案 */
-    emptyText: { type: String, value: '这里还没有句子' },
+    emptyText: { type: String, value: COPY.messages.components.sentenceList.Value },
     /** 空态上方的字形（可空；收藏页传 ❤，标签页不传） */
     emptyGlyph: { type: String, value: '' },
     /**

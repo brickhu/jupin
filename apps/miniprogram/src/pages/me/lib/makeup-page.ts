@@ -1,7 +1,8 @@
 import { addDays } from '@jushuo/shared'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
- * ⭐ 补签页的展示逻辑（纯函数）—— 日期轴与失败原因文案都收在这里，WXML 只画。
+ * ⭐ 补签页的展示逻辑（纯函数）—— 日期轴与失败原因的判定都在这里（文案取自 `copy/zh-CN.ts`），WXML 只画。
  */
 
 export interface MakeupTimelineCell {
@@ -17,7 +18,7 @@ export interface MakeupTimelineCell {
 /** 'YYYY-MM-DD' → 'M月D日'（不碰 Date，避免本地时区偏移） */
 export function monthDayText(date: string): string {
   const [, m, d] = date.split('-')
-  return Number(m) + '月' + Number(d) + '日'
+  return Number(m) + COPY.messages.common.month + Number(d) + COPY.messages.common.day
 }
 
 /**
@@ -42,9 +43,9 @@ export function makeupTimelineOf(gapDates: string[]): {
   })
 
   const cells: MakeupTimelineCell[] = [
-    cellOf(lastReadDate, '已读', 'read'),
-    ...sorted.map((d) => cellOf(d, '补签', 'gap')),
-    cellOf(todayDate, '今天待读', 'today'),
+    cellOf(lastReadDate, COPY.messages.pages.meLibMakeupPage.makeupTimelineOf, 'read'),
+    ...sorted.map((d) => cellOf(d, COPY.messages.common.makeup, 'gap')),
+    cellOf(todayDate, COPY.messages.pages.meLibMakeupPage.makeupTimelineOf2, 'today'),
   ]
   return { cells, lastReadText: monthDayText(lastReadDate) }
 }
@@ -53,15 +54,15 @@ export function makeupTimelineOf(gapDates: string[]): {
 export function makeupFailureTextOf(reason?: string, shortfall = 0): string {
   switch (reason) {
     case 'already-read-today':
-      return '今天已经读过了 —— 补签要在读之前做'
+      return COPY.messages.pages.meLibMakeupPage.makeupFailureTextOf
     case 'no-gap':
-      return '现在没有断档，不用补'
+      return COPY.messages.pages.meLibMakeupPage.makeupFailureTextOf2
     case 'too-long':
-      return '断太久了，接不上 —— 从今天重新开始吧'
+      return COPY.messages.pages.meLibMakeupPage.makeupFailureTextOf3
     case 'not-enough-cookies':
-      return '饼干还差 ' + shortfall + '，去获取饼干后再补签'
+      return COPY.messages.common.cookiesShortBy + shortfall + COPY.messages.pages.meLibMakeupPage.makeupFailureTextOf4
     default:
-      return '现在补不了'
+      return COPY.messages.pages.meLibMakeupPage.makeupFailureTextOf5
   }
 }
 
@@ -69,11 +70,11 @@ export function makeupFailureTextOf(reason?: string, shortfall = 0): string {
 export function makeupUnavailableTextOf(reason?: string): string {
   switch (reason) {
     case 'already-read-today':
-      return '今天已经读过了，补签要在读之前做'
+      return COPY.messages.pages.meLibMakeupPage.makeupUnavailableTextOf
     case 'too-long':
-      return '断档超过 3 天，只能从今天重新开始'
+      return COPY.messages.pages.meLibMakeupPage.makeupUnavailableTextOf2
     case 'no-gap':
     default:
-      return '当前没有断档，无需补签'
+      return COPY.messages.pages.meLibMakeupPage.makeupUnavailableTextOf3
   }
 }

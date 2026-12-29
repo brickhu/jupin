@@ -1,4 +1,5 @@
 import { dayKey, dayNumber, today } from '@jushuo/shared'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ **生词本的展示文案**（纯函数，单测在这里）——
@@ -20,19 +21,19 @@ import { dayKey, dayNumber, today } from '@jushuo/shared'
  */
 export function dueTextOf(dueAt: number, now: number = Date.now()): string {
   if (!Number.isFinite(dueAt)) return ''
-  if (dueAt <= now) return '今天复习'
+  if (dueAt <= now) return COPY.messages.common.reviewToday
   const dueDay = dayNumber(dayKey(new Date(dueAt)))
   const today_ = dayNumber(today(new Date(now)))
   const days = dueDay - today_
-  if (days <= 0) return '今天复习'
-  if (days === 1) return '明天'
-  return days + ' 天后'
+  if (days <= 0) return COPY.messages.common.reviewToday
+  if (days === 1) return COPY.messages.pages.meLibVocabView.dueTextOf
+  return days + COPY.messages.common.daysLaterSuffix
 }
 
 /** 复习卡背面的「下次复习」——间隔（天）→ 一句人话 */
 export function intervalTextOf(days: number): string {
   const n = Math.max(1, Math.floor(Number(days) || 1))
-  return n + ' 天后'
+  return n + COPY.messages.common.daysLaterSuffix
 }
 
 /** 复习页顶部进度：`3 / 12` */
@@ -46,9 +47,9 @@ export function progressTextOf(index: number, total: number): string {
 export function reviewButtonText(dueCount: number, total: number): string {
   const due = Math.max(0, Math.floor(Number(dueCount) || 0))
   const all = Math.max(0, Math.floor(Number(total) || 0))
-  if (due > 0) return '一键复习 ' + Math.min(due, 20) + ' 个词'
-  if (all > 0) return '随便复习 10 个词'
-  return '还没有生词'
+  if (due > 0) return COPY.messages.pages.meLibVocabView.reviewButtonText + Math.min(due, 20) + COPY.messages.pages.meLibVocabView.reviewButtonText2
+  if (all > 0) return COPY.messages.pages.meLibVocabView.reviewButtonText3
+  return COPY.messages.pages.meLibVocabView.reviewButtonText4
 }
 
 /** 复习结束的一句总结：`12 个词 · 答对 9 个 · +18 🍪` */
@@ -56,13 +57,13 @@ export function summaryLineOf(total: number, correct: number, earned: number): s
   const t = Math.max(0, Math.floor(Number(total) || 0))
   const c = Math.max(0, Math.floor(Number(correct) || 0))
   const e = Math.max(0, Math.floor(Number(earned) || 0))
-  return t + ' 个词 · 答对 ' + c + ' 个' + (e > 0 ? ' · +' + e + ' 🍪' : '')
+  return t + COPY.messages.pages.meLibVocabView.summaryLineOf + c + COPY.messages.common.countSuffix + (e > 0 ? ' · +' + e + ' 🍪' : '')
 }
 
 /** 复习页"今天没有到期的词"的说明（0 到期时才用） */
 export function emptyDueText(total: number): string {
   return total > 0
-    ? '今天没有到期的词。想多练几个，可以随便复习。'
-    : '生词本还是空的。回到句子，长按任意单词就能加入。'
+    ? COPY.messages.pages.meLibVocabView.emptyDueText
+    : COPY.messages.common.vocabEmptyHint
 }
 

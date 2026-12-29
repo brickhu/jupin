@@ -30,8 +30,8 @@
 
           <!-- 英美音标 -->
           <view wx:if="{{dict.phonetic.uk || dict.phonetic.us}}" class="flex items-center gap-4">
-            <text wx:if="{{dict.phonetic.uk}}" class="font-jupin text-xs leading-[1.4] text-page-on/50">英 /{{dict.phonetic.uk}}/</text>
-            <text wx:if="{{dict.phonetic.us}}" class="font-jupin text-xs leading-[1.4] text-page-on/50">美 /{{dict.phonetic.us}}/</text>
+            <text wx:if="{{dict.phonetic.uk}}" class="font-jupin text-xs leading-[1.4] text-page-on/50">{{copy.ukPhoneticPrefix}}{{dict.phonetic.uk}}/</text>
+            <text wx:if="{{dict.phonetic.us}}" class="font-jupin text-xs leading-[1.4] text-page-on/50">{{copy.usPhoneticPrefix}}{{dict.phonetic.us}}/</text>
           </view>
 
           <block wx:if="{{dict.loaded}}">
@@ -57,13 +57,13 @@
 
             <!-- 助记 -->
             <view wx:if="{{dict.mnemonics.length > 0}}" class="flex flex-col gap-1">
-              <text class="text-xs leading-[1.4] text-page-on/40">助记</text>
+              <text class="text-xs leading-[1.4] text-page-on/40">{{copy.mnemonic}}</text>
               <text wx:for="{{dict.mnemonics}}" wx:key="index" class="text-sm leading-[1.6] text-page-on/70">{{item}}</text>
             </view>
 
             <!-- 例句：英文里目标词高亮，下面跟中文 -->
             <view wx:if="{{dict.examples.length > 0}}" class="flex flex-col gap-2">
-              <text class="text-xs leading-[1.4] text-page-on/40">例句</text>
+              <text class="text-xs leading-[1.4] text-page-on/40">{{copy.examples}}</text>
               <view wx:for="{{dict.examples}}" wx:key="index" class="flex flex-col gap-[4rpx]">
                 <text class="font-jupin text-sm leading-[1.6] text-page-on"><text wx:for="{{item.tokens}}" wx:for-item="t" wx:key="index" class="{{t.hit ? 'text-accent' : ''}}">{{t.text}}</text></text>
                 <text class="text-xs leading-[1.6] text-page-on/50">{{item.zh}}</text>
@@ -72,7 +72,7 @@
 
             <!-- AI 释义：小标题 / 段落 / 列表（行内粗体） -->
             <view wx:if="{{dict.aiBlocks.length > 0}}" class="flex flex-col gap-[12rpx]">
-              <text class="text-xs leading-[1.4] text-page-on/40">AI 释义</text>
+              <text class="text-xs leading-[1.4] text-page-on/40">{{copy.aiMeaning}}</text>
               <block wx:for="{{dict.aiBlocks}}" wx:key="index">
                 <text wx:if="{{item.type === 'heading'}}" class="block mt-1 text-sm font-semibold leading-[1.6] text-page-on"><text wx:for="{{item.segments}}" wx:for-item="seg" wx:key="index" class="{{seg.bold ? 'font-semibold' : ''}}">{{seg.text}}</text></text>
                 <view wx:elif="{{item.type === 'bullet'}}" class="flex items-start">
@@ -97,7 +97,7 @@
               bindtap="onToggleVocab"
               hover-class="{{loading || !addable || busy ? 'none' : 'active__opacity-60'}}">
           <ui-icon class="text-md" name="{{added ? 'local:favirite-fill' : 'local:favarite-outline'}}" />
-          <text class="ml-2">{{loading ? '加载中…' : (!addable ? '暂不可加入' : (added ? (busy ? '移除中…' : '从生词本移除') : (busy ? '加入中…' : '加入生词本')))}}</text>
+          <text class="ml-2">{{loading ? copy.loading : (!addable ? copy.cannotAddYet : (added ? (busy ? copy.removing : copy.removeFromVocab) : (busy ? copy.joiningEllipsis : copy.addToVocab)))}}</text>
         </view>
       </view>
 </half-screen-dialog>

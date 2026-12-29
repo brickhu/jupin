@@ -4,6 +4,7 @@ import { fetchArticleParticipations } from '../../lib/api/client'
 import { attachAvatarSrc } from '../../lib/avatar'
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { newestRowOf, type NewestRowView } from '../../lib/leaderboard-view'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * ⭐ **最新参与**（2026-12-18；设计稿 1551:5530）—— **本句**的参与者动态列表。
@@ -22,6 +23,7 @@ type RowWithAvatar = ArticleParticipationRow & { avatarSrc: string }
 
 Page({
   data: {
+    copy: COPY.pages.leaderboardNewest,
     navTop: 0,
     loading: true,
     error: '',
@@ -59,7 +61,7 @@ Page({
   async load() {
     const articleId = this.articleId
     if (!articleId) {
-      this.setData({ loading: false, error: '没有指定是哪一句' })
+      this.setData({ loading: false, error: COPY.messages.common.noArticleSpecified })
       return
     }
     const generation = ++this.generation
@@ -79,7 +81,7 @@ Page({
       })
     } catch (err) {
       if (generation !== this.generation) return
-      this.setData({ loading: false, error: (err as Error).message || '最新参与加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.pages.leaderboardNewest.load })
     }
   },
 
@@ -103,7 +105,7 @@ Page({
         total: page.total,
       })
     } catch (err) {
-      wx.showToast({ title: (err as Error).message || '加载失败', icon: 'none' })
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.loadFailed, icon: 'none' })
     } finally {
       if (generation === this.generation) this.setData({ loadingMore: false })
     }

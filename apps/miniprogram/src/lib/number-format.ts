@@ -8,6 +8,7 @@
  */
 
 /** 1000 → 1k，1100 → 1.1k，100000 → 100k，1000000 → 1m */
+import { COPY } from '../copy/zh-CN'
 export function compactNumber(value: number): string {
   const n = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0
   if (n < 1000) return String(n)
@@ -27,10 +28,10 @@ export function compactNumber(value: number): string {
 /** 365 → 365天；366 → 1年1天；730 → 2年 */
 export function streakDaysText(value: number): string {
   const days = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0
-  if (days <= 365) return days + '天'
+  if (days <= 365) return days + COPY.messages.common.daysUnit
   const years = Math.floor(days / 365)
   const rest = days % 365
-  return rest === 0 ? years + '年' : years + '年' + rest + '天'
+  return rest === 0 ? years + COPY.messages.common.year : years + COPY.messages.common.year + rest + COPY.messages.common.daysUnit
 }
 
 /** 金额 / 数量带千分位：1000 → 1,000（补签 / 修复结算用） */

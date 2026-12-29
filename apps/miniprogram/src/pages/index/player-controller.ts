@@ -98,6 +98,7 @@ import { wordScoreDetailsOf, type WordScoreDetail } from '../../lib/word-score-d
 import { knownTagsOf } from '@jushuo/shared'
 import { buildPlayItemInfo } from '../../components/player/play-item-info'
 import type { PlayItemCheck, PlayItemInfo, PlayerState } from '../../components/player/play-item-info'
+import { COPY } from '../../copy/zh-CN'
 
 /** 服务端判「这次不算朗读」的错误码（与 engines/types.ts / checkValidity 对齐） */
 const INVALID_CODES = [
@@ -123,7 +124,7 @@ const SENTENCE_LOAD_TIMEOUT_MS = 15000
 /** 给一个 Promise 加超时：超时抛一句人话（调用方的失败分支会把它渲染成错误态） */
 function withLoadTimeout<T>(task: Promise<T>, ms: number = SENTENCE_LOAD_TIMEOUT_MS): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('加载超时，点重试')), ms)
+    const timer = setTimeout(() => reject(new Error(COPY.messages.common.loadTimeoutRetry)), ms)
     task.then(
       (v) => {
         clearTimeout(timer)
@@ -162,7 +163,7 @@ export interface CheckingPayload {
  *
  * ⚠️ 来源是**这一把的提交结果**（`SubmitResponse.words`）—— 不是参与记录里的"最好那份"：
  *    confirm 展示的就是这一把，点词也只能看这一把的逐词分。
- * ⚠️ 对齐 / 文案 / 分值色统一在 `lib/word-score-detail.ts`：确认页与最佳战绩页共用。
+ * ⚠️ 对齐 / 文案取值 / 分值色统一在 `lib/word-score-detail.ts`（文案表在 `copy/zh-CN.ts`）：确认页与最佳战绩页共用。
  */
 export interface PlayerCheckView {
   articleId: string
@@ -573,7 +574,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       const batch = appendCards(page.items, { force: true })
       if (!latestId) latestId = batch.firstId || cards[0]?.articleId || ''
       if (cards.length === 0) {
-        setProps({ feedError: '句库里还没有句子', feedDetail: '' })
+        setProps({ feedError: COPY.messages.common.noSentencesYet, feedDetail: '' })
         return
       }
       const auto = firstAutoplay
@@ -583,8 +584,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       prefetchFirst()
     } catch (err) {
       setProps({
-        feedError: '句库加载失败',
-        feedDetail: (err as Error).message || '没连上服务器',
+        feedError: COPY.messages.pages.indexPlayerController.fetchFirstPageFeedError,
+        feedDetail: (err as Error).message || COPY.messages.common.serverDisconnected,
       })
     }
   }
@@ -648,8 +649,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     if (cards.length === 0) {
       loading = false
       setProps({
-        feedError: '句库里还没有句子',
-        feedDetail: '等运营上几句，或者先去句库看看',
+        feedError: COPY.messages.common.noSentencesYet,
+        feedDetail: COPY.messages.pages.indexPlayerController.bounceEndFeedDetail,
       })
       return
     }
@@ -663,7 +664,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      *    toast 由 `kind === 'end'` 弹）。这里只在"还有下一页但这次没拿到"时提示失败。
      */
     const exhausted = opts.exhausted === true
-    if (opts.notify && !exhausted) host.toast('加载失败，请稍后重试')
+    if (opts.notify && !exhausted) host.toast(COPY.messages.pages.indexPlayerController.bounceEnd)
     /**
      * ⚠️ 组件那边会用一个占位屏接"往下滑"，这里让它**退回上一屏**：
      *    给最后一句打 `bounce` 标记，组件据此把 `cur` 退一格再填内容，
@@ -714,13 +715,13 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       if (nextCursor !== null) {
         loading = false
         failedAt = at
-        const errItem = current ? { ...current, loadError: '加载失败' } : null
+        const errItem = current ? { ...current, loadError: COPY.messages.common.loadFailed } : null
         if (errItem) {
           current = errItem
           setProps({ playItemInfo: errItem, playerState: 'loading', feedError: '', feedDetail: '' })
           playerState = 'loading'
         } else {
-          setProps({ feedError: '加载失败', feedDetail: '网络不太好，点重试再拉一次' })
+          setProps({ feedError: COPY.messages.common.loadFailed, feedDetail: COPY.messages.pages.indexPlayerController.feedFeedDetail })
         }
         return
       }
@@ -768,11 +769,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
        * ⚠️ 失败 / 超时：这一屏变成**普通内容**（「加载失败 + 重试」），并放开滑屏
        *    —— `loadError` 让组件同时解锁 swiper（见 applyLoading）。
        */
-      const why = (err as Error)?.message === '加载超时，点重试' ? '加载超时，点重试' : '这一句加载失败'
+      const why = (err as Error)?.message === COPY.messages.common.loadTimeoutRetry ? COPY.messages.common.loadTimeoutRetry : COPY.messages.pages.indexPlayerController.feed
       current = { ...partial, loadError: why }
       setProps({ playItemInfo: current, feedError: '', feedDetail: '' })
       playerState = 'loading'
-      host.toast('句子加载失败')
+      host.toast(COPY.messages.pages.indexPlayerController.feed2)
       return
     }
     if (destroyed || seq !== loadSeq) return
@@ -1102,10 +1103,10 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       return
     }
     wx.showModal({
-      title: '补签提醒',
-      content: '你有' + makeup.gapDays + '天没有打卡，可用饼干补签保持连战记录',
-      cancelText: '取消',
-      confirmText: '补签',
+      title: COPY.messages.pages.indexPlayerController.requestRecordingTitle,
+      content: COPY.messages.pages.indexPlayerController.requestRecording + makeup.gapDays + COPY.messages.pages.indexPlayerController.requestRecording2,
+      cancelText: COPY.messages.common.cancel,
+      confirmText: COPY.messages.common.makeup,
       success: (res) => {
         if (destroyed) return
         if (res.confirm) {
@@ -1174,11 +1175,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
      *    每次都弹「最后一条啦」；**不触发任何 load / 状态切换**（那些根本不会发生）。
      */
     if (kind === 'first') {
-      host.toast('这是第一条')
+      host.toast(COPY.messages.pages.indexPlayerController.onStateChange)
       return
     }
     if (kind === 'end') {
-      host.toast('最后一条啦')
+      host.toast(COPY.messages.pages.indexPlayerController.onStateChange2)
       return
     }
     if (kind === 'retry') {
@@ -1198,7 +1199,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
          *    ⇒ 失败只体现在句子面板里的「原声加载失败 · 重试」那一行（组件自己画）。
          */
       } else if (stage === 'record') {
-        host.toast(String(detail.message || '') || '录音失败，请重试')
+        host.toast(String(detail.message || '') || COPY.messages.common.recordingFailed)
         /** ⚠️ 麦克风失败 ⇒ 必须回到浏览态（否则会永远停在"录音中"且没有录音面板） */
         setState('browsing')
       }
@@ -1299,7 +1300,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       confirmed: false,
     }
     if (cache.invalidCode) {
-      promptInvalid(cache.invalidMessage || '这条录音没通过检测', cache.invalidCode)
+      promptInvalid(cache.invalidMessage || COPY.messages.common.recordingNotPassed, cache.invalidCode)
       setState('recorded')
       return
     }
@@ -1342,16 +1343,16 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       return false
     }
     if (recordedMs < MIN_RECORD_MS) {
-      return fail('这次只录到 ' + Math.round(recordedMs / 1000) + ' 秒，太短了 —— 请完整读一遍')
+      return fail(COPY.messages.pages.indexPlayerController.precheck + Math.round(recordedMs / 1000) + COPY.messages.pages.indexPlayerController.precheck2)
     }
     if (stdMs > 2000 && recordedMs < stdMs * 0.6) {
-      return fail('好像没读完，建议重新读一遍')
+      return fail(COPY.messages.pages.indexPlayerController.precheck3)
     }
     if (voicedMs > 0 && recordedMs > 2000 && voicedMs < recordedMs * 0.25) {
-      return fail('这段录音大部分是静音 —— 请靠近麦克风，完整读一遍')
+      return fail(COPY.messages.pages.indexPlayerController.precheck4)
     }
     if (peakRms > 0 && peakRms < 0.005) {
-      return fail('几乎没有收到声音 —— 检查麦克风后重新读一遍')
+      return fail(COPY.messages.pages.indexPlayerController.precheck5)
     }
     return true
   }
@@ -1359,10 +1360,10 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   /** 录音不合法 ⇒ 系统弹窗（取消 = 留着录音 / 抹除 = 清掉回浏览态） */
   function promptInvalid(reason: string, code?: string): void {
     wx.showModal({
-      title: code === 'READING_MISMATCH' ? '部分单词没读对' : '录音不合法，无法检测',
+      title: code === 'READING_MISMATCH' ? COPY.messages.pages.indexPlayerController.promptInvalid : COPY.messages.pages.indexPlayerController.promptInvalid2,
       content: reason,
-      cancelText: '取消',
-      confirmText: '抹除录音',
+      cancelText: COPY.messages.common.cancel,
+      confirmText: COPY.messages.pages.indexPlayerController.promptInvalidConfirmText,
       success: (r) => {
         if (r.confirm) {
           const info = current
@@ -1377,10 +1378,10 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   function promptEnergy(): void {
     host.player()?.pause?.()
     wx.showModal({
-      title: '能量不足',
-      content: '每次检测需要 20% 能量。去补充能量后再提交。',
-      confirmText: '补充能量',
-      cancelText: '取消',
+      title: COPY.messages.pages.indexPlayerController.promptEnergyTitle,
+      content: COPY.messages.pages.indexPlayerController.promptEnergyContent,
+      confirmText: COPY.messages.common.replenishEnergy,
+      cancelText: COPY.messages.common.cancel,
       success: (r) => {
         if (r.confirm) openEnergyPage()
       },
@@ -1406,11 +1407,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
           ...cache,
           submissionId: '',
           ...(res.code ? { invalidCode: res.code } : {}),
-          invalidMessage: res.error || '这条录音没通过检测',
+          invalidMessage: res.error || COPY.messages.common.recordingNotPassed,
         }
         saveParticipate(articleId, invalid)
         setState('recorded')
-        promptInvalid(invalid.invalidMessage || '这条录音没通过检测', res.code)
+        promptInvalid(invalid.invalidMessage || COPY.messages.common.recordingNotPassed, res.code)
         return
       }
       const next: ParticipateCache = { ...cache, submissionId: res.submissionId, confirmed: res.confirmed }
@@ -1438,11 +1439,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         saveParticipate(articleId, next)
         setState('recorded')
         /** 所有无效都走同一个弹窗；content 是服务端给的**具体原因**（违例词/音节/完整度） */
-        promptInvalid(err.message || '这条录音没通过检测', err.code)
+        promptInvalid(err.message || COPY.messages.common.recordingNotPassed, err.code)
         return
       }
       setState('recorded')
-      host.toast('提交失败，请重试')
+      host.toast(COPY.messages.pages.indexPlayerController.submit)
     }
   }
 
@@ -1477,7 +1478,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       if (r.status === 'failed') {
         stopPoll()
         if (r.failKind === 'invalid') {
-          const message = r.error || '句子检测不合法'
+          const message = r.error || COPY.messages.pages.indexPlayerController.pollOnce
           /** 异步判无效也走同一弹窗；录音留着可听，确认「抹除」才清 */
           const cache = loadParticipate(articleId)
           if (cache) {
@@ -1499,7 +1500,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         if (cache) saveParticipate(articleId, { ...cache, submissionId: '' })
         pendingSubmissionId = ''
         setState('recorded')
-        host.toast('检测失败，重试一次')
+        host.toast(COPY.messages.pages.indexPlayerController.pollOnce2)
         return
       }
       if (r.result) {
@@ -1621,15 +1622,15 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const rec = me.participationOf(articleId).record
     const sid = rec?.pendingSubmissionId ?? ''
     if (!sid) {
-      host.toast('没有待确认的成绩')
+      host.toast(COPY.messages.pages.indexPlayerController.openPending)
       return
     }
-    wx.showLoading({ title: '加载中', mask: true })
+    wx.showLoading({ title: COPY.messages.common.loadingPlain, mask: true })
     try {
       const st: SubmissionStatusResponse = await fetchSubmissionStatus(sid)
       const r = st.result
       if (!r) {
-        host.toast('还在检测中，请稍候')
+        host.toast(COPY.messages.pages.indexPlayerController.openPending2)
         return
       }
       const info = current
@@ -1642,7 +1643,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       setProps({ playItemInfo: next, playerState: 'confirm' })
       playerState = 'confirm'
     } catch (err) {
-      host.toast((err as Error).message || '加载失败')
+      host.toast((err as Error).message || COPY.messages.common.loadFailed)
     } finally {
       wx.hideLoading()
     }
@@ -1663,7 +1664,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const sid = pendingSubmissionId || checkView?.submissionId || ''
     const articleId = checkView?.articleId || current?.articleId || ''
     if (!sid) {
-      host.toast('没有可确认的成绩')
+      host.toast(COPY.messages.pages.indexPlayerController.confirmCheck)
       return
     }
     checkBusy = true
@@ -1674,7 +1675,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     } catch {
       checkBusy = false
       host.player()?.setCheckBusy?.(false)
-      host.toast('更新战绩失败')
+      host.toast(COPY.messages.pages.indexPlayerController.confirmCheck2)
       return
     }
     /** ⚠️ 顺序：先确认、再清本地缓存（反过来万一确认失败，那一把就从端侧消失了） */
@@ -1770,13 +1771,13 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     try {
       await setFavorite(articleId, want)
       /** ⭐ 收藏 / 取消收藏成功都给一句反馈（用户 2026-12-08：双击或点按钮都要 toast） */
-      host.toast(want ? '已收藏' : '已取消收藏')
+      host.toast(want ? COPY.messages.pages.indexPlayerController.toggleFav : COPY.messages.common.unfavorited)
       /** 收藏人数会变：让统计重新拉一次（晚到就晚到，不阻塞） */
       void ensureStats([articleId]).then(() => patchCurrent(articleId))
     } catch (err) {
       favCache[articleId] = prev
       if (current && current.articleId === articleId) patchCurrent(articleId)
-      host.toast((err as Error).message || '收藏没成功')
+      host.toast((err as Error).message || COPY.messages.pages.indexPlayerController.toggleFav2)
     }
   }
 
@@ -1786,11 +1787,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     try {
       const full = currentDetail?.audio?.full
       if (!full) {
-        host.toast('这一句没有标准音')
+        host.toast(COPY.messages.common.noStandardAudio)
         return
       }
       const src = await ensureLocalAudio(full, currentDetail!.audio!.kind)
-      if (!src) throw new Error('标准音取不到')
+      if (!src) throw new Error(COPY.messages.common.standardAudioUnavailable)
       if (current && current.articleId === articleId) {
         const next = { ...current, audio: { src, durationMs: Number(currentDetail?.audio?.durationMs) || 0, kind: 'us' as const } }
         current = next
@@ -1800,7 +1801,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         }
       }
     } catch (err) {
-      host.toast((err as Error).message || '原声还是取不到')
+      host.toast((err as Error).message || COPY.messages.pages.indexPlayerController.retryAudio)
     }
   }
 
@@ -1864,8 +1865,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       coverSrc = loaded.coverSrc
     } catch (err) {
       setProps({
-        feedError: '这一句打不开',
-        feedDetail: (err as Error).message || '没连上服务器',
+        feedError: COPY.messages.pages.indexPlayerController.loadLockedFeedError,
+        feedDetail: (err as Error).message || COPY.messages.common.serverDisconnected,
               })
       return
     }
@@ -2034,7 +2035,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         path: '/pages/index/index?articleId=' + info.articleId,
       }
     }
-    return { title: BRAND.name + ' · 每天读一句，AI 给你打分', path: '/pages/index/index' }
+    return { title: BRAND.name + COPY.messages.common.dailySlogan, path: '/pages/index/index' }
   }
 
   // ── 页面生命周期 ────────────────────────────────────────────

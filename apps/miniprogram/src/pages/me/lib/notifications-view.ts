@@ -2,6 +2,7 @@ import type { NotificationItem, NotificationKind } from '@jushuo/shared'
 
 import { ROUTES } from '../../../lib/route'
 import { relTimeText } from '../../../lib/time-text'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ **通知中心列表的纯视图映射**（prd §7.13）—— 不取数、不调 wx API，可以直接单测。
@@ -62,7 +63,7 @@ function destinationOf(item: NotificationItem): { url: string; homeArticleId: st
 }
 
 export function notificationRowOf(item: NotificationItem): NotificationRowView {
-  const actorName = (item.actor.nickname ?? '').trim() || '句拼用户'
+  const actorName = (item.actor.nickname ?? '').trim() || COPY.messages.common.appUser
   const destination = destinationOf(item)
   return {
     id: item.id,

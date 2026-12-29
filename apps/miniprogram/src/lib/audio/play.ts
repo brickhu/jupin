@@ -23,6 +23,7 @@ import { BASE_URL } from '../../config'
 import { resolveCloudFileUrl } from '../cloud-file'
 import { SCORE_SOUND_SRCS } from '../score-sound'
 import { playWebAudioCue, preloadWebAudioCues, stopWebAudioCues, webAudioAvailable } from './webaudio'
+import { COPY } from '../../copy/zh-CN'
 
 /** 拿不到 onPlay / onError 时的兜底：不能让调用方永远挂着 */
 const PLAY_TIMEOUT_MS = 10_000
@@ -260,7 +261,7 @@ export function playAudioUrl(
   onEnded?: () => void,
   segment?: PlaySegment,
 ): Promise<void> {
-  if (!src) return Promise.reject(new Error('没有音频源'))
+  if (!src) return Promise.reject(new Error(COPY.messages.lib.audioPlay.playAudioUrl))
   /**
    * ⭐⭐ **云存储 fileID 必须先换址**：`InnerAudioContext.src` 只认 http(s)，
    *    直接把 `cloud://…` 塞进去会**静默不播**（canplay 不来、也不报错）。
@@ -268,7 +269,7 @@ export function playAudioUrl(
    */
   if (/^cloud:\/\//.test(src)) {
     return resolveCloudFileUrl(src).then((url) => {
-      if (!url) throw new Error('音频地址获取失败')
+      if (!url) throw new Error(COPY.messages.common.audioUrlFailed)
       return playAudioUrl(url, what, onEnded, segment)
     })
   }
@@ -403,7 +404,7 @@ export function playAudioUrl(
         // ⚠️ 把 errCode 也带上 —— errMsg 有时很含糊，errCode 才分得清
         //    是「文件不存在」「格式不支持」还是「解码失败」
         console.error('[audio] ' + what + ' 播放失败', err)
-        reject(new Error(what + '失败（' + err.errCode + '）：' + err.errMsg))
+        reject(new Error(what + COPY.messages.lib.audioPlay.playAudioUrl2 + err.errCode + '）：' + err.errMsg))
       })
     })
     a.onEnded(() => {

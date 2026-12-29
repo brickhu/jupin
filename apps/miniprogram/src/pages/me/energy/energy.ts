@@ -36,6 +36,7 @@ import { ringDataUri } from '../../../lib/ring'
 import { waitForFlashies, type FlashiesFlowHandle } from '../../../lib/flashies-flow'
 import type { FlashiesViewInput } from '../../../subpackages/flashies/components/flashies-three/view'
 import { DEFAULT_CONFIRM_TEXT, infiniteEnergyFlashStep } from '../../../lib/flashies-steps'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 「能量补给」—— 余额 → 看广告 / 吃饼干 → 无限能量包；底部入口进独立的「能量流水」页
@@ -181,6 +182,7 @@ const ENERGY_RING_COLOR = '#8b5cf6'
 
 Page({
   data: {
+    copy: COPY.pages.meEnergy,
     navTop: 0,
     loading: true,
     /** 是否成功取到过一份能量 / 商品数据（之后刷新不再盖住已显示的内容） */
@@ -331,7 +333,7 @@ Page({
       if (animate) this.animateEnergyUp(prevEnergy, energy.energy)
     } catch (err) {
       // ⚠️ 失败时保留已经画出来的内容 —— 拉不到新的不该把看到的也清掉
-      this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
     }
   },
 
@@ -408,7 +410,7 @@ Page({
    */
   async onExchange() {
     if (this.data.infinite) {
-      wx.showToast({ title: '无限能量生效中，无需补充', icon: 'none' })
+      wx.showToast({ title: COPY.messages.common.infiniteEnergyActive, icon: 'none' })
       return
     }
     if (this.data.exchanging || this.exchangeAsking || !this.data.cookieCanExchange) return
@@ -426,10 +428,10 @@ Page({
     try {
       confirmed = await new Promise<boolean>((resolve) => {
         wx.showModal({
-          title: '扣除饼干 ' + cost + ' 块',
-          content: '将扣除' + cost + '块饼干，将能量补足到' + floor + '%，剩余饼干' + left + '块',
-          cancelText: '取消',
-          confirmText: '确认',
+          title: COPY.messages.pages.meEnergy.onExchange + cost + COPY.messages.pages.meEnergy.onExchange2,
+          content: COPY.messages.pages.meEnergy.onExchange3 + cost + COPY.messages.pages.meEnergy.onExchange4 + floor + COPY.messages.pages.meEnergy.onExchange5 + left + COPY.messages.common.pieceUnit,
+          cancelText: COPY.messages.common.cancel,
+          confirmText: COPY.messages.pages.meEnergy.onExchangeConfirmText,
           success: (res) => resolve(!!res.confirm),
           fail: () => resolve(false),
         })
@@ -445,7 +447,7 @@ Page({
       const r = await exchangeCookies(requestId)
       if (r.ok) {
         /** ⭐ 成功 toast：能量补充到 100%（数字 / 圆环的补间由随后的 load() 触发），用户 2026-12-18 */
-        wx.showToast({ title: '能量补充到' + floor + '%', icon: 'none' })
+        wx.showToast({ title: COPY.messages.pages.meEnergy.onExchange6 + floor + '%', icon: 'none' })
         /**
          * ⚠️ 余额变了（饼干变少、能量变多）⇒ 刷新全局那份 ——
          *    导航栏 / 用户面板 / 连战页都读它，只刷本页会出现两处数字不一样。
@@ -453,13 +455,13 @@ Page({
         await refreshMe()
       } else {
         wx.showToast({
-          title: r.reason === 'energy-full' ? '能量已经是满的' : '饼干不够补满（要 ' + this.data.cookieCost + ' 块）',
+          title: r.reason === 'energy-full' ? COPY.messages.common.energyAlreadyFull : COPY.messages.pages.meEnergy.onExchange7 + this.data.cookieCost + COPY.messages.pages.meEnergy.onExchange8,
           icon: 'none',
         })
       }
       await this.load()
     } catch (err) {
-      wx.showToast({ title: (err as Error).message || '兑换失败', icon: 'none' })
+      wx.showToast({ title: (err as Error).message || COPY.messages.pages.meEnergy.onExchange9, icon: 'none' })
     } finally {
       this.setData({ exchanging: false })
     }
@@ -485,7 +487,7 @@ Page({
        * ⚠️ 基础库太老（没有 `createRewardedVideoAd`）：说清楚是"版本问题"，
        *    否则用户会以为是我们坏了。
        */
-      this.setData({ adNote: '当前微信版本暂不支持广告，升级微信后再试' })
+      this.setData({ adNote: COPY.messages.common.wxAdUnsupported })
       return
     }
     ad.offClose()
@@ -539,22 +541,22 @@ Page({
    */
   onAdReward() {
     if (this.data.infinite) {
-      wx.showToast({ title: '无限能量生效中，无需补充', icon: 'none' })
+      wx.showToast({ title: COPY.messages.common.infiniteEnergyActive, icon: 'none' })
       return
     }
     if (this.data.adRewarding) return
     /** ⭐ 能量已经满了 ⇒ 没什么可补的，直接不给看（按钮本身也是禁用态） */
     if (Number(this.data.energy) >= (Number(this.data.dailyFloor) || 100)) {
-      wx.showToast({ title: '能量已经是满的', icon: 'none' })
+      wx.showToast({ title: COPY.messages.common.energyAlreadyFull, icon: 'none' })
       return
     }
     const ad = ensureRewardedAd()
     if (!ad) {
-      wx.showToast({ title: '当前微信版本暂不支持广告，升级微信后再试', icon: 'none' })
+      wx.showToast({ title: COPY.messages.common.wxAdUnsupported, icon: 'none' })
       return
     }
     const requestId = newRequestId('ad')
-    this.setData({ adRewarding: true, adRequestId: requestId, adNote: '广告播放中…' })
+    this.setData({ adRewarding: true, adRequestId: requestId, adNote: COPY.messages.common.adPlaying })
     this.clearAdOpenWatchdog()
     /** 兜底：show 同步抛错、Promise 永不落地、onClose 丢失，都不能永远停在「播放中…」 */
     this.data.adOpenWatchdog = setTimeout(() => {
@@ -577,7 +579,7 @@ Page({
         if (!stillOpening()) return
         return ad.load().then(() => {
           if (!stillOpening()) return
-          this.setData({ adNote: '广告播放中…' })
+          this.setData({ adNote: COPY.messages.common.adPlaying })
           return ad.show()
         })
       })
@@ -607,7 +609,7 @@ Page({
     const requestId = this.data.adRequestId
     this.setData({ adRewarding: false, adRequestId: '', adNote: adRewardPromiseText() })
     if (!isEnded) {
-      wx.showToast({ title: '要看完整个视频才有能量哦', icon: 'none' })
+      wx.showToast({ title: COPY.messages.pages.meEnergy.onAdClosedTitle, icon: 'none' })
       return
     }
     /** ⚠️ 理论到不了：不是我们拉起的那次关闭。真到了也只能什么都不做（没有幂等键） */
@@ -651,7 +653,7 @@ Page({
      */
     rememberPendingClaim(requestId)
     wx.showToast({
-      title: res.reason === 'too-soon' ? (adRewardToast(res) ?? '稍后再试') : adClaimFailedText(),
+      title: res.reason === 'too-soon' ? (adRewardToast(res) ?? COPY.messages.pages.meEnergy.deliverAdReward) : adClaimFailedText(),
       icon: 'none',
       duration: res.reason === 'too-soon' ? 2000 : 3200,
     })
@@ -704,7 +706,7 @@ Page({
       }
     }
     if (gained > 0) {
-      wx.showToast({ title: '补发了 ' + gained + ' 点能量', icon: 'none' })
+      wx.showToast({ title: COPY.messages.pages.meEnergy.retryPendingClaims + gained + COPY.messages.pages.meEnergy.retryPendingClaims2, icon: 'none' })
       await refreshMe()
       await this.load()
     }
@@ -731,7 +733,7 @@ Page({
     const item = this.data.packs.find((g) => g.code === code)
     if (!item) return
     if (!item.sellable) {
-      wx.showToast({ title: '这个档位暂时买不了', icon: 'none' })
+      wx.showToast({ title: COPY.messages.pages.meEnergy.onBuyTitle, icon: 'none' })
       return
     }
 
@@ -754,7 +756,7 @@ Page({
          */
         if (typeof wx.requestVirtualPayment !== 'function' || !wx.canIUse('requestVirtualPayment')) {
           throw new Error(
-            '当前微信版本不支持虚拟支付（需要基础库 2.19.2 及以上）—— 请升级微信后重试',
+            COPY.messages.common.wxPayUnsupported,
           )
         }
         await new Promise<void>((resolve, reject) => {
@@ -795,8 +797,8 @@ Page({
             done(() =>
               reject(
                 new Error(
-                  '支付没有返回结果 —— 如果已经付款了，稍等片刻会到账；' +
-                    '没付款的话可以重试',
+                  COPY.messages.common.payNoResult +
+                    COPY.messages.common.retryIfUnpaid,
                 ),
               ),
             )
@@ -835,15 +837,15 @@ Page({
       void refreshMe()
       if (!arrived) {
         /** ⚠️ 支付成功但货还没到：说清是「到账延迟」，而不是「失败」 */
-        wx.showToast({ title: '支付成功，到账可能要一会儿 —— 稍后会自动到账', icon: 'none', duration: 2600 })
+        wx.showToast({ title: COPY.messages.common.paySuccessDelayed, icon: 'none', duration: 2600 })
       } else if (pass) {
         /** ⭐ 到账后的「无限能量激活」flash：标题 / 失效时刻由这里给全屏组件 */
         this.showInfiniteFlash(passUntil)
       } else {
-        wx.showToast({ title: '已到账 +' + order.points + ' 点', icon: 'none' })
+        wx.showToast({ title: COPY.messages.common.receivedPlus + order.points + COPY.messages.pages.meEnergy.onBuy, icon: 'none' })
       }
     } catch (err) {
-      wx.showToast({ title: (err as Error).message || '支付失败', icon: 'none', duration: 2600 })
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.payFailed, icon: 'none', duration: 2600 })
     } finally {
       this.setData({ paying: false, payingCode: '' })
     }
@@ -860,7 +862,7 @@ Page({
   showInfiniteFlash(until: string | null) {
     const step = infiniteEnergyFlashStep(until)
     const view: FlashiesViewInput = {
-      cursor: '第 1 步',
+      cursor: COPY.messages.common.step1,
       title: step.title,
       desc: step.content || '',
       scene: step.scene,
@@ -873,7 +875,7 @@ Page({
       if (!this.flashiesOpen) return
       let shown = false
       try { shown = !!flow && flow.show(view) } catch (e) { console.warn('[flashies-three] show 异常:', e) }
-      if (!shown) this.finishInfiniteFlash('无限能量已开通')
+      if (!shown) this.finishInfiniteFlash(COPY.messages.common.infiniteEnergyActivated)
     })
   },
 
@@ -893,7 +895,7 @@ Page({
     const d = (e.detail || {}) as { stage?: string; error?: string }
     console.warn('[flashies-three] failed:', d.stage || '', d.error || '')
     if (d.stage === 'render') return
-    this.finishInfiniteFlash('无限能量已开通')
+    this.finishInfiniteFlash(COPY.messages.common.infiniteEnergyActivated)
   },
 
   onFlashiesDone() {
@@ -920,14 +922,14 @@ Page({
    */
   onHelp() {
     const lines = [
-      '每次口语测评消耗 ' + this.data.perChallenge + '% 能量。',
-      '每日 24 点自动恢复到 ' + this.data.dailyFloor + '%，用不完不会清零。',
+      COPY.messages.pages.meEnergy.onHelp + this.data.perChallenge + COPY.messages.pages.meEnergy.onHelp2,
+      COPY.messages.pages.meEnergy.onHelp3 + this.data.dailyFloor + COPY.messages.pages.meEnergy.onHelp4,
     ]
     if (this.data.infinite) {
-      lines.push('你正在无限能量生效期内：截止 ' + this.data.energyEndText.replace(/^截止/, '') + '，提交不消耗能量。')
+      lines.push(COPY.messages.pages.meEnergy.onHelp5 + this.data.energyEndText.replace(/^截止/, '') + COPY.messages.pages.meEnergy.onHelp6)
     }
-    lines.push('看广告可补 ' + this.data.adReward + '%；吃饼干可一次补满。')
-    wx.showModal({ title: '能量规则', content: lines.join('\n'), showCancel: false, confirmText: '知道了' })
+    lines.push(COPY.messages.pages.meEnergy.onHelp7 + this.data.adReward + COPY.messages.pages.meEnergy.onHelp8)
+    wx.showModal({ title: COPY.messages.pages.meEnergy.onHelpTitle, content: lines.join('\n'), showCancel: false, confirmText: COPY.messages.common.gotIt })
   },
 
   onRetry() {

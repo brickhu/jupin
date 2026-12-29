@@ -26,6 +26,7 @@
  *
  * view 不再持有 steps[] / index / next：切下一屏由父级在 clicked 里决定调用 translate(view) 还是 hide()。
  */
+import { COPY } from '../../../../copy/zh-CN'
 export type FlashiesScene = 'cookie' | 'trophy' | 'flame' | 'infinity' | 'points'
 export type FlashiesCursorPlacement = 'left' | 'center' | 'right'
 
@@ -75,8 +76,8 @@ export type NormalizeViewResult =
 
 export const DEFAULT_THEME_BG = '#59D4B5'
 export const DEFAULT_THEME_FG = '#000000'
-export const DEFAULT_ACTION_LABEL = '我知道了'
-export const DEFAULT_TIP = '确认信息后继续'
+export const DEFAULT_ACTION_LABEL = COPY.messages.common.iGotIt
+export const DEFAULT_TIP = COPY.messages.subpackages.flashiesComponentsFlashiesThreeView.defaultTip
 export const DEFAULT_SCENE: FlashiesScene = 'cookie'
 export const FLASHIES_SCENES: readonly FlashiesScene[] = ['cookie', 'trophy', 'flame', 'infinity', 'points']
 
@@ -134,7 +135,7 @@ function actionsOf(raw: Record<string, unknown>): FlashiesAction[] {
  */
 export function normalizeView(raw: unknown): NormalizeViewResult {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ok: false, problem: 'view', error: 'view 必须是对象' }
+    return { ok: false, problem: 'view', error: COPY.messages.subpackages.flashiesComponentsFlashiesThreeView.normalizeViewError }
   }
   const r = raw as Record<string, unknown>
   const cursor = text(r.cursor)
@@ -142,7 +143,7 @@ export function normalizeView(raw: unknown): NormalizeViewResult {
     return {
       ok: false,
       problem: 'cursor',
-      error: 'cursor 必填：每次 show/translate 都要传字符串（如 "第 1 步"，不带总步数）',
+      error: COPY.messages.subpackages.flashiesComponentsFlashiesThreeView.normalizeViewError2,
     }
   }
   const sceneRaw = text(r.scene)
@@ -150,7 +151,7 @@ export function normalizeView(raw: unknown): NormalizeViewResult {
     return {
       ok: false,
       problem: 'scene',
-      error: '不支持的 scene "' + sceneRaw + '"（只支持 cookie / trophy / flame / infinity / points）',
+      error: COPY.messages.subpackages.flashiesComponentsFlashiesThreeView.normalizeView + sceneRaw + COPY.messages.subpackages.flashiesComponentsFlashiesThreeView.normalizeView2,
     }
   }
   const theme = asRecord(r.theme)

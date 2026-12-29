@@ -72,7 +72,9 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
   })
 
   it('⭐ FlowStep → view：cursor 只给 `第 N 步`（不传总步数），actionKey 沿用 step.key，不走 WXML 数据层', () => {
-    expect(PAGE).toContain("cursor: '第 ' + (i + 1) + ' 步'")
+    expect(PAGE).toContain(
+      'cursor: COPY.messages.common.ordinalPrefixSpace + (i + 1) + COPY.messages.pages.index.flashiesViewsOf',
+    )
     expect(PAGE).toContain('title: step.title')
     expect(PAGE).toContain('desc: step.content ||')
     expect(PAGE).toContain('scene: step.scene')
@@ -101,7 +103,7 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     expect(FLOW).toContain('void this.showFlashiesWhenReady(views)')
     expect(FLOW).toContain('waitForFlashies(this, { alive: () => !!s.flowResolve })')
     expect(FLOW).toContain('if (!s.flowResolve) return')
-    expect(COMMAND).toContain("this.failFlashies('mount', 'flashies-three 分包组件未就绪')")
+    expect(COMMAND).toContain("this.failFlashies('mount', COPY.messages.pages.index.showFlashiesWhenReady)")
     expect(PAGE).toContain('import { waitForFlashies, type FlashiesFlowHandle } from \'../../lib/flashies-flow\'')
     expect(CLICKED).toContain("const key = String(((e.detail || {}) as { actionKey?: string }).actionKey || '')")
     expect(CLICKED).toContain('const cur = s.flowViews[s.flowIndex]')
@@ -114,7 +116,7 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     expect(COMMAND).toContain("if (stage === 'render') return")
     /** 致命失败：兜底 hide + 用户可见 toast + resolve（不能静默挂黑） */
     expect(COMMAND).toContain("try { flow?.hide?.() } catch (e)")
-    expect(COMMAND).toContain("this.toastThen('', '闪屏加载失败')")
+    expect(COMMAND).toContain("this.toastThen('', COPY.messages.pages.index.failFlashies)")
     expect(COMMAND).toContain('if (!this.data.scratch.flowResolve) return')
     expect(COMMAND).toContain('onFlashiesDone')
   })
@@ -130,7 +132,7 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
 
   it('⭐ 没弹任何步骤时才提示未破前高', () => {
     expect(PAGE).toContain('if (!gotCookie && !s.flowHadSteps)')
-    expect(PAGE).toContain("this.toastThen('', '未破前高，继续加油！'")
+    expect(PAGE).toContain("this.toastThen('', COPY.messages.pages.index.applyConfirmResult)")
   })
 
   it('⭐ 隔天确认昨天待确认的成绩不弹连战：必须看服务端 readToday，不能只看前端旧 streakDone', () => {
@@ -145,7 +147,7 @@ describe('确认结果的全屏 flashies-three 串行闪屏', () => {
     expect(FLOW).not.toContain('animationMs:')
     expect(PAGE).not.toContain('scene3d-stage')
     expect(FLOW_STEPS).toContain("theme: { bg: COOKIE_BG, fg: COOKIE_FG }")
-    expect(FLOW_STEPS).toContain("'饼干+' +")
+    expect(FLOW_STEPS).toContain('COPY.messages.lib.flashiesSteps.cookieFlowStep +')
     expect(FLOW_STEPS).toContain("key: 'cookie'")
     expect(FLOW_STEPS).toContain("scene: 'cookie'")
     expect(PAGE).toContain("key: 'streak'")

@@ -62,6 +62,7 @@ import { cookieFlowStep, pointsFlowStep, rankFlowStep, DEFAULT_CONFIRM_TEXT, typ
 import { waitForFlashies, type FlashiesFlowHandle } from '../../lib/flashies-flow'
 import type { FlashiesViewInput } from '../../subpackages/flashies/components/flashies-three/view'
 import type { ClaimCookiesResponse } from '@jushuo/shared'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * 共享的 FlowStep（cookieFlowStep / rankFlowStep / 连战步骤）→ flashies-three view：
@@ -70,7 +71,7 @@ import type { ClaimCookiesResponse } from '@jushuo/shared'
  */
 function flashiesViewsOf(steps: FlowStep[]): FlashiesViewInput[] {
   return steps.map((step, i) => ({
-    cursor: '第 ' + (i + 1) + ' 步',
+    cursor: COPY.messages.common.ordinalPrefixSpace + (i + 1) + COPY.messages.pages.index.flashiesViewsOf,
     title: step.title,
     desc: step.content || '',
     scene: step.scene,
@@ -179,6 +180,7 @@ const WORKLET = (wx as any).worklet
 Page({
   data: {
     /** 导航标题（品牌名 / 分类名）—— 由 themechange 的 title 驱动 */
+    copy: COPY.pages.index,
     navTitle: BRAND.name as string,
     /** 当前句主题的前景色 —— nav-bar 的文字色跟着它 */
     activeFg: '#111111',
@@ -577,7 +579,7 @@ Page({
       const durationMs = Number(audio.durationMs)
       const playEndMs = Number.isFinite(durationMs) && durationMs > 0 ? Math.min(rawEndMs, durationMs) : rawEndMs
       try {
-        await playAudioUrl(audio.src, '原声', () => this.finishWordSpeak(token), { startMs, endMs: playEndMs })
+        await playAudioUrl(audio.src, COPY.messages.pages.index.onWordPlay, () => this.finishWordSpeak(token), { startMs, endMs: playEndMs })
         if (isLive() && ws.word === word) ok = true
       } catch {
         ok = false
@@ -598,7 +600,7 @@ Page({
 
     if (!ok) {
       this.finishWordSpeak(token)
-      wx.showToast({ title: '这个单词没播出来，再试一次', icon: 'none' })
+      wx.showToast({ title: COPY.messages.pages.index.onWordPlayTitle, icon: 'none' })
       return
     }
 
@@ -648,10 +650,10 @@ Page({
     })
 
     try {
-      if (!hasScore) throw new Error('这个词没有评分明细')
-      if (!(detail.endMs > detail.startMs)) throw new Error('这一遍没有分段录音')
+      if (!hasScore) throw new Error(COPY.messages.common.noScoreDetail)
+      if (!(detail.endMs > detail.startMs)) throw new Error(COPY.messages.common.noSegmentedRecording)
       const submissionId = controller.checkSubmissionId()
-      if (!submissionId) throw new Error('这一遍的录音还没准备好')
+      if (!submissionId) throw new Error(COPY.messages.pages.index.onWordScorePlay)
 
       /** 刚录完还留着本机文件就直接播；否则按 submissionId 取这一把录音（同词级面板「听我这一遍」） */
       const check = (this.data.playItemInfo as { check?: { audioSrc?: string } }).check
@@ -661,13 +663,13 @@ Page({
         if (!isLive()) return
         src = String(audio.audio?.src || '')
       }
-      if (!src) throw new Error('录音已经不在了')
+      if (!src) throw new Error(COPY.messages.common.recordingGone)
 
       stopAudio()
       /** 讯飞词边界太靠内：用整句 PCM 的能量包络向外找真实的头尾（短词至少 200ms） */
       const segment = await refinedWordSegmentOf(src, { startMs: detail.startMs, endMs: detail.endMs })
       if (!isLive()) return
-      await playAudioUrl(src, '我的发音', () => this.finishWordSpeak(token), segment)
+      await playAudioUrl(src, COPY.messages.common.myPronunciation, () => this.finishWordSpeak(token), segment)
       if (!isLive()) return
       this.setData({ 'wordSpeakToast.playing': true })
       if (ws.endTimer !== null) clearTimeout(ws.endTimer)
@@ -679,7 +681,7 @@ Page({
       if (!isLive()) return
       this.finishWordSpeak(token)
       wx.showToast({
-        title: (err as Error).message || '这个词的录音放不出来',
+        title: (err as Error).message || COPY.messages.common.recordingCannotPlay,
         icon: 'none',
       })
     }
@@ -748,7 +750,7 @@ Page({
     try {
       const rec = await fetchParticipationDetail(participationId, audio)
       if (!rec) {
-        wx.showToast({ title: '这条战绩不在了', icon: 'none' })
+        wx.showToast({ title: COPY.messages.common.recordGone, icon: 'none' })
         return
       }
       const mineTask = refreshParticipation(rec.articleId).catch(() => {})
@@ -759,7 +761,7 @@ Page({
       ])
       await mineTask
 
-      const nickname = String(profile?.nickname ?? '').trim() || '句拼用户'
+      const nickname = String(profile?.nickname ?? '').trim() || COPY.messages.common.appUser
       const avatarSrc = await resolveAvatarSrc(profile?.avatarUrl, rec.userId)
       const text = recordTextOf(rec, detail?.text ?? '')
       const sentence = leaderboardSentenceOf(text, null)
@@ -803,13 +805,13 @@ Page({
           card,
           articleId: rec.articleId,
           participated,
-          myText: participated ? standing.text : '你还没有参与过',
-          ctaText: participated ? '再次挑战这一句' : '参与挑战这一句',
+          myText: participated ? standing.text : COPY.messages.pages.index.openSharedInvite,
+          ctaText: participated ? COPY.messages.pages.index.openSharedInvite2 : COPY.messages.pages.index.openSharedInvite3,
           canListen: participated || (audio && !!rec.audio),
         },
       })
     } catch (err) {
-      wx.showToast({ title: (err as Error).message || '这条战绩加载失败', icon: 'none' })
+      wx.showToast({ title: (err as Error).message || COPY.messages.pages.index.openSharedInvite4, icon: 'none' })
     }
   },
 
@@ -855,10 +857,10 @@ Page({
   /** 听音限制（与排行榜同一句文案）：未参与者点录音时才走到这里 */
   onSharedInviteListenDenied(): void {
     wx.showModal({
-      title: '无法收听录音',
-      content: '仅限参与者可收听上榜者语音',
+      title: COPY.messages.common.cannotListenRecording,
+      content: COPY.messages.common.participantsOnlyAudio,
       showCancel: false,
-      confirmText: '我知道了',
+      confirmText: COPY.messages.common.iGotIt,
     })
   },
 
@@ -892,7 +894,7 @@ Page({
         if (this.data.sharedInvite.card?.participationId === participationId) {
           this.setData({ 'sharedInvite.card.liked': beforeLiked, 'sharedInvite.card.likeCount': beforeCount })
         }
-        wx.showToast({ title: (err as Error).message || '点赞失败，请重试', icon: 'none' })
+        wx.showToast({ title: (err as Error).message || COPY.messages.common.likeFailed, icon: 'none' })
       }
     } finally {
       this.data.scratch.sharedInviteLikeBusy = false
@@ -964,11 +966,11 @@ Page({
   onOpenFaq() {
     this.setData({ categorySheetVisible: false })
     wx.showModal({
-      title: '常见问题',
+      title: COPY.messages.common.faq,
       content:
-        '点底部胶囊开始录音，读完会自动结束。\n确认成绩后按分数得饼干；能量与战绩在「我的」里看。',
+        COPY.messages.pages.index.onOpenFaqContent,
       showCancel: false,
-      confirmText: '知道了',
+      confirmText: COPY.messages.common.gotIt,
     })
   },
 
@@ -976,10 +978,10 @@ Page({
   onOpenAbout() {
     this.setData({ categorySheetVisible: false })
     wx.showModal({
-      title: '关于' + BRAND.name,
+      title: COPY.messages.pages.index.onOpenAbout + BRAND.name,
       content: BRAND.tagline + '\n' + BRAND.pitch,
       showCancel: false,
-      confirmText: '知道了',
+      confirmText: COPY.messages.common.gotIt,
     })
   },
 
@@ -1021,7 +1023,7 @@ Page({
           if (articleId) this.onTagPick(tag, articleId)
         },
       },
-      fail: () => wx.showToast({ title: '打开分类失败', icon: 'none' }),
+      fail: () => wx.showToast({ title: COPY.messages.pages.index.failTitle, icon: 'none' }),
     })
   },
 
@@ -1146,7 +1148,7 @@ Page({
     const rankStep = rankFlowStep(res.rank, res.participantCount)
     if (rankStep) steps.push(rankStep)
     if (gotCookie) {
-      /** ⭐ 与生词复习结算共用同一步（配色 / 场景 / 文案只在这一处） */
+      /** ⭐ 与生词复习结算共用同一步（配色 / 场景 / 步骤只在这一处给出，文案在 copy/zh-CN.ts） */
       steps.push(cookieFlowStep(res.claimed))
     }
     if (gotPoints) {
@@ -1156,8 +1158,8 @@ Page({
     if (firstToday && streak) {
       steps.push({
         key: 'streak',
-        title: '连战' + Math.max(1, streak.streakDays) + '天',
-        content: '连续战斗，继续保持',
+        title: COPY.messages.pages.index.showConfirmFlow + Math.max(1, streak.streakDays) + COPY.messages.common.daysUnit,
+        content: COPY.messages.pages.index.showConfirmFlowContent,
         /** ⭐ 连战整屏蓝底白字 */
         theme: { bg: '#4177C9', fg: '#ffffff' },
         /** ⭐ 场景：flashies-three 的火焰（音效随 scene 入场时钟触发） */
@@ -1191,7 +1193,7 @@ Page({
     if (!s.flowResolve) return
     const first = views[0]
     if (!flow || !first) {
-      this.failFlashies('mount', 'flashies-three 分包组件未就绪')
+      this.failFlashies('mount', COPY.messages.pages.index.showFlashiesWhenReady)
       return
     }
     /** show 抛异常也必须收口（不能把确认 Promise 挂住 / 留黑层）；失败按 show 上报 */
@@ -1257,7 +1259,7 @@ Page({
      */
     const flow = this.selectComponent('#flashies-flow') as unknown as FlashiesFlowHandle | null
     try { flow?.hide?.() } catch (e) { /* 收尾尽力而为 */ }
-    this.toastThen('', '闪屏加载失败')
+    this.toastThen('', COPY.messages.pages.index.failFlashies)
     this.finishConfirmFlow(false)
   },
 
@@ -1316,7 +1318,7 @@ Page({
       .then(() => this.syncNav())
       .catch(() => {})
     /** ⭐ 只有「饼干、积分、连战都没弹」时才提示未破前高；弹过任一步骤就不再补 toast */
-    if (!gotCookie && !s.flowHadSteps) this.toastThen('', '未破前高，继续加油！')
+    if (!gotCookie && !s.flowHadSteps) this.toastThen('', COPY.messages.pages.index.applyConfirmResult)
   },
 
   /** 原生提示；不做排队，页面只表达“现在该提示什么”。 */
@@ -1419,6 +1421,6 @@ Page({
         .catch(() => info)
       return { ...info, promise }
     }
-    return { title: BRAND.name + ' · 每天读一句，AI 给你打分', path: '/pages/index/index' }
+    return { title: BRAND.name + COPY.messages.common.dailySlogan, path: '/pages/index/index' }
   },
 })

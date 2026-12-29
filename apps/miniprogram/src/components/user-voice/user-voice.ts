@@ -18,6 +18,7 @@ import {
   voicePlayerStatus,
   webAudioAvailable,
 } from '../../lib/audio/webaudio'
+import { COPY } from '../../copy/zh-CN'
 
 /** 旁路通道当前位置（秒） */
 function voiceSeconds(): number {
@@ -186,7 +187,7 @@ Component({
       const participationId = this.data.participationId
       /** ⚠️ 没有音源就**明说**（静默返回在真机上看起来就是"点了没反应"） */
       if (!src && !submissionId && !participationId) {
-        this.triggerEvent('error', { message: '没有录音地址' })
+        this.triggerEvent('error', { message: COPY.messages.components.userVoice.onTapMessage })
         return
       }
 
@@ -229,7 +230,7 @@ Component({
         if (seq !== this.data.playSeq) return
         if (!url) {
           this.setData({ state: 'unplay' })
-          this.triggerEvent('error', { message: '这段录音已经不在了' })
+          this.triggerEvent('error', { message: COPY.messages.components.userVoice.onTapMessage2 })
           return
         }
         if (webAudioAvailable()) {
@@ -245,7 +246,7 @@ Component({
           })
           await playVoice(url, 0)
         } else {
-          await playAudioUrl(url, '我的录音', () => {
+          await playAudioUrl(url, COPY.messages.components.userVoice.onTap, () => {
             /** ⭐ 播完：回到停止态，时长恢复总时长 */
             this.stopTick()
             this.setData({ state: 'unplay', durationText: this.totalText() })
@@ -259,7 +260,7 @@ Component({
       } catch {
         if (seq !== this.data.playSeq) return
         this.setData({ state: 'unplay' })
-        this.triggerEvent('error', { message: '这段录音播不出来' })
+        this.triggerEvent('error', { message: COPY.messages.common.recordingPlayFailed })
       }
     },
   },

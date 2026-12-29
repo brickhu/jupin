@@ -7,4 +7,7 @@
  * ⚠️ 尺寸只在这里定义一次；首页启动遮罩与句屏 loading 也用同一颗 spinner 的同一尺寸，
  *    避免首屏从一种样式切换到另一种样式。
  */
-Component({})
+import { COPY } from '../../copy/zh-CN'
+Component({
+            data: { copy: COPY.components.pageLoading },
+          })

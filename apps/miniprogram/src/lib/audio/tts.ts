@@ -21,6 +21,7 @@
  */
 
 import { getPlugin, PLUGIN_HINT } from './wechatsi'
+import { COPY } from '../../copy/zh-CN'
 
 /** 插件的方法签名 —— 只声明我们真正用到的那一个（多声明就会跟着对方的版本漂） */
 interface TtsPlugin {
@@ -72,7 +73,7 @@ export function isTtsAvailable(): boolean {
  */
 export function speak(text: string): Promise<string> {
   const clean = stripToSpoken(text)
-  if (clean === '') return Promise.reject(new Error('这个词没有可发音的内容'))
+  if (clean === '') return Promise.reject(new Error(COPY.messages.lib.audioTts.speak))
 
   const hit = cache.get(clean)
   if (hit && Date.now() - hit.at < TTS_TTL_MS) return Promise.resolve(hit.file)
@@ -93,7 +94,7 @@ export function speak(text: string): Promise<string> {
       success: function (res) {
         const file = res && res.filename
         if (!file) {
-          reject(new Error('合成了但没拿到音频文件，请再试一次'))
+          reject(new Error(COPY.messages.lib.audioTts.success))
           return
         }
         cache.set(clean, { file, at: Date.now() })
@@ -118,17 +119,17 @@ export function ttsErrorText(retcode?: number): string {
   switch (retcode) {
     /** 频率/每日配额（官方：语音合成 100 次/分钟、2w 次/天） */
     case -40001:
-      return '发音请求太频繁，稍后再试'
+      return COPY.messages.lib.audioTts.ttsErrorText
     /** 网络 */
     case -20005:
-      return '网络不太好，稍后再试'
+      return COPY.messages.lib.audioTts.ttsErrorText2
     case -20001:
-      return '这个词合成不出来（语言不支持）'
+      return COPY.messages.lib.audioTts.ttsErrorText3
     case -20002:
-      return '这个词合成不出来（内容格式不支持）'
+      return COPY.messages.lib.audioTts.ttsErrorText4
     case -20003:
-      return '合成服务出错，稍后再试'
+      return COPY.messages.lib.audioTts.ttsErrorText5
     default:
-      return '取不到这个词的发音：' + PLUGIN_HINT
+      return COPY.messages.lib.audioTts.ttsErrorText6 + PLUGIN_HINT
   }
 }

@@ -44,6 +44,7 @@ import { createHudUI } from './ui'
 import { HIDE_SOUND_SRC, SCENE_ENTER_SOUNDS, createSceneSoundTimeline } from './sounds'
 import { normalizeView } from './view'
 import { F3_ENTER_MS, F3_UI_FADE_MS, F3_TRANSIT_MS, F3_LEAVE_MS } from './timeline'
+import { COPY } from '../../../../copy/zh-CN'
 
 let uidSeq = 0
 const ENTER_MS = F3_ENTER_MS
@@ -238,7 +239,7 @@ Component({
         return false
       }
       if (!this._alive || !this._isOpen() || this._phase === 'leave' || this._phase === 'idle') {
-        this._emitFailed('translate', '当前没有正在显示的流程：先 show(view) 再 translate(view)')
+        this._emitFailed('translate', COPY.messages.subpackages.flashiesComponentsFlashiesThreeIndex.translate)
         this._closeNow()
         return false
       }
@@ -416,7 +417,7 @@ Component({
         this._mountWatchdog = null
         if (!this._alive || token !== this._openToken || !this._isOpen()) return
         if (this._phase === 'hold' && this._ui) return
-        this._failMount('mount', '闪屏挂载超时（' + this._mountDiag() + '）')
+        this._failMount('mount', COPY.messages.subpackages.flashiesComponentsFlashiesThreeIndex.startMountWatchdog + this._mountDiag() + '）')
       }, MOUNT_WATCHDOG_MS)
     },
     _clearMountWatchdog() {
@@ -445,7 +446,7 @@ Component({
         return
       }
       this._mounting = false
-      this._failMount('mount', error + '（已重试 ' + (tries + 1) + ' 次）')
+      this._failMount('mount', error + COPY.messages.subpackages.flashiesComponentsFlashiesThreeIndex.retryStage + (tries + 1) + COPY.messages.subpackages.flashiesComponentsFlashiesThreeIndex.retryStage2)
     },
 
     /** 取 3D canvas 节点 + WebGL 上下文 → 共享 Three 舞台；节点 / 上下文拿不到都重试，最后才失败收口 */
@@ -458,7 +459,7 @@ Component({
         this._mounting = false
         if (!this._alive || !this._isOpen() || this._stage || token !== this._openToken) return
         const info = res && res[0]
-        if (!info || !info.node) { this._retryStage('找不到 3D canvas 节点'); return }
+        if (!info || !info.node) { this._retryStage(COPY.messages.subpackages.flashiesComponentsFlashiesThreeIndex.mountScene); return }
         const canvas = info.node
         const w = this._width, h = this._height, dpr = this._dpr
         try { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr) } catch (e) { /* ignore */ }
@@ -469,7 +470,7 @@ Component({
          *    背景本身现在由 backdrop pass 画在 canvas 里（见 backdrop.ts），alpha 只用于 enter/leave 透出页面。
          */
         let gl = null; try { gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true }) } catch (e) { /* ignore */ }
-        if (!gl) { this._retryStage('3D canvas 无法获取 WebGL 上下文'); return }
+        if (!gl) { this._retryStage(COPY.messages.subpackages.flashiesComponentsFlashiesThreeIndex.mountScene2); return }
         this._tries = 0
         /** 真机是否真的给了 alpha 画布（拿不到 → 走 viewOpacity 降级，绝不再黑底） */
         try {
@@ -499,7 +500,7 @@ Component({
             this._ui.setOpacity(this._uiAlpha)
           } catch (e) {
             this._ui = null
-            this._failMount('mount', 'HUD 初始化失败：' + (e && e.message ? e.message : e))
+            this._failMount('mount', COPY.messages.subpackages.flashiesComponentsFlashiesThreeIndex.mountScene3 + (e && e.message ? e.message : e))
             return
           }
           // 建第一屏模型耗时不计入 enter：stage.show 以建完模型后的 Date.now() 作为 enter 起点
@@ -524,7 +525,7 @@ Component({
         } catch (e) {
           try { this._stage?.dispose?.() } catch (e2) { /* ignore */ }
           this._stage = null
-          this._failMount('mount', '3D 舞台初始化失败：' + (e && e.message ? e.message : e))
+          this._failMount('mount', COPY.messages.subpackages.flashiesComponentsFlashiesThreeIndex.mountScene4 + (e && e.message ? e.message : e))
         }
       })
     },
@@ -533,7 +534,7 @@ Component({
     _noteRenderError(e) {
       this._renderErrors = (this._renderErrors || 0) + 1
       if (this._renderErrors >= RENDER_ERROR_LIMIT) {
-        this._failMount('mount', '3D 渲染异常：' + (e && e.message ? e.message : e))
+        this._failMount('mount', COPY.messages.subpackages.flashiesComponentsFlashiesThreeIndex.noteRenderError + (e && e.message ? e.message : e))
       }
     },
 
@@ -636,7 +637,7 @@ Component({
         const startAt = this._stage ? this._stage.translate(next) : now
         this._phaseStart = startAt > 0 ? startAt : now
       } catch (e) {
-        this._emitFailed('render', '转场启动失败：' + (e && e.message ? e.message : e))
+        this._emitFailed('render', COPY.messages.subpackages.flashiesComponentsFlashiesThreeIndex.startTransit + (e && e.message ? e.message : e))
       }
       try { this._sound.begin(next.scene, this._phaseStart) } catch (e) { /* ignore */ }
       return true

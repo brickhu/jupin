@@ -3,6 +3,7 @@ import { attachAvatarSrc } from '../../../lib/avatar'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { notificationRowOf, type NotificationRowView } from '../lib/notifications-view'
 import { backToHome, go } from '../../../lib/route'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ **通知中心**（prd §7.13，2026-12-27 定）—— 首页浏览态底部「N 条未读」入口进来。
@@ -18,6 +19,7 @@ import { backToHome, go } from '../../../lib/route'
  */
 Page({
   data: {
+    copy: COPY.pages.meNotifications,
     navTop: 0,
     loading: true,
     error: '',
@@ -70,7 +72,7 @@ Page({
       })
     } catch (err) {
       if (generation !== this.generation) return
-      this.setData({ loading: false, error: (err as Error).message || '通知加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.pages.meNotifications.load })
     }
   },
 
@@ -94,7 +96,7 @@ Page({
     } catch (err) {
       if (generation !== this.generation) return
       this.setData({ loadingMore: false })
-      wx.showToast({ title: (err as Error).message || '加载失败', icon: 'none' })
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.loadFailed, icon: 'none' })
     }
   },
 
@@ -145,7 +147,7 @@ Page({
       })
     } catch (err) {
       this.setData({ readingAll: false })
-      wx.showToast({ title: (err as Error).message || '操作失败', icon: 'none' })
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.operationFailed, icon: 'none' })
     }
   },
 })

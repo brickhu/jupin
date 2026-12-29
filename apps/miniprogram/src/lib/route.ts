@@ -1,4 +1,5 @@
 import { ensureAuthed } from './auth'
+import { COPY } from '../copy/zh-CN'
 
 /**
  * ⭐⭐⭐ **全站唯一的跳页入口**（用户 2026-09 定）。
@@ -182,7 +183,7 @@ export function openSearchPage(onOpened: () => void): void {
   wx.navigateTo({
     url: ROUTES.search.url,
     success: () => onOpened(),
-    fail: () => wx.showToast({ title: '打开搜索失败', icon: 'none' }),
+    fail: () => wx.showToast({ title: COPY.messages.lib.route.failTitle, icon: 'none' }),
   })
 }
 

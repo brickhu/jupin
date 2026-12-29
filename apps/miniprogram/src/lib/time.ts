@@ -12,6 +12,7 @@
  */
 
 /** 北京时间的偏移（分钟）—— 全站只有这一处换算 */
+import { COPY } from '../copy/zh-CN'
 const BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000
 
 function pad2(n: number): string {
@@ -50,14 +51,14 @@ export function agoText(iso: string | null | undefined, now: number = Date.now()
 
   const diff = now - t
   // ⚠️ 未来时间（设备时钟偏慢）不要显示成「-3 分钟前」—— 当成刚刚
-  if (diff < 60_000) return '刚刚'
-  if (diff < 60 * 60_000) return Math.floor(diff / 60_000) + ' 分钟前'
+  if (diff < 60_000) return COPY.messages.common.justNow
+  if (diff < 60 * 60_000) return Math.floor(diff / 60_000) + COPY.messages.lib.time.agoText
 
   const p = beijingParts(t)
   const clock = p.hh + ':' + p.mm
   const day = beijingDay(t)
-  if (day === beijingDay(now)) return '今天 ' + clock
-  if (day === beijingDay(now - 24 * 60 * 60_000)) return '昨天 ' + clock
+  if (day === beijingDay(now)) return COPY.messages.common.todaySpace + clock
+  if (day === beijingDay(now - 24 * 60 * 60_000)) return COPY.messages.lib.time.agoText2 + clock
   if (p.y === beijingParts(now).y) return pad2(p.m) + '-' + pad2(p.d) + ' ' + clock
   return p.y + '-' + pad2(p.m) + '-' + pad2(p.d) + ' ' + clock
 }
@@ -71,5 +72,5 @@ export function joinedAtText(iso: string | null | undefined): string {
   const t = new Date(iso).getTime()
   if (!Number.isFinite(t)) return ''
   const p = beijingParts(t)
-  return '加入于' + p.y + '年' + p.m + '月' + p.d + '日 ' + p.hh + ':' + p.mm
+  return COPY.messages.lib.time.joinedAtText + p.y + COPY.messages.common.year + p.m + COPY.messages.common.month + p.d + COPY.messages.common.daySpace + p.hh + ':' + p.mm
 }

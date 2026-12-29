@@ -8,8 +8,11 @@ const WXML = readFileSync(DIR + 'join.wxml', 'utf8')
 
 describe('加入页的提交结果', () => {
   it('失败统一 toast「加入失败」；成功 reLaunch 回首页并 toast 指定文案', () => {
-    expect(TS).toContain("wx.showToast({ title: '加入失败', icon: 'none' })")
-    expect(TS).toContain("wx.showToast({ title: '恭喜你成为句拼的一员', icon: 'none', duration: 2500 })")
+    expect(TS).toContain("wx.showToast({ title: COPY.messages.pages.join.onFailedTitle, icon: 'none' })")
+    expect(TS).toContain("wx.showToast({ title: COPY.messages.pages.join.failTitle, icon: 'none' })")
+    expect(TS).toContain(
+      "wx.showToast({ title: COPY.messages.pages.join.successTitle, icon: 'none', duration: 2500 })",
+    )
     expect(TS).toMatch(/wx\.reLaunch\(\{\s*url: HOME_PAGE,\s*success:/)
     expect(TS).toContain('onBusyChange')
     expect(TS).toContain('onFailed')
@@ -21,7 +24,7 @@ describe('加入页的提交结果', () => {
       'px-6 pb-[calc(160rpx_+_env(safe-area-inset-bottom))]',
       'pt-10',
       'register-mode="{{true}}"',
-      'submit-label="确认加入"',
+      'submit-label="{{copy.confirmJoin}}"',
       'bind:busychange="onBusyChange"',
       'bind:saved="onSaved"',
       'bind:failed="onFailed"',

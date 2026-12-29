@@ -36,6 +36,7 @@ import { ensureParticipation } from './participation'
 import { ensureStats } from './stats'
 import * as me from './store'
 import { readMeta, readParticipation, readStats, writeMeta, writeParticipation, writeStats } from './item-cache'
+import { COPY } from '../copy/zh-CN'
 
 /** 关键数据缺失（页面据此 toast + 跳过这一句） */
 export class PlayItemError extends Error {
@@ -72,7 +73,7 @@ export async function loadPlayItemInfo(
   opts: LoadPlayItemOptions = {},
 ): Promise<PlayItemInfo> {
   const id = String(articleId ?? '').trim()
-  if (!id) throw new PlayItemError('这一句没有 id')
+  if (!id) throw new PlayItemError(COPY.messages.lib.playItem.loadPlayItemInfo)
 
   /**
    * ① 详情（关键）：**内存 → 落盘 → 网络**，逐层查。
@@ -86,7 +87,7 @@ export async function loadPlayItemInfo(
     if (!fromDisk) writeMeta(detail)
     else if (!me.getArticleDetail(id)) me.applyArticleDetail(detail)
   } catch (err) {
-    throw new PlayItemError((err as Error)?.message || '句子详情取不到')
+    throw new PlayItemError((err as Error)?.message || COPY.messages.lib.playItem.loadPlayItemInfo2)
   }
 
   /**
@@ -109,9 +110,9 @@ export async function loadPlayItemInfo(
       try {
         audioSrc = await ensureLocalAudio(full, detail.audio!.kind)
       } catch (err) {
-        throw new PlayItemError((err as Error)?.message || '标准音取不到')
+        throw new PlayItemError((err as Error)?.message || COPY.messages.common.standardAudioUnavailable)
       }
-      if (!audioSrc) throw new PlayItemError('标准音取不到')
+      if (!audioSrc) throw new PlayItemError(COPY.messages.common.standardAudioUnavailable)
     }
   }
 

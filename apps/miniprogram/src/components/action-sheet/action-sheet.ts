@@ -1,5 +1,6 @@
 import * as overlayPause from '../../lib/overlay-pause'
 import { normalizeMenus, type ActionSheetRow } from './action-sheet-model'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * ⭐ **ActionSheet 弹出式菜单**（参考 WeUI）：从底部上滑的菜单，遮罩 + 标题 + 菜单 + 取消。
@@ -68,7 +69,7 @@ Component({
     /** 是否显示底部取消项。 */
     showCancel: { type: Boolean, value: true },
     /** 取消项文字；空串即使 showCancel=true 也不渲染。 */
-    cancelText: { type: String, value: '取消' },
+    cancelText: { type: String, value: COPY.messages.common.cancel },
     /** 点遮罩是否关闭。 */
     maskClosable: { type: Boolean, value: true },
   },

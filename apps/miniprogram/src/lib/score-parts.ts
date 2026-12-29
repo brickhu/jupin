@@ -1,5 +1,6 @@
 import { formatScore, formatScore5 } from '@jushuo/shared'
 import type { ScoreParts } from '@jushuo/shared'
+import { COPY } from '../copy/zh-CN'
 
 /**
  * 结果页唯一展示口径（2026-12-16 定；2026-12-23 v9 总分 = min(基础分×0.80 + 词均×0.20, 基础分×完整度/100)）：
@@ -10,9 +11,9 @@ import type { ScoreParts } from '@jushuo/shared'
 export type PartKey = 'standard' | 'accuracy' | 'fluency'
 
 export const PART_META: { key: PartKey; label: string }[] = [
-  { key: 'standard', label: '标准' },
-  { key: 'accuracy', label: '精确' },
-  { key: 'fluency', label: '流利' },
+  { key: 'standard', label: COPY.messages.lib.scoreParts.partMetaLabel },
+  { key: 'accuracy', label: COPY.messages.lib.scoreParts.partMetaLabel2 },
+  { key: 'fluency', label: COPY.messages.lib.scoreParts.partMetaLabel3 },
 ]
 
 export interface DimensionView {
@@ -48,9 +49,9 @@ export function renderParts(p?: ScoreParts | null): DimensionView[] {
 export function partHint(p?: ScoreParts | null): string {
   if (!p || !Number.isFinite(p.accuracy) || !Number.isFinite(p.fluency)) return ''
   const items = [
-    { v: p.standard ?? 100, text: '标准偏低：重音、节奏和语调还不自然' },
-    { v: p.accuracy, text: '精确偏低：有几个音素不对，跟着音标单独纠' },
-    { v: p.fluency, text: '流利偏低：词与词之间卡顿多，先顺下来再求准' },
+    { v: p.standard ?? 100, text: COPY.messages.lib.scoreParts.partHintText },
+    { v: p.accuracy, text: COPY.messages.lib.scoreParts.partHintText2 },
+    { v: p.fluency, text: COPY.messages.lib.scoreParts.partHintText3 },
   ]
   const worst = items.reduce((a, b) => (b.v < a.v ? b : a))
   return worst.v < 85 ? worst.text : ''

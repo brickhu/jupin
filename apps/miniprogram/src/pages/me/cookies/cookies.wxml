@@ -2,19 +2,19 @@
 
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
-  <nav-bar id="nav" title="饼干" />
+  <nav-bar id="nav" title="{{copy.cookies}}" />
 
   <!-- ── ① 余额卡（设计稿 pages/cookies/index）──────────────────
        上：余额 + 🍪；中间一条分隔线；下：说明 + 帮助图标 -->
   <view class="bg-page-1 rounded-md p-5">
-    <text class="text-26rpx text-page-on/50">余额</text>
+    <text class="text-26rpx text-page-on/50">{{copy.balance}}</text>
     <view class="flex items-center justify-between mt-1">
       <text class="text-display font-bold text-page-on leading-[1]">{{balanceText}}</text>
       <text class="text-88rpx leading-[1]">🍪</text>
     </view>
     <view class="h-[2rpx] bg-page-2 mt-4"></view>
     <view class="flex items-center gap-2 mt-3">
-      <text class="text-26rpx text-page-on/50 flex-1 leading-[1.6]">饼干通过朗读句子获得，可用于连战补签 / 修复，能量补给。</text>
+      <text class="text-26rpx text-page-on/50 flex-1 leading-[1.6]">{{copy.cookiesRule}}</text>
       <ui-icon class="text-xl text-page-on/65 shrink-0" name="local:info" />
     </view>
   </view>
@@ -24,11 +24,11 @@
        数量 100 起、按 100 递增；± 按钮 / 输入框只改数量，金额由服务端算。
        立即充值 → onRecharge（下单 → wx.requestVirtualPayment(short_series_coin)） -->
   <view class="card p-4 mt-3" wx:if="{{cookieUnit}}">
-    <text class="text-30rpx font-medium text-page-on block">充值</text>
+    <text class="text-30rpx font-medium text-page-on block">{{copy.recharge}}</text>
     <text class="text-22rpx text-page-on/50 block mt-1">{{cookieUnit.subtitle}}</text>
 
     <view class="flex items-center justify-between mt-4">
-      <text class="text-sm text-page-on">充值数量</text>
+      <text class="text-sm text-page-on">{{copy.rechargeAmount}}</text>
       <view class="flex items-center gap-2">
         <view class="w-2n h-2n rounded-full bg-page-2 flex items-center justify-center text-xl text-page-on/65 leading-[1] {{!rechargeCanMinus || paying ? 'opacity-30' : ''}}"
               data-dir="-1" bindtap="onRechargeStep"
@@ -43,20 +43,20 @@
     </view>
 
     <view class="flex items-center justify-between mt-4">
-      <text class="text-22rpx text-page-on/50">最少 {{rechargeMin}} 个，按 {{rechargeStep}} 递增</text>
-      <text class="text-26rpx text-page-on">应付 ¥{{rechargePriceText}}</text>
+      <text class="text-22rpx text-page-on/50">{{copy.minPrefix}} {{rechargeMin}} {{copy.rechargeStepMiddle}} {{rechargeStep}} {{copy.stepSuffix}}</text>
+      <text class="text-26rpx text-page-on">{{copy.pricePrefix}}{{rechargePriceText}}</text>
     </view>
 
     <view class="mt-4 py-3 rounded-full bg-primary text-primary-on text-center text-sm font-medium {{rechargeCanPay && !paying ? '' : 'opacity-40'}}"
           bindtap="onRecharge"
           hover-class="{{rechargeCanPay && !paying ? 'active__opacity-60' : ''}}">
-      <text wx:if="{{paying}}">充值中…</text>
-      <text wx:else>立即充值</text>
+      <text wx:if="{{paying}}">{{copy.recharging}}</text>
+      <text wx:else>{{copy.rechargeNow}}</text>
     </view>
   </view>
 
   <!-- ── ③ 流水（设计稿：无卡片容器，列表直接铺在页面上）───── -->
-  <text class="block text-30rpx text-page-on/50 mt-7 mb-2">流水</text>
+  <text class="block text-30rpx text-page-on/50 mt-7 mb-2">{{copy.ledger}}</text>
 
   <!-- ⭐ 条目走共享组件 ledger-item（与能量流水同一份，用户 2026-12-18） -->
   <ledger-item wx:for="{{rows}}" wx:key="id"
@@ -64,7 +64,7 @@
                delta="{{item.deltaText}}" income="{{item.income}}" />
 
   <!-- 空态：说清"怎么才会有"，而不是只说"没有" -->
-  <text class="text-xs text-page-on/50 block py-8 text-center" wx:if="{{!loading && rows.length === 0}}">还没有流水 —— 读一句并确认成绩就会有</text>
+  <text class="text-xs text-page-on/50 block py-8 text-center" wx:if="{{!loading && rows.length === 0}}">{{copy.noLedgerHint}}</text>
 
   <!-- 加载中（首屏） -->
   <page-loading wx:if="{{loading && rows.length === 0}}" />
@@ -72,13 +72,13 @@
   <!-- 还有更早的 -->
   <view class="mt-4 text-center py-[20rpx] rounded-full bg-page-1 text-page-on/50 text-26rpx"
         wx:if="{{hasMore}}" bindtap="onMore" hover-class="active__opacity-60">
-    {{loadingMore ? '加载中…' : '加载更早的'}}
+    {{loadingMore ? copy.loading : copy.loadEarlier}}
   </view>
 
   <!-- ── 连不上 ────────────────────────────────────────────── -->
   <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-xs p-[20rpx] mt-3" wx:if="{{error}}">
     <text class="text-xs text-error leading-[1.6]">{{error}}</text>
-    <text class="text-xs text-accent ml-2" bindtap="onRetry">重试</text>
+    <text class="text-xs text-accent ml-2" bindtap="onRetry">{{copy.retry}}</text>
   </view>
 
 </view>

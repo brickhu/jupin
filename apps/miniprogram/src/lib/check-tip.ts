@@ -1,4 +1,5 @@
 import { WORD_YELLOW_LINE } from '@jushuo/shared'
+import { COPY } from '../copy/zh-CN'
 
 /**
  * ⭐⭐ **confirm 态那一行 👍 点评**（prd §7.2）。
@@ -46,10 +47,10 @@ export function beatenPercentOf(rank?: number | null, participantCount?: number 
 
 /** 表扬档（稿里 80% 是「非常棒」） */
 export function praiseOf(pct: number | null): string {
-  if (pct === null) return '很棒'
-  if (pct >= 80) return '非常棒'
-  if (pct >= 40) return '不错'
-  return '继续加油'
+  if (pct === null) return COPY.messages.lib.checkTip.praiseOf
+  if (pct >= 80) return COPY.messages.lib.checkTip.praiseOf2
+  if (pct >= 40) return COPY.messages.lib.checkTip.praiseOf3
+  return COPY.messages.lib.checkTip.praiseOf4
 }
 
 /** 去掉词两端的标点（保留词内的连字符 / 撇号） */
@@ -81,7 +82,7 @@ export function checkTipOf(input: TipInput): string {
 
   const pct = beatenPercentOf(input.rank, input.participantCount)
   const praise = praiseOf(pct)
-  const lead = pct === null ? praise : praise + '，你已经打败' + pct + '%的读友啦'
+  const lead = pct === null ? praise : praise + COPY.messages.lib.checkTip.checkTipOf + pct + COPY.messages.lib.checkTip.checkTipOf2
 
   const weak = scored
     .filter((w) => w.score < WORD_YELLOW_LINE)
@@ -89,8 +90,8 @@ export function checkTipOf(input: TipInput): string {
     .map((w) => w.word)
 
   const body = weak.length
-    ? weak.join(',') + ' 等单词的发音还有改善空间'
-    : '这一句的每个词都读得很稳'
+    ? weak.join(',') + COPY.messages.lib.checkTip.checkTipOf3
+    : COPY.messages.lib.checkTip.checkTipOf4
 
-  return lead + '，' + body + '，点击单词可查看详情。'
+  return lead + '，' + body + COPY.messages.lib.checkTip.checkTipOf5
 }

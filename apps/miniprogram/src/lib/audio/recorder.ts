@@ -1,4 +1,5 @@
 import { AUDIO_SPEC, RECORD_SPEC } from '@jushuo/shared'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * 录音适配层 —— 只做「挂监听 → 原样转发帧 → 转发停止/错误」，不做任何加工。
@@ -200,9 +201,9 @@ export function recorderErrorText(errMsg?: string): string {
   const low = m.toLowerCase()
   /** 麦克风权限：最常见的"点了没反应" */
   if (low.includes('auth') || low.includes('permission') || low.includes('access') || low.includes('deny')) {
-    return '需要麦克风权限：请在「设置」里允许后重试'
+    return COPY.messages.lib.audioRecorder.recorderErrorText
   }
-  if (low.includes('busy') || low.includes('occupied')) return '麦克风正被别的应用占用，稍后再试'
-  if (low.includes('cancel')) return '录音已取消'
-  return m || '录音失败，请重试'
+  if (low.includes('busy') || low.includes('occupied')) return COPY.messages.lib.audioRecorder.recorderErrorText2
+  if (low.includes('cancel')) return COPY.messages.lib.audioRecorder.recorderErrorText3
+  return m || COPY.messages.common.recordingFailed
 }

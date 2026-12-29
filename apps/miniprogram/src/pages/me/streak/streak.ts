@@ -8,6 +8,7 @@ import { groupedNumber, streakDaysText } from '../../../lib/number-format'
 import { takePendingToast } from '../../../lib/pending-toast'
 import { ROUTES, go } from '../../../lib/route'
 import { repairPlanDatesTextOf, repairPlanKeyOf } from '../lib/repair-view'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 「连战记录」—— 统计 + 连战日历（连战日 / 修复日 / 漏读·可点）+ 快速修复方案。
@@ -44,7 +45,7 @@ function shiftMonth(month: string, delta: number): string {
 }
 
 function monthText(month: string): string {
-  return month.slice(0, 4) + ' 年 ' + Number(month.slice(5, 7)) + ' 月'
+  return month.slice(0, 4) + COPY.messages.pages.meStreak.monthText + Number(month.slice(5, 7)) + COPY.messages.pages.meStreak.monthText2
 }
 
 function buildCells(data: StreakRecordResponse): Cell[] {
@@ -80,6 +81,7 @@ function planViewsOf(plans: RepairPlan[]): RepairPlanView[] {
 
 Page({
   data: {
+    copy: COPY.pages.meStreak,
     navTop: 0,
     loading: true,
     loaded: false,
@@ -91,12 +93,12 @@ Page({
     canNext: false,
 
     streakDays: 0,
-    streakText: '0天',
+    streakText: COPY.messages.common.days0,
     streakBest: 0,
-    streakBestText: '0天',
+    streakBestText: COPY.messages.common.days0,
     cells: [] as Cell[],
     plans: [] as RepairPlanView[],
-    repairPerDayText: '200 饼干 / 天',
+    repairPerDayText: COPY.messages.pages.meStreak.RepairPerDayText,
     repairWindowDays: REPAIR_LOOKBACK_DAYS,
     hasRepaired: false,
     hasMissed: false,
@@ -148,7 +150,7 @@ Page({
       })
     } catch (err) {
       // ⚠️ 失败时保留已经画出来的日历 —— 拉不到新的不该把看到的也清掉
-      this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
     }
   },
 

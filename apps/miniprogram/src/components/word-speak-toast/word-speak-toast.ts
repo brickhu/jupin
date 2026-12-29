@@ -7,7 +7,9 @@
  * 可选 `score` + `tone`（排行榜用）：底色用该词分数的 score 色（90% 透明），
  * 文字统一 page-1（单词不按音素 / 整词分数改文字色）。首页不传这两个 prop。
  */
+import { COPY } from '../../copy/zh-CN'
 Component({
+  data: { copy: COPY.components.wordSpeakToast },
   options: { styleIsolation: 'apply-shared' },
 
   properties: {

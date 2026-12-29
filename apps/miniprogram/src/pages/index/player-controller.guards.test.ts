@@ -74,9 +74,11 @@ describe('提交检测链路 —— 非法录音 / 失败退回', () => {
   })
 
   it('⭐ 粗筛不合法走系统弹窗，文案钉死（取消留着 / 抹除回浏览态）', () => {
-    expect(CONTROLLER).toContain("code === 'READING_MISMATCH' ? '部分单词没读对' : '录音不合法，无法检测'")
-    expect(CONTROLLER).toContain("cancelText: '取消'")
-    expect(CONTROLLER).toContain("confirmText: '抹除录音'")
+    expect(CONTROLLER).toContain(
+      "code === 'READING_MISMATCH' ? COPY.messages.pages.indexPlayerController.promptInvalid : COPY.messages.pages.indexPlayerController.promptInvalid2",
+    )
+    expect(CONTROLLER).toContain('cancelText: COPY.messages.common.cancel')
+    expect(CONTROLLER).toContain('confirmText: COPY.messages.pages.indexPlayerController.promptInvalidConfirmText')
     /* 抹除才清；取消不动录音 */
     const body = fnBody(CONTROLLER, 'promptInvalid')
     expect(body.indexOf('if (r.confirm)')).toBeGreaterThan(-1)

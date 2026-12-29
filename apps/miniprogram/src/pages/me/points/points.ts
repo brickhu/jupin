@@ -2,6 +2,7 @@ import { fetchPoints } from '../../../lib/api/client'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { compactNumber } from '../../../lib/number-format'
 import { toPointLedgerRow, type PointLedgerRow } from '../lib/points-view'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 「积分」详情页（prd §7.6a；用户 2026-12-25 定）：
@@ -14,6 +15,7 @@ import { toPointLedgerRow, type PointLedgerRow } from '../lib/points-view'
  */
 Page({
   data: {
+    copy: COPY.pages.mePoints,
     navTop: 0,
     loading: true,
     error: '',
@@ -57,7 +59,7 @@ Page({
         hasMore: res.nextBefore !== null,
       })
     } catch (err) {
-      this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
     }
   },
 
@@ -78,7 +80,7 @@ Page({
       })
     } catch (err) {
       this.setData({ loadingMore: false })
-      wx.showToast({ title: (err as Error).message || '加载失败', icon: 'none' })
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.loadFailed, icon: 'none' })
     }
   },
 

@@ -2,6 +2,7 @@ import { RECORD_SPEC } from '@jushuo/shared'
 
 import { BASE_URL, TRANSPORT } from '../../config'
 import { authHeader, getUserId } from './client'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * 音频上传 —— 上传到「对象存储」，**不经过业务后端**。
@@ -138,11 +139,11 @@ export function uploadAudio(filePath: string, opts: UploadOptions): Promise<Uplo
   const userId = getUserId()
   if (!userId) {
     // 上传路径必须带 uid，拿不到就早失败 —— 否则会传到错误路径被服务端拒掉
-    return Promise.reject(new Error('还没拿到用户 id，请稍后重试'))
+    return Promise.reject(new Error(COPY.messages.lib.apiUpload.uploadAudio))
   }
   if (!/^[a-f0-9]{32}$/.test(opts.attemptId)) {
     // ⚠️ 早失败：拿不到合法 attemptId 就上传，会传到一个"判不了重"的路径上
-    return Promise.reject(new Error('本次提交的 attemptId 不合法，请重录一次'))
+    return Promise.reject(new Error(COPY.messages.lib.apiUpload.uploadAudio2))
   }
 
   const audioKey = makeAudioKey(opts.articleId, userId, opts.attemptId, filePath)
@@ -178,12 +179,12 @@ function uploadToLocalServer(
         try {
           const body = JSON.parse(res.data) as { ok: boolean; data?: { audioKey: string }; error?: string }
           if (body.ok && body.data) resolve({ audioKey: body.data.audioKey })
-          else reject(new Error(body.error ?? '上传失败'))
+          else reject(new Error(body.error ?? COPY.messages.common.uploadFailed))
         } catch {
-          reject(new Error('上传响应不是合法 JSON：' + String(res.data).slice(0, 120)))
+          reject(new Error(COPY.messages.lib.apiUpload.success + String(res.data).slice(0, 120)))
         }
       },
-      fail: (err) => reject(new Error(err.errMsg || '上传失败')),
+      fail: (err) => reject(new Error(err.errMsg || COPY.messages.common.uploadFailed)),
     })
 
     if (opts.onProgress && task && typeof task.onProgressUpdate === 'function') {
@@ -203,7 +204,7 @@ async function uploadToCloudStorage(
       cloudPath: audioKey,
       filePath,
       success: (res) => resolve(res.fileID),
-      fail: (err) => reject(new Error(err.errMsg || '上传失败')),
+      fail: (err) => reject(new Error(err.errMsg || COPY.messages.common.uploadFailed)),
     })
 
     // ⭐ 上传进度：对象存储直传才有的能力，走请求体上传时拿不到

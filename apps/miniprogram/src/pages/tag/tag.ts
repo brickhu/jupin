@@ -31,6 +31,7 @@ import { getNavMetrics, navPadTop } from '../../lib/nav'
 import { appendRowsUnique, hasMorePages, rowsFromArticles, type SentenceRow } from '../../lib/sentence-list'
 import { back, backToHome } from '../../lib/route'
 import { markPendingLocate } from '../../lib/pending-locate'
+import { COPY } from '../../copy/zh-CN'
 
 /** 一页拉多少（与句库查询同一量级；服务端 limit 上限 100） */
 const PAGE_SIZE = 20
@@ -55,6 +56,7 @@ function decodeTag(raw: string | undefined): string {
 Page({
   data: {
     /** 自绘导航栏：状态栏高度 / 导航条高度 / 内容上沿（含 12px 留白） */
+    copy: COPY.pages.tag,
     statusBar: 0,
     barH: 44,
     navTop: 0,
@@ -117,7 +119,7 @@ Page({
   /** 切到某个标签（空 = 全部）：标题跟着变，请求参数用 data.tag */
   applyTag(tag: string) {
     const next = String(tag || '')
-    this.setData({ tag: next, title: next || '全部' })
+    this.setData({ tag: next, title: next || COPY.messages.pages.tag.applyTag })
   },
 
   /**
@@ -142,7 +144,7 @@ Page({
         more: hasMorePages(page.total, this.offset),
       })
     } catch (err) {
-      this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
     } finally {
       this.busy = false
     }
@@ -172,7 +174,7 @@ Page({
         more: added > 0 && hasMorePages(page.total, this.offset),
       })
     } catch (err) {
-      this.setData({ loading: false, error: (err as Error).message || '加载更多失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.pages.tag.onLoadMore })
     } finally {
       this.busy = false
     }

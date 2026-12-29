@@ -1,5 +1,5 @@
 /**
- * ⭐ **句屏「N人跟读」文案的唯一生成处**（prd §7.1c，2026-12-27 定）。
+ * ⭐ **句屏「N人跟读」文案的唯一生成处**（prd §7.1c，2026-12-27 定；文案模板在 `copy/zh-CN.ts`）。
  *
  *   · 没有关注的人跟读：`12人跟读`
  *   · 确实还没有人跟读（人数 = 0）：`暂无人跟读`
@@ -14,6 +14,7 @@
  *    确认 0 人 = `暂无人跟读` —— 「还不知道」与「确实没人」是两件事。
  * ⚠️ 总人数包含「我」吗？包含 —— 它是全句已确认跟读人数；文案不需要特判自己。
  */
+import { COPY } from '../copy/zh-CN'
 export function readerLabelOf(
   participantCount: number | null | undefined,
   followeeNames?: readonly string[] | null,
@@ -22,7 +23,7 @@ export function readerLabelOf(
     return ''
   }
   const total = Math.floor(participantCount)
-  if (total === 0) return '暂无人跟读'
+  if (total === 0) return COPY.messages.lib.readerLabel.readerLabelOf
   const names = Array.from(
     new Set(
       (followeeNames ?? [])
@@ -30,9 +31,9 @@ export function readerLabelOf(
         .filter((name) => name.length > 0),
     ),
   ).slice(0, Math.min(2, total))
-  if (names.length === 0) return total + '人跟读'
+  if (names.length === 0) return total + COPY.messages.lib.readerLabel.readerLabelOf2
 
   const others = Math.max(0, total - names.length)
-  if (others === 0) return names.join('、') + '跟读过'
-  return names.join('、') + '和其他 ' + others + ' 人跟读'
+  if (others === 0) return names.join('、') + COPY.messages.lib.readerLabel.readerLabelOf3
+  return names.join('、') + COPY.messages.lib.readerLabel.readerLabelOf4 + others + COPY.messages.lib.readerLabel.readerLabelOf5
 }

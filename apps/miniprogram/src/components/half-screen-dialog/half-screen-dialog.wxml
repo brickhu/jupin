@@ -23,7 +23,7 @@
           catchtouchstart="onDragStart" catchtouchmove="onDragMove" catchtouchend="onDragEnd" catchtouchcancel="onDragCancel">
       <!-- 全屏态：行左侧的 24px 全圆角 glass 灰底收起按钮以 100% 透明度显示，中间 12px 图标；灰色条在停下位置保持 20% 基线。向下拖动时收起按钮消失、灰条透明度跟随拖动加深。 -->
       <view class="absolute left-2 w-[24px] h-[24px] box-border rounded-full flex items-center justify-center bg-page-on/5 transition-opacity duration-[220ms] ease-out"
-            aria-role="button" aria-label="收起"
+            aria-role="button" aria-label="{{copy.collapse}}"
             style="top:50%;transform:translateY(-50%);opacity:{{grabberFull && !grabberShowBar ? 1 : 0}};-webkit-backdrop-filter:blur(20rpx);backdrop-filter:blur(20rpx);">
         <ui-icon name="local:dropdown" class="text-xs leading-none text-page-on" />
       </view>
@@ -37,7 +37,7 @@
         <view class="min-w-0 flex-1 text-[30rpx] leading-[1.4] font-medium truncate">{{title}}</view>
         <!-- ⚠️ 不要给关闭钮加 catchtouchstart：会截断 bindtap；面板拖动按无位移抬手处理，不会误吞单击。 -->
         <view wx:if="{{closable}}" class="flex-none w-[24px] h-[24px] flex items-center justify-center bg-transparent rounded-full"
-              aria-role="button" aria-label="关闭" hover-class="opacity-60" bindtap="onCloseTap">
+              aria-role="button" aria-label="{{copy.close}}" hover-class="opacity-60" bindtap="onCloseTap">
           <ui-icon name="local:close" class="text-md leading-none" />
         </view>
       </view>

@@ -14,30 +14,30 @@
 
   <view class="border-t-[1rpx] border-b-[1rpx] border-t-solid border-b-solid border-page-on/10">
     <!-- 昵称：微信昵称键盘能力来自原生 type="nickname"；maxlength 留到服务端上限，10 字在本地校验 -->
-    <ui-field label="昵称" required="{{true}}" error="{{nicknameError}}" disabled="{{saving}}">
-      <ui-input type="nickname" maxlength="{{32}}" placeholder="10个字内"
+    <ui-field label="{{copy.nickname}}" required="{{true}}" error="{{nicknameError}}" disabled="{{saving}}">
+      <ui-input type="nickname" maxlength="{{32}}" placeholder="{{copy.nicknamePlaceholder}}"
                 value="{{nickname}}" focus="{{focusNickname}}" disabled="{{saving}}"
                 bind:input="onNickname" bind:blur="onNicknameBlur" />
     </ui-field>
 
     <view class="h-[1rpx] bg-page-on/10"></view>
-    <ui-field label="性别" disabled="{{saving}}">
+    <ui-field label="{{copy.gender}}" disabled="{{saving}}">
       <ui-select mode="selector" options="{{genderOptions}}" value="{{genderIndex}}"
-                 display="{{genderLabel}}" placeholder="点击选择" disabled="{{saving}}"
+                 display="{{genderLabel}}" placeholder="{{copy.tapToChoose}}" disabled="{{saving}}"
                  bind:change="onGender" />
     </ui-field>
 
     <view class="h-[1rpx] bg-page-on/10"></view>
-    <ui-field label="年龄" error="{{ageError}}" disabled="{{saving}}">
-      <ui-select mode="date" value="{{birthDate}}" display="{{ageLabel}}" placeholder="年/月/日"
+    <ui-field label="{{copy.age}}" error="{{ageError}}" disabled="{{saving}}">
+      <ui-select mode="date" value="{{birthDate}}" display="{{ageLabel}}" placeholder="{{copy.datePlaceholder}}"
                  start="{{birthDateStart}}" end="{{birthDateEnd}}" disabled="{{saving}}"
                  bind:change="onAgeChange" />
     </ui-field>
 
     <block wx:if="{{showBio}}">
       <view class="h-[1rpx] bg-page-on/10"></view>
-      <ui-field label="简介" vertical="{{true}}" disabled="{{saving}}">
-        <ui-textarea maxlength="{{200}}" auto-height="{{true}}" placeholder="介绍一下自己（选填）"
+      <ui-field label="{{copy.bioLabel}}" vertical="{{true}}" disabled="{{saving}}">
+        <ui-textarea maxlength="{{200}}" auto-height="{{true}}" placeholder="{{copy.bioPlaceholder}}"
                      value="{{bio}}" disabled="{{saving}}" bind:input="onBio" />
       </ui-field>
     </block>
@@ -47,8 +47,8 @@
   <view wx:if="{{registerMode}}" class="flex items-center justify-center gap-2">
     <ui-checkbox checked="{{agreed}}" disabled="{{saving}}" bind:change="onAgreeChange" />
     <view class="flex items-center text-sm" bindtap="onToggleAgreement">
-      <text class="text-page-on/45">同意</text>
-      <text class="text-page-on">「句拼服务条款」</text>
+      <text class="text-page-on/45">{{copy.agree}}</text>
+      <text class="text-page-on">{{copy.termsTitle}}</text>
     </view>
   </view>
   <!-- 修改资料页：原条款位换成一行灰字，用服务端给的加入时间（北京时间，精确到分） -->

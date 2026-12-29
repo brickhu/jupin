@@ -11,6 +11,7 @@
 import type { ArticleCover } from '@jushuo/shared'
 
 import { coverSrcOf } from './cover'
+import { COPY } from '../copy/zh-CN'
 
 const CACHE_KEY = 'jushuo.item.cover.v1'
 /** 与句子 meta 同一口径：30 天 */
@@ -62,7 +63,7 @@ function saveTemp(tempFilePath: string): Promise<string> {
     const saved = wx.getFileSystemManager().saveFileSync(tempFilePath)
     return Promise.resolve(saved)
   } catch (err) {
-    return Promise.reject(new Error((err as Error).message || '封面保存失败'))
+    return Promise.reject(new Error((err as Error).message || COPY.messages.lib.coverCache.saveTemp))
   }
 }
 
@@ -83,14 +84,14 @@ function download(url: string, cloud: boolean): Promise<string> {
       wx.cloud.downloadFile({
         fileID: url,
         success: (r) => resolve(r.tempFilePath),
-        fail: (e) => reject(new Error(e.errMsg || '封面下载失败')),
+        fail: (e) => reject(new Error(e.errMsg || COPY.messages.common.coverDownloadFailed)),
       })
       return
     }
     wx.downloadFile({
       url,
-      success: (r) => (r.statusCode === 200 ? resolve(r.tempFilePath) : reject(new Error('封面 HTTP ' + r.statusCode))),
-      fail: (e) => reject(new Error(e.errMsg || '封面下载失败')),
+      success: (r) => (r.statusCode === 200 ? resolve(r.tempFilePath) : reject(new Error(COPY.messages.lib.coverCache.success + r.statusCode))),
+      fail: (e) => reject(new Error(e.errMsg || COPY.messages.common.coverDownloadFailed)),
     })
   })
 }

@@ -20,16 +20,16 @@
   <!-- ⭐ 三张卡：积分 / 饼干 / 连战（统一样式，点它们去各自详情页） -->
   <view class="flex gap-2 mb-3">
     <stats-block
-      label="积分"
+      label="{{copy.points}}"
       value="{{pointsText}}"
       value-class="{{pointsZero ? 'opacity-50' : ''}}"
       bindtap="onOpenPoints">
       <text class="text-md leading-none">⭐</text>
     </stats-block>
-    <stats-block label="饼干" value="{{cookiesText}}" value-class="{{cookiesZero ? 'opacity-50' : ''}}" bindtap="onOpenCookies">
+    <stats-block label="{{copy.cookies}}" value="{{cookiesText}}" value-class="{{cookiesZero ? 'opacity-50' : ''}}" bindtap="onOpenCookies">
       <image class="w-1n h-1n shrink-0" src="/assets/cookie.svg" mode="aspectFit" />
     </stats-block>
-    <stats-block label="连战" value="{{streakText}}" value-class="{{streakZero ? 'opacity-50' : ''}}" bindtap="onOpenStreak">
+    <stats-block label="{{copy.streak}}" value="{{streakText}}" value-class="{{streakZero ? 'opacity-50' : ''}}" bindtap="onOpenStreak">
       <image class="w-1n h-1n shrink-0" src="/assets/fire.svg" mode="aspectFit" />
     </stats-block>
   </view>
@@ -37,6 +37,6 @@
   <!-- ⭐ 菜单：入口 + 右侧灰字（与首页「其它」共用 menus / menu-item） -->
   <menus menus="{{menu}}" bind:tap-item="onTapItem" />
 
-    <text class="block text-center text-xxs text-page-on opacity-30 mt-2">构建 {{buildStamp}}</text>
+    <text class="block text-center text-xxs text-page-on opacity-30 mt-2">{{copy.buildPrefix}} {{buildStamp}}</text>
   </view>
 </half-screen-dialog>

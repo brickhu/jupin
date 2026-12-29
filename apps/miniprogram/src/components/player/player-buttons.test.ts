@@ -51,7 +51,7 @@ describe('player 按钮统一走 ui-button', () => {
   })
 
   it('⭐ 浏览态胶囊文案：左侧「最佳：」，右侧 No.N（不带总人数），与分享按钮 8px', () => {
-    expect(PLAYER).toContain('最佳：')
+    expect(PLAYER).toContain('{{copy.bestPrefix}}')
     expect(PLAYER).not.toContain('最高分：')
     expect(PLAYER).toContain('{{dockRankText}}')
     expect(PLAYER).not.toContain('dockRankTotal')

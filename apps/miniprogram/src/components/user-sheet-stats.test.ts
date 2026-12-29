@@ -7,7 +7,7 @@ const TS = read('user-sheet/user-sheet.ts')
 
 describe('用户面板 · 三张统计卡', () => {
   it('⭐ 第一张是积分（标题 + 数量 + ⭐），能量已移到头像右侧', () => {
-    expect(WXML).toContain('label="积分"')
+    expect(WXML).toContain('label="{{copy.points}}"')
     expect(WXML).toContain('value="{{pointsText}}"')
     expect(WXML).toContain('bindtap="onOpenPoints"')
     expect(WXML).toContain('⭐')

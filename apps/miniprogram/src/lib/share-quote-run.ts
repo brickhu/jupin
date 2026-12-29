@@ -32,6 +32,7 @@ import { ensureCanvasFont } from './share-card-export'
 import { openShareImageMenu } from './share-image-menu'
 import { ensureArticleQrFile } from './share-qr'
 import { quoteCardModelOf } from './share-quote'
+import { COPY } from '../copy/zh-CN'
 
 /** 封面加载失败时的默认图（与战绩卡同一张，包内 assets） */
 const DEFAULT_COVER = '/assets/share-card-default.jpg'
@@ -58,7 +59,7 @@ export async function shareQuoteCard(src: QuoteShareSource): Promise<void> {
   const articleId = String(src.articleId ?? '').trim()
   if (!articleId || sharing) return
   sharing = true
-  wx.showLoading({ title: '金句卡生成中', mask: true })
+  wx.showLoading({ title: COPY.messages.lib.shareQuoteRun.shareQuoteCardTitle, mask: true })
   let filePath = ''
   try {
     await ensureCanvasFont()
@@ -80,7 +81,7 @@ export async function shareQuoteCard(src: QuoteShareSource): Promise<void> {
     filePath = await exportOffscreenCard({
       width: SHARE_CARD_W * SHARE_CARD_SCALE,
       height: SHARE_CARD_H * SHARE_CARD_SCALE,
-      label: '金句卡',
+      label: COPY.messages.lib.shareQuoteRun.shareQuoteCardLabel,
       draw: async (canvas) => {
         const node = canvas as unknown as ShareCanvasNode
         const ctx = node.getContext('2d')
@@ -91,7 +92,7 @@ export async function shareQuoteCard(src: QuoteShareSource): Promise<void> {
           loadShareCanvasImage(node, MIC, 2000),
         ])
         /** ⚠️ 码没加载出来就不要导出：那会发出一张写着「小程序码」的空框 */
-        if (!qr) throw new Error('小程序码图片没加载出来，请重试')
+        if (!qr) throw new Error(COPY.messages.common.wxacodeLoadFailed)
         ctx.setTransform(SHARE_CARD_SCALE, 0, 0, SHARE_CARD_SCALE, 0, 0)
         drawQuoteCard(ctx, model, { qr, cover, mic })
       },
@@ -115,12 +116,12 @@ export async function shareQuoteCard(src: QuoteShareSource): Promise<void> {
      *    最终只会得到一句笼统的「请求失败」（见 api/client.ts 的 handleResponse）。
      *    所以「请求失败」也要带上这条提示，否则真机上根本看不出是后端没部署。
      */
-    const hint = /404|not found|不存在|接口|请求失败/i.test(raw) ? '\n如果刚更新过功能，请先部署 dev 后端。' : ''
+    const hint = /404|not found|不存在|接口|请求失败/i.test(raw) ? COPY.messages.common.devDeployHint : ''
     wx.showModal({
-      title: '暂时不能生成',
-      content: (raw || '生成金句卡失败，请稍后再试') + hint,
+      title: COPY.messages.lib.shareQuoteRun.shareQuoteCardTitle2,
+      content: (raw || COPY.messages.lib.shareQuoteRun.shareQuoteCard) + hint,
       showCancel: false,
-      confirmText: '知道了',
+      confirmText: COPY.messages.common.gotIt,
     })
   } finally {
     sharing = false

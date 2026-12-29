@@ -16,6 +16,7 @@ import {
   type DictSenseRow,
   type DictToken,
 } from '../../lib/dict-view'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * ⭐ **词典查看组件**（长按/点词打开）—— `half-screen-dialog` 外壳 + 词典排版。
@@ -81,14 +82,15 @@ Component({
 
   data: {
     /** 词头（有分拍时是 `sea·shell`） */
+    copy: COPY.components.wordSheet,
     wordDisplay: '',
     /** 词典没取到 / 查询中的一句话 */
-    meaning: '查询中…',
+    meaning: COPY.messages.common.querying,
     tip: '',
     dict: EMPTY_DICT,
     /** 正在播 / 选中的口音 */
     accent: 'us' as 'us' | 'uk',
-    accentLabel: '美',
+    accentLabel: COPY.messages.common.usVoice,
     /** 词典加载中：覆盖滚动区、居中画 spinner */
     loading: true,
     /** 正在播这个词的发音（按钮变 accent 并闪烁） */
@@ -131,13 +133,13 @@ Component({
 
       this.setData({
         wordDisplay: word,
-        meaning: '查询中…',
+        meaning: COPY.messages.common.querying,
         tip: '',
         dict: EMPTY_DICT,
         loading: true,
         speaking: false,
         accent: 'us',
-        accentLabel: '美',
+        accentLabel: COPY.messages.common.usVoice,
         added: false,
         addable: false,
         busy: false,
@@ -165,7 +167,7 @@ Component({
       if (!this.data.show || this.data.word !== word) return
       if (!entry) {
         this.setData({
-          meaning: '词典没取到：' + (error || '未知原因'),
+          meaning: COPY.messages.common.dictMissingPrefix + (error || COPY.messages.common.unknownReason),
           loading: false,
           addable: false,
         })
@@ -212,13 +214,13 @@ Component({
     /** 口音选择：美音 / 英音（按钮只播当前选择） */
     onAccent() {
       wx.showActionSheet({
-        itemList: ['美音', '英音'],
+        itemList: [COPY.messages.components.wordSheet.onAccent, COPY.messages.components.wordSheet.onAccent2],
         success: (res) => {
           const p = priv(this)
           p.speakSeq++
           stopAudio()
           const accent = res.tapIndex === 1 ? 'uk' : 'us'
-          this.setData({ speaking: false, accent, accentLabel: accent === 'uk' ? '英' : '美' })
+          this.setData({ speaking: false, accent, accentLabel: accent === 'uk' ? COPY.messages.components.wordSheet.success : COPY.messages.common.usVoice })
         },
         fail: () => {
           /* 取消选择不做事 */
@@ -262,7 +264,7 @@ Component({
       if (p.speakSeq !== seq) return
       try {
         if (src) {
-          await playAudioUrl(src, '词典发音', done)
+          await playAudioUrl(src, COPY.messages.common.dictVoice, done)
           markDictWordKnown(word)
           return
         }
@@ -272,7 +274,7 @@ Component({
       if (p.speakSeq !== seq) return
       const file = await speak(word)
       if (p.speakSeq !== seq) return
-      if (file) await playAudioUrl(file, '插件发音', done).catch(done)
+      if (file) await playAudioUrl(file, COPY.messages.common.pluginVoice, done).catch(done)
       else done()
     },
 
@@ -298,16 +300,16 @@ Component({
         if (wasAdded) {
           await removeVocabWord(word)
           this.setData({ added: false })
-          wx.showToast({ title: '已从生词本移除', icon: 'none' })
+          wx.showToast({ title: COPY.messages.components.wordSheet.onToggleVocabTitle, icon: 'none' })
         } else {
           const res = await addVocabWord(word)
           this.setData({ added: true })
-          wx.showToast({ title: res.added ? '已加入生词本' : '已在生词本里', icon: 'none' })
+          wx.showToast({ title: res.added ? COPY.messages.components.wordSheet.onToggleVocab : COPY.messages.components.wordSheet.onToggleVocab2, icon: 'none' })
         }
       } catch (err) {
         this.setData({ added: wasAdded })
         wx.showToast({
-          title: (err as Error).message || (wasAdded ? '移除失败，再试一次' : '加入失败，再试一次'),
+          title: (err as Error).message || (wasAdded ? COPY.messages.components.wordSheet.onToggleVocab3 : COPY.messages.components.wordSheet.onToggleVocab4),
           icon: 'none',
           duration: 2000,
         })

@@ -28,10 +28,12 @@ import {
   type SentenceView,
   type SentenceWordView,
 } from './sentence-view'
+import { COPY } from '../../copy/zh-CN'
 
 Page({
   data: {
     /** 顶部要让开自定义导航栏的高度（见 lib/nav 的说明） */
+    copy: COPY.pages.sentenceIndex,
     navTop: 0,
     loading: true,
     error: '',
@@ -141,7 +143,7 @@ Page({
   async load() {
     const articleId = this.data.articleId
     if (!articleId) {
-      this.setData({ loading: false, error: '没有指定是哪一句' })
+      this.setData({ loading: false, error: COPY.messages.common.noArticleSpecified })
       return
     }
     this.setData({ loading: true, error: '' })
@@ -156,7 +158,7 @@ Page({
        *    （id 是正文 hash，正常情况下不会空；这里防的是脏内容 / 老包。）
        */
       if (String(loaded.detail.text ?? '').trim() === '') {
-        this.setData({ loading: false, error: '这一句没有正文' })
+        this.setData({ loading: false, error: COPY.messages.pages.sentenceIndex.loadError })
         return
       }
       /**
@@ -202,7 +204,7 @@ Page({
         coverUrl: loaded.coverSrc,
       })
     } catch (err) {
-      this.setData({ loading: false, error: (err as Error).message || '句子详情加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.pages.sentenceIndex.load })
     }
   },
 })

@@ -3,6 +3,7 @@ import { navPadTop } from '../../../lib/nav'
 import { ROUTES, go } from '../../../lib/route'
 import { buildVocabDeco, type DecoRow } from '../lib/vocab-deco'
 import { examCountdownTextOf } from '../lib/vocab-exam'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 生词本首页（用户 2026-12-14 设计稿的 pages/me/words/index）：
@@ -18,6 +19,7 @@ import { examCountdownTextOf } from '../lib/vocab-exam'
 
 Page({
   data: {
+    copy: COPY.pages.meVocab,
     navTop: 0,
     loading: true,
     /** 是否成功取到过一份生词本（之后 onShow 刷新不再盖住已显示的内容） */
@@ -87,7 +89,7 @@ Page({
       })
       this.startCountdown()
     } catch (err) {
-      this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
     }
   },
 
@@ -99,7 +101,7 @@ Page({
       const left = this.data.examDeadline - Date.now()
       if (left <= 0) {
         this.stopCountdown()
-        this.setData({ countdownText: '0分' })
+        this.setData({ countdownText: COPY.messages.common.zeroScore })
         void this.load()
         return
       }

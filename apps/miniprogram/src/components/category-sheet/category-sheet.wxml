@@ -9,14 +9,14 @@
        真正的输入框在二级页（打开即聚焦、键盘弹起）。别把它改回 input。
   -->
   <view class="flex items-center gap-2 h-76 px-3 rounded-full bg-page-2"
-        hover-class="opacity-70" aria-role="button" aria-label="搜索金句" bindtap="onSearch">
+        hover-class="opacity-70" aria-role="button" aria-label="{{copy.searchQuotes}}" bindtap="onSearch">
     <ui-icon class="flex-none text-md text-page-on/50" name="local:search" />
-    <text class="flex-1 text-sm text-page-on/50">搜索金句</text>
+    <text class="flex-1 text-sm text-page-on/50">{{copy.searchQuotes}}</text>
   </view>
 
   <view class="flex items-center justify-between">
-    <text class="text-sm text-page-on/50">分类浏览</text>
-    <text wx:if="{{category}}" class="text-sm text-accent" bindtap="onClear">全部</text>
+    <text class="text-sm text-page-on/50">{{copy.browseCategories}}</text>
+    <text wx:if="{{category}}" class="text-sm text-accent" bindtap="onClear">{{copy.all}}</text>
   </view>
 
   <view class="flex flex-col">
@@ -29,7 +29,7 @@
       </view>
     </view>
     <view class="mt-5">
-      <text class="text-sm text-page-on/50 pb-1">其它</text>
+      <text class="text-sm text-page-on/50 pb-1">{{copy.others}}</text>
       <menus menus="{{otherMenus}}" bind:tap-item="onMenu" />
     </view>
   </view>

@@ -13,6 +13,7 @@ import {
   type HalfScreenMode,
   type HalfScreenWindowMetrics,
 } from './half-screen-dialog-model'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * ⭐ 半屏弹窗（独立探索组件）：按 grabber 分两类窗口，不再按头部样式分支。
@@ -150,6 +151,7 @@ Component({
   },
 
   data: {
+    copy: COPY.components.halfScreenDialog,
     mounted: false,
     entered: false,
     /** 当前生效的窗口模式（normalize 后的结果，WXML 条件与拖动判断都读它）。 */

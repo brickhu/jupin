@@ -6,6 +6,7 @@ import { dictAudioSrcOfEntry, markDictWordKnown } from '../../../lib/audio/dict-
 import { speak } from '../../../lib/audio/tts'
 import { navPadTop } from '../../../lib/nav'
 import { playAudioUrl, stopAudio } from '../../../lib/playback'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 生词列表（用户 2026-12-14 设计稿的 pages/me/words/list）：
@@ -15,6 +16,7 @@ import { playAudioUrl, stopAudio } from '../../../lib/playback'
  */
 Page({
   data: {
+    copy: COPY.pages.meVocabList,
     navTop: 0,
     loading: true,
     error: '',
@@ -42,7 +44,7 @@ Page({
       const list = await listVocab()
       this.setData({ loading: false, rows: list.items })
     } catch (err) {
-      this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
     }
   },
 
@@ -72,7 +74,7 @@ Page({
     const url = await dictAudioSrcOfEntry(word, 1, entry)
     try {
       if (url) {
-        await playAudioUrl(url, '词典发音', () => {})
+        await playAudioUrl(url, COPY.messages.common.dictVoice, () => {})
         markDictWordKnown(word)
         return
       }
@@ -80,7 +82,7 @@ Page({
       /* fall through */
     }
     const src = await speak(word)
-    if (src) await playAudioUrl(src, '插件发音', () => {})
+    if (src) await playAudioUrl(src, COPY.messages.common.pluginVoice, () => {})
   },
 
   /** 点状态文字：未掌握 ↔ 已掌握（catchtap，不打开词卡） */
@@ -91,10 +93,10 @@ Page({
     const next = Number(ds.mastered) !== 1
     try {
       await setVocabMastered(word, next)
-      wx.showToast({ title: next ? '已标为掌握' : '已恢复复习', icon: 'none' })
+      wx.showToast({ title: next ? COPY.messages.pages.meVocabList.onMaster : COPY.messages.pages.meVocabList.onMaster2, icon: 'none' })
       await this.load()
     } catch (err) {
-      wx.showToast({ title: (err as Error).message || '操作失败', icon: 'none', duration: 2000 })
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.operationFailed, icon: 'none', duration: 2000 })
     }
   },
 
@@ -103,9 +105,9 @@ Page({
     if (!word) return
     const ok = await new Promise<boolean>((resolve) => {
       wx.showModal({
-        title: '移出生词本',
-        content: '移出后，这个词的复习记录也会一起删掉。',
-        confirmText: '移出',
+        title: COPY.messages.pages.meVocabList.onRemoveTitle,
+        content: COPY.messages.pages.meVocabList.onRemoveContent,
+        confirmText: COPY.messages.pages.meVocabList.onRemoveConfirmText,
         confirmColor: '#FF4C4C',
         success: (r) => resolve(Boolean(r.confirm)),
         fail: () => resolve(false),
@@ -114,10 +116,10 @@ Page({
     if (!ok) return
     try {
       await removeVocabWord(word)
-      wx.showToast({ title: '已移出', icon: 'none' })
+      wx.showToast({ title: COPY.messages.pages.meVocabList.onRemoveTitle2, icon: 'none' })
       await this.load()
     } catch (err) {
-      wx.showToast({ title: (err as Error).message || '移出失败', icon: 'none', duration: 2000 })
+      wx.showToast({ title: (err as Error).message || COPY.messages.pages.meVocabList.onRemove, icon: 'none', duration: 2000 })
     }
   },
 })

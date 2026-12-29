@@ -2,6 +2,7 @@ import { CEFR_LEVELS, formatScore } from '@jushuo/shared'
 import type { ArticleLevel, ProfileLevelStat, ProfileWeekly } from '@jushuo/shared'
 
 import { compactNumber } from '../../../lib/number-format'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 个人主页的数据 → 视图（纯函数）。
@@ -20,7 +21,7 @@ const X_LABEL_TOP = 260
 const Y_LABEL_W = 44
 const X_LABEL_W = 64
 
-const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'] as const
+const WEEKDAY = [COPY.messages.common.day, COPY.messages.pages.profileLibProfileView.weekday, COPY.messages.pages.profileLibProfileView.weekday2, COPY.messages.pages.profileLibProfileView.weekday3, COPY.messages.pages.profileLibProfileView.weekday4, COPY.messages.pages.profileLibProfileView.weekday5, COPY.messages.pages.profileLibProfileView.weekday6] as const
 
 export interface StyledChartItem {
   key: string

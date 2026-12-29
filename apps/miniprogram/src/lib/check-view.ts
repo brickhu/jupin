@@ -1,4 +1,5 @@
 import { formatDuration, formatScore } from '@jushuo/shared'
+import { COPY } from '../copy/zh-CN'
 
 /**
  * ⭐⭐ **confirm 态的展示口径**（prd §7.2）—— 对比行 / 大按钮 / 展开的提交信息。
@@ -45,10 +46,10 @@ export function compareViewOf(score: number, previousBest: number | null | undef
   const scoreText = formatScore(score)
   const prevText = hasPrev ? formatScore(prev) : ''
   const btnText = firstEver
-    ? '首次挑战，确认最佳战绩'
+    ? COPY.messages.lib.checkView.compareViewOf
     : isUpdate
-      ? '超越前高 ' + deltaTextOf(score - (prev as number)) + ' 分，更新最佳战绩'
-      : '未破前高，最佳战绩保留'
+      ? COPY.messages.lib.checkView.compareViewOf2 + deltaTextOf(score - (prev as number)) + COPY.messages.lib.checkView.compareViewOf3
+      : COPY.messages.lib.checkView.compareViewOf4
   return { isUpdate, firstEver, prevText, scoreText, btnText }
 }
 
@@ -81,9 +82,9 @@ export function formatSubmittedAt(iso: string | null | undefined): string {
 
 /** 引擎 → 人话（不显示 xfyun / youdao 这种内部代号） */
 export function engineLabelOf(engine: string | null | undefined): string {
-  if (engine === 'youdao') return '有道语音评测'
-  if (engine === 'xfyun') return '讯飞语音评测'
-  if (engine === 'mock') return 'Mock 测试引擎'
+  if (engine === 'youdao') return COPY.messages.lib.checkView.engineLabelOf
+  if (engine === 'xfyun') return COPY.messages.lib.checkView.engineLabelOf2
+  if (engine === 'mock') return COPY.messages.lib.checkView.engineLabelOf3
   return ''
 }
 
@@ -94,13 +95,13 @@ export function engineLabelOf(engine: string | null | undefined): string {
 export function checkInfoRowsOf(input: CheckInfoInput): CheckInfoRow[] {
   const rows: CheckInfoRow[] = []
   const at = formatSubmittedAt(input.createdAt)
-  if (at) rows.push({ label: '提交时间', value: at })
+  if (at) rows.push({ label: COPY.messages.lib.checkView.checkInfoRowsOfLabel, value: at })
   const engine = engineLabelOf(input.engine)
-  if (engine) rows.push({ label: '评测引擎', value: engine })
+  if (engine) rows.push({ label: COPY.messages.lib.checkView.checkInfoRowsOfLabel2, value: engine })
   const n = Number(input.attempts)
-  if (Number.isFinite(n) && n > 0) rows.push({ label: '第几次挑战', value: '第 ' + Math.round(n) + ' 次' })
+  if (Number.isFinite(n) && n > 0) rows.push({ label: COPY.messages.lib.checkView.checkInfoRowsOfLabel3, value: COPY.messages.common.ordinalPrefixSpace + Math.round(n) + COPY.messages.lib.checkView.checkInfoRowsOf })
   const dur = formatDuration(Number(input.durationMs) || 0)
-  if (dur) rows.push({ label: '录音时长', value: dur })
+  if (dur) rows.push({ label: COPY.messages.lib.checkView.checkInfoRowsOfLabel4, value: dur })
   return rows
 }
 
@@ -116,8 +117,8 @@ export function bestSubtitleOf(attempts: number, bestSeq: number | null): string
   const n = Math.max(0, Math.round(Number(attempts) || 0))
   if (n <= 0) return ''
   const seq = Number(bestSeq)
-  if (n <= 1 || !Number.isFinite(seq) || seq < 1 || seq > n) return '累计挑战' + n + '次'
-  return '累计挑战' + n + '次，最高得分从第' + Math.round(seq) + '次挑战中产生'
+  if (n <= 1 || !Number.isFinite(seq) || seq < 1 || seq > n) return COPY.messages.common.totalChallenges + n + COPY.messages.lib.checkView.bestSubtitleOf
+  return COPY.messages.common.totalChallenges + n + COPY.messages.lib.checkView.bestSubtitleOf2 + Math.round(seq) + COPY.messages.lib.checkView.bestSubtitleOf3
 }
 
 /** ⭐ 「位列第 R，共 M 人参与」（设计稿原文）；名次 / 人数不可信 ⇒ 空串 */
@@ -125,5 +126,5 @@ export function bestRankTextOf(rank?: number | null, participantCount?: number |
   const r = Number(rank)
   const m = Number(participantCount)
   if (!Number.isFinite(r) || !Number.isFinite(m) || r <= 0 || m <= 0) return ''
-  return '位列第' + Math.round(r) + '，共' + Math.round(m) + '人参与'
+  return COPY.messages.common.rankedPrefix + Math.round(r) + COPY.messages.lib.checkView.bestRankTextOf + Math.round(m) + COPY.messages.lib.checkView.bestRankTextOf2
 }

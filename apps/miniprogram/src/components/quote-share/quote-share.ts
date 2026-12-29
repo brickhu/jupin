@@ -15,10 +15,11 @@
  */
 import { shareQuoteCard } from '../../lib/share-quote-run'
 import type { ActionSheetMenuItem } from '../action-sheet/action-sheet-model'
+import { COPY } from '../../copy/zh-CN'
 
 const QUOTE_SHARE_MENUS: ActionSheetMenuItem[] = [
-  { key: 'forward', label: '转发金句给好友', openType: 'share' },
-  { key: 'card', label: '生成金句分享卡' },
+  { key: 'forward', label: COPY.messages.components.quoteShare.quoteShareMenusLabel, openType: 'share' },
+  { key: 'card', label: COPY.messages.components.quoteShare.quoteShareMenusLabel2 },
 ]
 
 Component({
@@ -34,6 +35,7 @@ Component({
 
   data: {
     /** 菜单数据只读；转发项由 action-sheet 渲染成原生 share button。 */
+    copy: COPY.components.quoteShare,
     menus: QUOTE_SHARE_MENUS,
   },
 

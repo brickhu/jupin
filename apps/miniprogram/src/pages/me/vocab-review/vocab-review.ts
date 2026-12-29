@@ -19,6 +19,7 @@ import { newRequestId } from '../lib/request-id'
 import { ROUTES } from '../../../lib/route'
 import { intervalTextOf, progressTextOf } from '../lib/vocab-view'
 import { progressCellsOf, type ReviewResultRow } from '../lib/vocab-review-view'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 生词复习卡（prd §7.12）—— 「听发音 + 看中文，选英文」。
@@ -113,11 +114,12 @@ function blankSession(mode: 'due' | 'extra'): SessionState {
 
 Page({
   data: {
+    copy: COPY.pages.meVocabReview,
     navTop: 0,
     loading: true,
     error: '',
     /** 顶部「复习生词 (N)」 */
-    navTitle: '复习生词',
+    navTitle: COPY.messages.common.reviewVocab,
     /** 进度条每格：success / error / current / pending */
     progressCells: [] as string[],
     /** 结果页：每张卡一行 */
@@ -162,11 +164,11 @@ Page({
       session.sessionId = newRequestId('vocab-session')
       session.emptyText =
         res.mode === 'extra'
-          ? '生词本还是空的。回到句子，长按任意单词就能加入。'
+          ? COPY.messages.common.vocabEmptyHint
           : res.dueCount > 0
             /** 有到期词却拼不出卡：词典词条缺失（极少见），别把它说成"没有到期" */
-            ? '有 ' + res.dueCount + ' 个词到期，但词典数据还没准备好。稍后再试一次。'
-            : '今天没有到期的词。想多练几个，可以随便复习 10 个。'
+            ? COPY.messages.pages.meVocabReview.load + res.dueCount + COPY.messages.pages.meVocabReview.load2
+            : COPY.messages.pages.meVocabReview.load3
       this.session = session
       this.setData({
         loading: false,
@@ -174,7 +176,7 @@ Page({
         cards: res.cards,
         emptyText: session.emptyText,
         phase: res.cards.length === 0 ? 'done' : 'answering',
-        navTitle: res.cards.length > 0 ? '复习生词 (' + res.cards.length + ')' : '复习生词',
+        navTitle: res.cards.length > 0 ? COPY.messages.pages.meVocabReview.load4 + res.cards.length + ')' : COPY.messages.common.reviewVocab,
         progressCells: [],
         resultRows: [],
         sessionId: session.sessionId,
@@ -184,7 +186,7 @@ Page({
       })
       if (res.cards.length > 0) this.showCard(0)
     } catch (err) {
-      this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
     }
   },
 
@@ -245,7 +247,7 @@ Page({
     const url = await dictAudioSrcOfEntry(word, 1, card)
     try {
       if (url) {
-        await playAudioUrl(url, '词典发音', () => {})
+        await playAudioUrl(url, COPY.messages.common.dictVoice, () => {})
         markDictWordKnown(word)
         return
       }
@@ -253,7 +255,7 @@ Page({
       /* fall through */
     }
     const src = await speak(word)
-    if (src) await playAudioUrl(src, '插件发音', () => {})
+    if (src) await playAudioUrl(src, COPY.messages.common.pluginVoice, () => {})
   },
 
   async playCurrent() {
@@ -362,7 +364,7 @@ Page({
       this.session.submitting = false
       this.setData({
         submitting: false,
-        submitError: (err as Error).message || '没保存成功，点重试',
+        submitError: (err as Error).message || COPY.messages.pages.meVocabReview.submitAnswer,
       })
     }
   },
@@ -433,14 +435,14 @@ Page({
       this.session.settling = false
       this.setData({
         settling: false,
-        settleError: (err as Error).message || '结算失败，点重试',
+        settleError: (err as Error).message || COPY.messages.pages.meVocabReview.settleAndFinish,
       })
     }
   },
 
   /**
    * 结算后的积分到账全屏（flashies-three 命令式 API）：
-   *   · 视图来自共享的 pointsFlowStep(points, total)（配色 / 场景 / 文案只在这一处；总额取服务端 pointsTotal），cursor 只给 `第 1 步`；
+   *   · 视图来自共享的 pointsFlowStep(points, total)（配色 / 场景 / 步骤只在这一处给出，文案在 `copy/zh-CN.ts`；总额取服务端 pointsTotal），cursor 只给 `第 1 步`；
    *   · 单屏：show → clicked（组件已锁 loading）→ hide → done → 回生词本；
    *   · 中断（切后台 / 跳走）→ hide 收层，积分已落账，同样回生词本。
    *   · 分包异步化：flashies-three 在 `subpackages/flashies`；等占位替换成真组件后再 show。
@@ -448,7 +450,7 @@ Page({
   showPointsFlashies(points: number, total: number) {
     const step = pointsFlowStep(points, total)
     const view: FlashiesViewInput = {
-      cursor: '第 1 步',
+      cursor: COPY.messages.common.step1,
       title: step.title,
       desc: step.content || '',
       scene: step.scene,
@@ -516,7 +518,7 @@ Page({
   /** 结算完成（或没有积分可弹）→ 回上一页；失败留在汇总页 */
   leaveAfterSettle() {
     wx.showToast({
-      title: this.session.pointsEarned > 0 ? '积分 +' + this.session.pointsEarned + ' 已到账' : '复习完成',
+      title: this.session.pointsEarned > 0 ? COPY.messages.pages.meVocabReview.leaveAfterSettle + this.session.pointsEarned + COPY.messages.pages.meVocabReview.leaveAfterSettle2 : COPY.messages.pages.meVocabReview.leaveAfterSettle3,
       icon: 'none',
     })
     this.onBack()

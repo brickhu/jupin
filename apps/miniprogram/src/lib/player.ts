@@ -51,6 +51,7 @@ import {
   webAudioAvailable,
   webAudioStatus,
 } from './audio/webaudio'
+import { COPY } from '../copy/zh-CN'
 
 export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'buffering' | 'error'
 
@@ -349,7 +350,7 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
       /** ⚠️ 低版本基础库没有 Web Audio ⇒ 回退旧引擎（行为与之前一致） */
       await playAudioUrl(
         t.src,
-        '标准音',
+        COPY.messages.lib.player.playTrack,
         () => stop(),
         from > 0 ? { startMs: from, endMs: t.durationMs > 0 ? t.durationMs : from + 600_000 } : undefined,
       )
@@ -366,7 +367,7 @@ export async function playTrack(t: Track, opts: { positionMs?: number } = {}): P
     stopTicker()
     if (webAudioAvailable()) stopWebAudio()
     else stopAudio()
-    const msg = (err as Error)?.message || '音频加载失败'
+    const msg = (err as Error)?.message || COPY.messages.lib.player.playTrack2
     emit({ status: 'error', error: msg })
     return
   }

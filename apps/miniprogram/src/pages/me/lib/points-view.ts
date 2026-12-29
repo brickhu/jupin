@@ -1,10 +1,11 @@
 import { normalizeLevel, type PointLedgerItem } from '@jushuo/shared'
 
 import { agoText } from '../../../lib/time'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 积分流水的展示映射（prd §7.6a）—— 页面只负责取数 / 分页，
- *    reason → 文案、时间取哪个字段都在这里（纯函数，可单测）。
+ *    reason → 文案的映射、时间取哪个字段都在这里（文案表在 `copy/zh-CN.ts`；纯函数，可单测）。
  */
 
 export interface PointLedgerRow {
@@ -19,8 +20,8 @@ export interface PointLedgerRow {
 
 /** 认不出的 reason 一律叫「积分奖励」—— 加一种 reason 不该逼端侧发版 */
 export const POINT_REASON_TEXT: Record<string, string> = {
-  read_confirm: '朗读挑战',
-  vocab_review: '背单词复习',
+  read_confirm: COPY.messages.pages.meLibPointsView.pointReasonTextReadConfirm,
+  vocab_review: COPY.messages.pages.meLibPointsView.pointReasonTextVocabReview,
 }
 
 /** reason + 难度 → 流水行名目：「朗读挑战 · A2」/「背单词复习」/「积分奖励」 */
@@ -31,7 +32,7 @@ export function pointLedgerLabelOf(
     const lv = normalizeLevel(item.difficulty ?? null)
     return POINT_REASON_TEXT.read_confirm + (lv === null ? '' : ' · ' + lv)
   }
-  return POINT_REASON_TEXT[item.reason] ?? '积分奖励'
+  return POINT_REASON_TEXT[item.reason] ?? COPY.messages.pages.meLibPointsView.pointLedgerLabelOf
 }
 
 /**

@@ -1,5 +1,6 @@
 import { AD_ENERGY_REWARD } from '@jushuo/shared'
 import type { AdEnergyResponse } from '@jushuo/shared'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 「看激励视频补能量」的**纯逻辑** —— 文案与错误码映射（规格 prd §7.7）。
@@ -15,7 +16,7 @@ import type { AdEnergyResponse } from '@jushuo/shared'
 
 /** 按钮上的承诺文案 */
 export function adRewardPromiseText(): string {
-  return '观看完整视频可补 ' + AD_ENERGY_REWARD + '% 能量'
+  return COPY.messages.pages.meLibAdEnergy.adRewardPromiseText + AD_ENERGY_REWARD + COPY.messages.pages.meLibAdEnergy.adRewardPromiseText2
 }
 
 /**
@@ -32,15 +33,15 @@ export function adRewardPromiseText(): string {
 export function adErrorText(errCode?: number): string {
   switch (errCode) {
     case 1004:
-      return '暂时没有合适的广告，稍后再试'
+      return COPY.messages.pages.meLibAdEnergy.adErrorText
     case 1005:
-      return '广告正在审核中，稍后再试'
+      return COPY.messages.pages.meLibAdEnergy.adErrorText2
     case 1006:
     case 1007:
     case 1008:
-      return '广告位暂时不可用，稍后再试'
+      return COPY.messages.pages.meLibAdEnergy.adErrorText3
     default:
-      return '广告加载失败，稍后再试'
+      return COPY.messages.common.adLoadFailed
   }
 }
 
@@ -57,10 +58,10 @@ export function adErrorText(errCode?: number): string {
  */
 export function adRewardToast(res: AdEnergyResponse): string | null {
   /** ⭐ 成功 toast：「能量补给20%」—— 数字来自 shared 常驻，与承诺同源（用户 2026-12-18） */
-  if (res.ok && res.energyGained > 0) return '能量补给' + AD_ENERGY_REWARD + '%'
+  if (res.ok && res.energyGained > 0) return COPY.messages.pages.meLibAdEnergy.adRewardToast + AD_ENERGY_REWARD + '%'
   if (res.ok) return null
-  if (res.reason === 'too-soon') return '慢一点，稍后再试'
-  return '暂时没拿到能量，稍后再试'
+  if (res.reason === 'too-soon') return COPY.messages.pages.meLibAdEnergy.adRewardToast2
+  return COPY.messages.pages.meLibAdEnergy.adRewardToast3
 }
 
 /**
@@ -72,7 +73,7 @@ export function adRewardToast(res: AdEnergyResponse): string | null {
  *    文案与机制必须成对存在（只写文案不写机制就是骗人）。
  */
 export function adClaimFailedText(): string {
-  return '看完广告了，但能量还没到账 —— 我们记下了，稍后会自动补给你'
+  return COPY.messages.pages.meLibAdEnergy.adClaimFailedText
 }
 
 /* ------------------------------------------------------------------ */

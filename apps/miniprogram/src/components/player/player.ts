@@ -73,6 +73,7 @@ import {
   subscribePlayer,
 } from '../../lib/playback'
 import type { PlayItemCheck, PlayItemInfo, PlayerState } from './play-item-info'
+import { COPY } from '../../copy/zh-CN'
 
 /** ⭐ 统一主题：所有句子页都用全局 page / page-on，不再跟每句 theme 变 */
 const PAGE_BG = 'var(--colors-page-1)'
@@ -384,6 +385,7 @@ Component({
 
   data: {
     /** 录音状态行：与微信胶囊按钮垂直居中对齐 */
+    copy: COPY.components.player,
     rcHeadTop: 0,
     rcHeadH: 44,
     /** 顶部安全区（组件自己量；`navPadTop()` 不读业务数据） */
@@ -646,7 +648,7 @@ Component({
               s.errorTimer = null
               const now = playerState()
               if (now.status !== 'error') return
-              this.setData({ audioError: now.error || '原声加载失败' })
+              this.setData({ audioError: now.error || COPY.messages.common.originalAudioFailed })
             }, 400)
           }
         } else {
@@ -680,7 +682,7 @@ Component({
             kind: 'error',
             articleId: st.articleId,
             stage: 'audio',
-            message: st.error || '原声加载失败',
+            message: st.error || COPY.messages.common.originalAudioFailed,
           })
         }
       })
@@ -1440,7 +1442,7 @@ Component({
         score: typeof best === 'number' ? best : -1,
         scoreText: typeof best === 'number' ? formatScore(best) : '',
         rank,
-        rankText: rank > 0 && typeof participants === 'number' && participants > 0 ? '位列 ' + rank + '/' + participants : '',
+        rankText: rank > 0 && typeof participants === 'number' && participants > 0 ? COPY.messages.components.player.buildSlide + rank + '/' + participants : '',
       }
     },
 
@@ -1552,12 +1554,12 @@ Component({
       }
       const src = info.audio?.src
       if (!src) {
-        this.setData({ audioError: '这一句没有标准音' })
+        this.setData({ audioError: COPY.messages.common.noStandardAudio })
         this.emitStateChange({
           kind: 'error',
           articleId: info.articleId,
           stage: 'audio',
-          message: '标准音没准备好',
+          message: COPY.messages.components.player.playMessage,
         })
         return
       }
@@ -2333,7 +2335,7 @@ Component({
       const audioPath = String(e.detail?.audioPath ?? '')
       const durationMs = Number(e.detail?.durationMs) || 0
       if (!audioPath) {
-        this.onRecorderFail({ detail: { message: '录音没保存下来' } } as never)
+        this.onRecorderFail({ detail: { message: COPY.messages.components.player.onRecorderDoneMessage } } as never)
         return
       }
       this.data.scratch.recording = {
@@ -2374,7 +2376,7 @@ Component({
         kind: 'error',
         articleId: this.data.scratch.item?.articleId ?? '',
         stage: 'record',
-        message: String(e.detail?.message ?? '') || '录音失败，请重试',
+        message: String(e.detail?.message ?? '') || COPY.messages.common.recordingFailed,
       })
     },
 
@@ -2565,7 +2567,7 @@ Component({
         kind: 'error',
         articleId: this.data.scratch.item?.articleId ?? '',
         stage: 'record',
-        message: String(e.detail?.message ?? '') || '这段录音播不出来',
+        message: String(e.detail?.message ?? '') || COPY.messages.common.recordingPlayFailed,
       })
     },
 

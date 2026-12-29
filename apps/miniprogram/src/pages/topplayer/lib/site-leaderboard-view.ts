@@ -1,4 +1,5 @@
 import type { PointsLeaderboardRow, SiteLeaderboardPeriod } from '@jushuo/shared'
+import { COPY } from '../../../copy/zh-CN'
 
 export type { SiteLeaderboardPeriod } from '@jushuo/shared'
 
@@ -25,21 +26,21 @@ export interface SiteLeaderboardTab {
 export const SITE_LEADERBOARD_TABS: SiteLeaderboardTab[] = [
   {
     key: 'week',
-    label: '周榜',
-    hintText: '按本周（周一 00:00 起）获得的积分排序',
-    emptyText: '本周还没有人获得积分',
+    label: COPY.messages.pages.topplayerLibSiteLeaderboardView.siteLeaderboardTabsLabel,
+    hintText: COPY.messages.pages.topplayerLibSiteLeaderboardView.siteLeaderboardTabsHintText,
+    emptyText: COPY.messages.pages.topplayerLibSiteLeaderboardView.siteLeaderboardTabsEmptyText,
   },
   {
     key: 'month',
-    label: '月榜',
-    hintText: '按本月（1 日 00:00 起）获得的积分排序',
-    emptyText: '本月还没有人获得积分',
+    label: COPY.messages.pages.topplayerLibSiteLeaderboardView.siteLeaderboardTabsLabel2,
+    hintText: COPY.messages.pages.topplayerLibSiteLeaderboardView.siteLeaderboardTabsHintText2,
+    emptyText: COPY.messages.pages.topplayerLibSiteLeaderboardView.siteLeaderboardTabsEmptyText2,
   },
   {
     key: 'total',
-    label: '总榜',
-    hintText: '按全部时间累计的积分排序',
-    emptyText: '还没有人获得积分',
+    label: COPY.messages.pages.topplayerLibSiteLeaderboardView.siteLeaderboardTabsLabel3,
+    hintText: COPY.messages.pages.topplayerLibSiteLeaderboardView.siteLeaderboardTabsHintText3,
+    emptyText: COPY.messages.common.noPointsYet,
   },
 ]
 
@@ -58,8 +59,8 @@ export function pointsLeaderboardRows(
   return rows.map((row) => ({
     rank: Number(row.rank) || 0,
     userId: Number(row.userId) || 0,
-    nickname: row.nickname || '挑战者',
+    nickname: row.nickname || COPY.messages.pages.topplayerLibSiteLeaderboardView.pointsLeaderboardRows,
     avatar: row.avatarSrc || '',
-    valueText: `${Number(row.points) || 0} 积分`,
+    valueText: `${Number(row.points) || 0}${COPY.messages.pages.topplayerLibSiteLeaderboardView.pointsLeaderboardRows2}`,
   }))
 }

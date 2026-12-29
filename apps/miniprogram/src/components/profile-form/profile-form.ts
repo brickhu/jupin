@@ -18,6 +18,7 @@ import {
   nicknameErrorVisible,
   profileFormDirty,
 } from './profile-form-rules'
+import { COPY } from '../../copy/zh-CN'
 
 /**
  * ⭐ 资料表单 —— 「加入句拼」和「修改资料」共用同一个。
@@ -50,7 +51,7 @@ import {
 const FOCUS_AFTER_MS = 320
 
 /** 性别选择器的展示值 —— 下标与 GENDER_VALUES 一一对应；0 表示不填 */
-const GENDER_OPTIONS = ['不填', '男', '女']
+const GENDER_OPTIONS = [COPY.messages.components.profileForm.genderOptions, COPY.messages.components.profileForm.genderOptions2, COPY.messages.components.profileForm.genderOptions3]
 const GENDER_VALUES: (Gender | null)[] = [null, 'male', 'female']
 
 /** 未填年龄时，打开日期选择器的初始落点（只影响默认滚到的位置，不代表已选择） */
@@ -59,7 +60,7 @@ const DEFAULT_AGE_FOR_PICKER = 24
 Component({
   properties: {
     /** 提交按钮文案 */
-    submitLabel: { type: String, value: '保存' },
+    submitLabel: { type: String, value: COPY.messages.components.profileForm.Value },
     /**
      * 要不要自动聚焦昵称框。
      * ⚠️ 只在还没起过名字时才真的聚焦；已有昵称别弹键盘打扰他。
@@ -78,6 +79,7 @@ Component({
 
   data: {
     /** 显示中的头像地址（新选的本地路径，或已有头像换出来的临时地址） */
+    copy: COPY.components.profileForm,
     avatarSrc: '',
     /** 只有重新选过头像时才有值 —— 空 = 不动库里那张 */
     avatarPath: '',
@@ -135,7 +137,7 @@ Component({
           birthDateStart: bounds.start,
           birthDateEnd: bounds.end,
           age,
-          ageLabel: age === null ? '' : age + '岁',
+          ageLabel: age === null ? '' : age + COPY.messages.common.ageUnit,
           ageError: false,
           bio,
           initialProfile,
@@ -252,7 +254,7 @@ Component({
         {
           birthDate: value,
           age: invalid ? null : age,
-          ageLabel: invalid ? '' : String(age) + '岁',
+          ageLabel: invalid ? '' : String(age) + COPY.messages.common.ageUnit,
           ageError: invalid,
         },
         () => this.refreshValidation(),
@@ -311,7 +313,7 @@ Component({
         let fileId = ''
         if (this.data.avatarPath) {
           fileId = await this.uploadAvatar(this.data.avatarPath)
-          if (!fileId) throw new Error('头像上传失败')
+          if (!fileId) throw new Error(COPY.messages.components.profileForm.onSubmit)
         }
 
         /**
@@ -332,7 +334,7 @@ Component({
         // 修改资料页保存后不跳走：立刻把新值设为基线，按钮重新禁用
         if (!this.data.registerMode) this.markSavedProfile()
       } catch (err) {
-        failure = (err as Error).message || '保存失败，请重试'
+        failure = (err as Error).message || COPY.messages.components.profileForm.onSubmit2
         console.warn('[profile-form] 提交失败：' + failure)
       } finally {
         this.setData({ saving: false })

@@ -207,6 +207,6 @@ describe('action-sheet 模板与视觉', () => {
     expect(WXML).toContain('{{cancelText}}')
     const props = TS.slice(TS.indexOf('showCancel:'), TS.indexOf('maskClosable:'))
     expect(props).toContain('value: true')
-    expect(props).toContain("value: '取消'")
+    expect(props).toContain('value: COPY.messages.common.cancel')
   })
 })

@@ -3,6 +3,7 @@ import type { EnergyLedgerItem } from '@jushuo/shared'
 import { fetchEnergy } from '../../../lib/api/client'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { agoText } from '../../../lib/time'
+import { COPY } from '../../../copy/zh-CN'
 
 /**
  * ⭐ 「能量流水」—— **独立一页**（用户 2026-12-18：把能量流水从能量页挪出来；能量页底部只留入口）。
@@ -20,19 +21,19 @@ import { agoText } from '../../../lib/time'
  *    统一落到「奖励」—— 用户关心的是「多了点数」，不是哪条规则发的。
  */
 const REASON_TEXT: Record<string, string> = {
-  purchase: '充值',
-  daily_topup: '每日补足',
-  challenge_hold: '挑战消耗',
-  challenge_release: '挑战失败退回',
-  admin: '运营调整',
+  purchase: COPY.messages.common.recharge,
+  daily_topup: COPY.messages.pages.meEnergyLedger.reasonTextDailyTopup,
+  challenge_hold: COPY.messages.pages.meEnergyLedger.reasonTextChallengeHold,
+  challenge_release: COPY.messages.pages.meEnergyLedger.reasonTextChallengeRelease,
+  admin: COPY.messages.common.operationsAdjustment,
   /** ⭐ 看激励视频广告补的能量（prd §7.7）—— 用户要认得出"这笔是看广告来的" */
-  ad_reward: '看视频',
+  ad_reward: COPY.messages.pages.meEnergyLedger.reasonTextAdReward,
   /** 吃饼干换来的能量（cookie_ledger 的另一端） */
-  exchange: '吃饼干兑换',
+  exchange: COPY.messages.pages.meEnergyLedger.reasonTextExchange,
   /** 补签扣的能量（prd §7.8） */
-  streak_makeup: '补签',
+  streak_makeup: COPY.messages.common.makeup,
   /** ⭐ 购买无限能量包（权益流水：delta=0，右侧显示 ∞，绿色；用户 2026-12-18） */
-  infinite_pass: '购买无限能量包',
+  infinite_pass: COPY.messages.common.buyInfinitePass,
 }
 
 interface LedgerRow {
@@ -50,13 +51,13 @@ function toRow(item: EnergyLedgerItem): LedgerRow {
    * ⚠️ 其它 delta=0 的行不存在（服务端有「没补就不写」的守卫）—— 这里按 reason 识别最稳。
    */
   if (item.reason === 'infinite_pass') {
-    return { id: item.id, label: REASON_TEXT.infinite_pass ?? '购买无限能量包', deltaText: '∞', timeText: agoText(item.createdAt), income: true }
+    return { id: item.id, label: REASON_TEXT.infinite_pass ?? COPY.messages.common.buyInfinitePass, deltaText: '∞', timeText: agoText(item.createdAt), income: true }
   }
   const income = item.delta > 0
   return {
     id: item.id,
     /** ⚠️ 认不出来的一律叫「奖励」：奖励规则的 code 会变，不该硬编码在端侧 */
-    label: REASON_TEXT[item.reason] ?? '奖励',
+    label: REASON_TEXT[item.reason] ?? COPY.messages.common.reward,
     deltaText: (income ? '+' : '−') + Math.abs(item.delta),
     timeText: agoText(item.createdAt),
     income,
@@ -65,6 +66,7 @@ function toRow(item: EnergyLedgerItem): LedgerRow {
 
 Page({
   data: {
+    copy: COPY.pages.meEnergyLedger,
     navTop: 0,
     loading: true,
     error: '',
@@ -99,7 +101,7 @@ Page({
         hasMore: res.nextBefore !== null,
       })
     } catch (err) {
-      this.setData({ loading: false, error: (err as Error).message || '加载失败' })
+      this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
     }
   },
 
@@ -116,7 +118,7 @@ Page({
         hasMore: res.nextBefore !== null,
       })
     } catch (err) {
-      wx.showToast({ title: (err as Error).message || '加载失败', icon: 'none' })
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.loadFailed, icon: 'none' })
     } finally {
       this.setData({ loadingMore: false })
     }

@@ -15,11 +15,11 @@ describe('复习页设计稿的 4 个状态', () => {
   })
 
   it('选择态 / 对错反馈', () => {
-    expect(WXML).toContain('听发音，选出正确的单词')
-    expect(WXML).toContain('选择正确')
-    expect(WXML).toContain('选择错误')
-    expect(WXML).toContain('继续下一个')
-    expect(WXML).toContain('查看结果')
+    expect(WXML).toContain('{{copy.vocabQuizPrompt}}')
+    expect(WXML).toContain('copy.choiceCorrect')
+    expect(WXML).toContain('copy.choiceWrong')
+    expect(WXML).toContain('copy.nextOne')
+    expect(WXML).toContain('copy.viewResult')
     expect(WXML).toContain('frontSenses')
     expect(WXML).toContain('current.options')
   })
