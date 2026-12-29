@@ -16,7 +16,7 @@
  */
 import { and, eq } from 'drizzle-orm'
 
-import { db } from '../db'
+import { db, type Executor } from '../db'
 import { articles, participations, users } from '../db/schema'
 import { confirmedParticipation } from './participation-filter'
 
@@ -65,25 +65,25 @@ export function levelFromSamples(samples: LevelSample[]): number {
 }
 
 /**
- * 重算并写回 `users.level`。返回新等级（失败时返回 null，不抛）。
- * ⚠️ 失败不抛：它只是推荐的一个输入，不该让提交结算失败。
+ * 重算并写回 `users.level`。返回新等级。
+ * ⚠️ 确认流程会传入同一个事务；数据库错误必须抛出让整笔确认回滚，
+ *    不能只更新一半再吞掉异常。
  */
-export async function refreshUserLevel(userId: number): Promise<number | null> {
+export async function refreshUserLevel(
+  userId: number,
+  database: Executor = db,
+): Promise<number | null> {
   if (!Number.isFinite(userId) || userId <= 0) return null
-  try {
-    const rows = await db
-      .select({ score: participations.bestScore, difficulty: articles.difficulty })
-      .from(participations)
-      .innerJoin(articles, eq(articles.id, participations.articleId))
-      /** ⚠️ 待确认的参与行 best 仍是初始 0，不能拿来算等级（只认已确认的参与） */
-      .where(and(eq(participations.userId, userId), confirmedParticipation))
-    /** ⚠️ `best_score` 是 decimal（驱动给字符串）；-1 = 还没成绩，纯函数里会滤掉 */
-    const level = levelFromSamples(
-      rows.map((r) => ({ difficulty: Number(r.difficulty), score: Number(r.score) })),
-    )
-    await db.update(users).set({ level }).where(eq(users.id, userId))
-    return level
-  } catch {
-    return null
-  }
+  const rows = await database
+    .select({ score: participations.bestScore, difficulty: articles.difficulty })
+    .from(participations)
+    .innerJoin(articles, eq(articles.id, participations.articleId))
+    /** ⚠️ 待确认的参与行 best 仍是初始 0，不能拿来算等级（只认已确认的参与） */
+    .where(and(eq(participations.userId, userId), confirmedParticipation))
+  /** ⚠️ `best_score` 是 decimal（驱动给字符串）；-1 = 还没成绩，纯函数里会滤掉 */
+  const level = levelFromSamples(
+    rows.map((r) => ({ difficulty: Number(r.difficulty), score: Number(r.score) })),
+  )
+  await database.update(users).set({ level }).where(eq(users.id, userId))
+  return level
 }

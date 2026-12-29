@@ -26,7 +26,7 @@ describe('积分 · 记账与结算（规则见 shared/points.ts 的纯函数与
     expect(SETTLE).toContain('syllableCount: points.syllableCount')
     expect(SETTLE).toContain('pointsEarned: points.earned')
     expect(SETTLE).toContain('pointsMeta: JSON.stringify(')
-    const grantAt = SETTLE.indexOf('await grantPoints(tx, {')
+    const grantAt = SETTLE.indexOf('await grantPoints(database, {')
     expect(grantAt).toBeGreaterThan(-1)
     expect(SETTLE).toContain('reason: POINT_REASON.reading')
     expect(SETTLE).toContain("refType: 'submission'")
@@ -43,8 +43,8 @@ describe('积分 · 记账与结算（规则见 shared/points.ts 的纯函数与
   })
 
   it('⭐ 确认响应 / me / 公开主页都给出积分读出口', () => {
-    expect(CONFIRM).toContain('points: { earned: 0, total: await readPoints(userId) }')
-    expect(CONFIRM).toContain('total: await readPoints(userId)')
+    expect(CONFIRM).toContain('points: { earned: 0, total: await readPoints(userId, tx) }')
+    expect(CONFIRM).toContain('total: await readPoints(userId, tx)')
     expect(ME_VIEW).toContain('readPoints(userId)')
     expect(PUBLIC).toContain('readPoints(u.id)')
     expect(SUBMISSION_ROUTE).toContain('points: r.points')

@@ -1,7 +1,7 @@
 import { and, count, eq, gte } from 'drizzle-orm'
 import { TOP_RECORD_FLOOR, dayStartUtc, today as dayOf } from '@jushuo/shared'
 
-import { db } from '../db'
+import { db, type Executor } from '../db'
 import { rewardGrants, rewardRules, users } from '../db/schema'
 import { addEnergy } from './energy'
 
@@ -52,8 +52,8 @@ export interface RewardRule {
   lifetimeCap: number | null
 }
 
-export async function listRules(): Promise<RewardRule[]> {
-  const rows = await db.select().from(rewardRules)
+export async function listRules(database: Executor = db): Promise<RewardRule[]> {
+  const rows = await database.select().from(rewardRules)
   return rows.map((r) => ({
     code: r.code,
     trigger: r.trigger,
@@ -141,8 +141,11 @@ export interface GrantedReward {
  *    规则 A 与那一列 2026-10 一起删了。）
  *    只在真的发出去了才推进，否则下一次还得重来。
  */
-export async function evaluateRewards(ctx: RewardContext): Promise<GrantedReward[]> {
-  const rules = (await listRules()).filter((r) => r.enabled)
+export async function evaluateRewards(
+  ctx: RewardContext,
+  database: Executor = db,
+): Promise<GrantedReward[]> {
+  const rules = (await listRules(database)).filter((r) => r.enabled)
   const out: GrantedReward[] = []
   const now = ctx.now ?? new Date()
 
@@ -164,15 +167,15 @@ export async function evaluateRewards(ctx: RewardContext): Promise<GrantedReward
        */
       matched = ctx.score > Math.max(ctx.sentenceTop, threshold)
       if (matched) {
-        const granted = await grantReward({
-          userId: ctx.userId,
-          ruleCode: rule.code,
-          kind: rule.rewardKind,
-          amount: rule.rewardAmount,
-          refType: 'submission',
-          refId: ctx.submissionId,
-          now,
-        })
+        const granted = await grantRewardIn(database, {
+            userId: ctx.userId,
+            ruleCode: rule.code,
+            kind: rule.rewardKind,
+            amount: rule.rewardAmount,
+            refType: 'submission',
+            refId: ctx.submissionId,
+            now,
+          })
         if (granted) {
           out.push({ ruleCode: rule.code, kind: rule.rewardKind, amount: rule.rewardAmount })
         }
@@ -215,11 +218,29 @@ export async function grantReward(input: {
   refId: string
   now?: Date
 }): Promise<boolean> {
+  return db.transaction((tx) => grantRewardIn(tx, input))
+}
+
+/**
+ * ⭐ 在调用方给定的事务/执行器里下发奖励。
+ *    结算已经持有确认事务时用这个入口，不能在里面再开新事务。
+ */
+export async function grantRewardIn(
+  database: Executor,
+  input: {
+    userId: number
+    ruleCode: string
+    kind: RewardKind
+    amount: number
+    refType: string
+    refId: string
+    now?: Date
+  },
+): Promise<boolean> {
   const now = input.now ?? new Date()
 
-  return db.transaction(async (tx) => {
     // ① 幂等
-    const [dup] = await tx
+    const [dup] = await database
       .select({ id: rewardGrants.id })
       .from(rewardGrants)
       .where(
@@ -234,10 +255,14 @@ export async function grantReward(input: {
     if (dup) return false
 
     // ② 配额 —— 防正反馈失控（奖励发能量 ⇒ 多读 ⇒ 更多提交 ⇒ 更多奖励）
-    const [rule] = await tx.select().from(rewardRules).where(eq(rewardRules.code, input.ruleCode)).limit(1)
+    const [rule] = await database
+      .select()
+      .from(rewardRules)
+      .where(eq(rewardRules.code, input.ruleCode))
+      .limit(1)
     if (rule) {
       if (rule.dailyCap !== null) {
-        const [row] = await tx
+        const [row] = await database
           .select({ n: count() })
           .from(rewardGrants)
           .where(
@@ -250,7 +275,7 @@ export async function grantReward(input: {
         if (Number(row?.n ?? 0) >= rule.dailyCap) return false
       }
       if (rule.lifetimeCap !== null) {
-        const [row] = await tx
+        const [row] = await database
           .select({ n: count() })
           .from(rewardGrants)
           .where(
@@ -261,7 +286,7 @@ export async function grantReward(input: {
     }
 
     // ③ 发放流水（reward_kind / reward_amount 存**快照**：规则后来改了，历史不变）
-    await tx.insert(rewardGrants).values({
+    await database.insert(rewardGrants).values({
       userId: input.userId,
       ruleCode: input.ruleCode,
       refType: input.refType,
@@ -273,7 +298,7 @@ export async function grantReward(input: {
     // ④ 落地
     // ⚠️ 只剩一种 kind（energy）—— 不再需要分支。加新种类时这里重新长出分支。
     //    reason 用规则 code，流水能追溯到规则
-    await addEnergy(tx, {
+    await addEnergy(database, {
       userId: input.userId,
       amount: input.amount,
       reason: input.ruleCode,
@@ -282,5 +307,4 @@ export async function grantReward(input: {
     })
 
     return true
-  })
 }

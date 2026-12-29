@@ -46,8 +46,8 @@ export async function computeReadingPointsOf(input: {
   score: number
   articleId: string
   wordScores: WordScore[] | null | undefined
-}): Promise<ReadingPointsAward> {
-  const article = await readArticleWordsOf(input.articleId)
+}, database: Executor = db): Promise<ReadingPointsAward> {
+  const article = await readArticleWordsOf(input.articleId, database)
   return readingPointsOf({
     score: input.score,
     refText: article.text,

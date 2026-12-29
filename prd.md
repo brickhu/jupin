@@ -543,10 +543,15 @@ grabber 支持单击快速下滑：如果是从半屏 step 展开出来的全屏
   成功 ⇒ 写入 submission（分数 / 明细 / 录音）→ 同一事务把 `participations.pending_submission_id`
   指向这一条，并把 `attempts` 按已出分提交数 +1、`lastAt` 更新。
   ⇒ 此时只能看成绩单；**还不进榜、不更新前高、不算饼干 / 连战**。
-- **确认**（点「更新最佳」或「保留最佳」= 同一个确认接口）：写 `confirmed_at` → 清空
-  `pending_submission_id` → `settle` 结算（饼干 / 连战 / 奖励）→ 写饼干流水 →
-  `syncParticipation` 重算参与记录（分 **≥ 已确认的前高**才替换 `bestSubmissionId` / 明细 / 录音）→
-  累计薄弱词 / 名次快照。返回 `adopted` / `claimed` / `cookies` / `streak` / `rank`，客户端据此 flash。
+- **确认**（点「更新最佳」或「保留最佳」= 同一个确认接口）：整笔在**一个数据库事务**里完成，按用户 → 提交 → 参与记录的顺序加行锁。首次确认写 `confirmed_at`；
+  `settle` 在同一事务里结算饼干 / 连战 / 奖励快照并写积分账本；`claimCookies` 领饼干入余额；
+  `syncParticipation` 重算参与记录（分 **≥ 已确认的前高**才替换 `bestSubmissionId` / 明细 / 录音）；
+  从全部已确认提交重算该句薄弱词 / 词汇与错误统计，累加用户单词统计并刷新能力等级；
+  仅当 `pending_submission_id` 仍等于本条时清空并转 `confirmed`（已有更新的提交待确认时保留它的指针）。
+  任一步失败整笔回滚（`confirmed_at`、结算快照、积分与饼干都不落库），客户端重试即可重新执行；
+  旧版中断留下的“已写 `confirmed_at` 但 pending 仍指本条”状态会在重试时重算派生统计并补齐。
+  语音清理在事务提交后做，失败不把已确认的结果变成错误。返回
+  `adopted` / `claimed` / `cookies` / `streak` / `rank`，客户端据此 flash。
 - **算不算战绩的判据**：`countedAsRecord()` = `confirmed_at IS NOT NULL`（唯一一处）。
   榜单 / 排名 / 前高 / 饼干分位 / 用户等级都只认已确认的提交。
 - ⚠️ **参与次数** `participations.attempts` 在出分时 +1（所有有效 scored 提交，含未确认），

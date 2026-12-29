@@ -1,7 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { dayKey } from '@jushuo/shared'
 
-import { db } from '../db'
+import { db, type Executor } from '../db'
 import { submissions, users } from '../db/schema'
 import type { CookieAward, ReadingPointsAward } from '@jushuo/shared'
 
@@ -16,7 +16,7 @@ import { countedAsRecord } from './record-rule'
  * ⭐⭐ **确认之后的唯一结算入口**（用户 2026-12-18 定：出分和提交战果拆开）。
  * 规格：docs/design/growth-and-energy.md 与 docs/design/reward-system.md。
  *
- * ⚠️ 必须已经 `confirmed_at`（`countedAsRecord()`）；调用点在确认事务里。
+ * ⚠️ 必须已经 `confirmed_at`（`countedAsRecord()`）；确认流程在外层事务里调用 `settleIn`。
  *    出分时不再调它 —— 那只是拿到成绩单。
  *
  * ~~~
@@ -29,8 +29,9 @@ import { countedAsRecord } from './record-rule'
  *    打分是异步的、结果由轮询取回，这条路上「再来一次」的机会太多，
  *    每多一个入口就多一次重复发奖的机会。
  *
- * ⚠️ 调用点：`services/confirm.ts` 写入 confirmed_at 之后；兜底 `services/sweep.ts`
- *    只对已确认且还没结算的行补跑。打分的 finalize 路径不调它。
+ * ⚠️ 调用点：`services/confirm.ts` 在同一个确认事务里调用 `settleIn`；兜底
+ *    `services/sweep.ts` 调独立的 `settle`（它自己开事务并锁用户行）。
+ *    打分的 finalize 路径不调它。
  *
  * ⚠️ 幂等靠 submissions.cookies_earned IS NULL 这个守卫：
  *    饼干的累加不像发奖那样有唯一键兜底（流水上的唯一键是第二道保险），
@@ -60,10 +61,9 @@ export interface SettleResult {
  *    以前只有唯一调用点（scoring 里那条 affectedRows===1 的分支），
  *    现在多了"惰性补跑"（services/sweep.ts）⇒ 并发窗口变成真实存在的。
  *
- * ⚠️ 边界说清楚：它是**进程内**的。多副本同时补跑同一条仍然可能双结算；
- *    本项目 dev/prod 的副本数都是 1（MinReplicas 未调高，见 AGENTS.md）。
- *    真要多副本，这里必须换成数据库层的原子认领
- *    （例如加一列 `settled_at` 并用 `UPDATE ... WHERE settled_at IS NULL` 抢占）。
+ * ⚠️ 现在真正的并发边界在数据库层：独立 `settle` 先开事务锁用户行，再在
+ *    `settleIn` 里锁提交行并检查 `cookies_earned IS NULL`；多副本也因此串行。
+ *    这个进程内 Set 只是同进程重复调用的快速过滤，不再承担跨进程正确性。
  */
 const inFlight = new Set<string>()
 
@@ -74,17 +74,31 @@ export async function settle(userId: number, submissionId: string): Promise<Sett
   if (inFlight.has(submissionId)) return null
   inFlight.add(submissionId)
   try {
-    return await settleInner(userId, submissionId)
+    return await db.transaction(async (tx) => {
+      /** ⚠️ 与确认同锁序：先锁用户行，再让 `settleIn` 锁提交行。 */
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update').limit(1)
+      return settleIn(tx, userId, submissionId)
+    })
   } finally {
     inFlight.delete(submissionId)
   }
 }
 
-async function settleInner(userId: number, submissionId: string): Promise<SettleResult | null> {
-  const [row] = await db
+/**
+ * ⭐ 在调用方事务里结算。调用方必须已按「用户 → 提交」的顺序持有行锁
+ *    （确认流程如此；独立 `settle` 由上面的包装先锁用户行）。
+ *    ⚠️ 不自己开事务：否则快照落库成功、奖励/积分失败时无法整体回滚。
+ */
+export async function settleIn(
+  database: Executor,
+  userId: number,
+  submissionId: string,
+): Promise<SettleResult | null> {
+  const [row] = await database
     .select()
     .from(submissions)
     .where(and(eq(submissions.id, submissionId), countedAsRecord()))
+    .for('update')
     .limit(1)
   if (!row || row.status !== 'scored' || row.score === null) return null
   // ⚠️ 已经结算过（cookies_earned 有值）→ 直接退出。
@@ -94,7 +108,7 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
   const score = Number(row.score)
 
   // ⚠️ streak 的「读之前」必须在 recordRead 之前取 —— 它对坚持不懈的跨档判定是必需的
-  const [before] = await db
+  const [before] = await database
     .select({ streakDays: users.streakDays })
     .from(users)
     .where(eq(users.id, userId))
@@ -102,17 +116,17 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
   const streakBefore = before?.streakDays ?? 0
 
   // ---- ① streak：只算天数（⚠️ 解冻卡已作废；断档改成花饼干补签 / 整段修复，见 prd §7.8）----
-  const read = await recordRead(userId, dayKey(row.createdAt))
+  const read = await recordRead(userId, dayKey(row.createdAt), database)
 
   // ---- ② 饼干 / 积分：历史最好分**排除本次提交**；逐词分按原句词位对齐 ----
   const [bestSentence, snapshot, points] = await Promise.all([
-    highestInSentence(userId, row.articleId, submissionId),
-    arenaSnapshot(row.articleId, submissionId),
+    highestInSentence(userId, row.articleId, submissionId, database),
+    arenaSnapshot(row.articleId, submissionId, database),
     computeReadingPointsOf({
       score,
       articleId: row.articleId,
       wordScores: parseWordScoresOf(row.wordScores),
-    }),
+    }, database),
   ])
   /**
    * ⭐ 饼干（用户 2026-12-29 定）：`round(本次句子得分 × 0.01)` 为基础，
@@ -136,66 +150,49 @@ async function settleInner(userId: number, submissionId: string): Promise<Settle
     streakAfter: read.state.streakDays,
     // 提交前的全场最高分（榜单最高分，排除本次）—— 首读时是 0，规则里会跟 75 取大
     sentenceTop: snapshot.length > 0 ? Math.max(...snapshot) : 0,
-  })
+  }, database)
 
-  // ---- ④ 落库（一次性，带守卫）----
-  await db.transaction(async (tx) => {
-    const updated = await tx
-      .update(submissions)
-      .set({
-        cookiesEarned: cookies.earned,
-        cookieMeta: JSON.stringify(cookies.meta),
-        pointsEarned: points.earned,
-        pointsMeta: JSON.stringify({
-          wordCount: points.wordCount,
-          syllableCount: points.syllableCount,
-        }),
-        streakDelta: JSON.stringify({
-          streakDays: read.state.streakDays,
-          streakBest: read.state.streakBest,
-          counted: read.counted,
-          delta: read.delta,
-        }),
-      })
-      // ⚠️ 守卫：只有「还没结算过」的那一次能写进去（见文件头）
-      .where(and(eq(submissions.id, submissionId), isNull(submissions.cookiesEarned)))
-
-    const affected = (updated as unknown as [{ affectedRows?: number }])[0]?.affectedRows
-    if (Number(affected ?? 0) !== 1) return
-
-    /**
-     * ⭐ 积分入账（只增不减，prd §7.6a）：与快照写在同一个事务里，幂等键 = 提交 id。
-     *   0 分时 `grantPoints` 不写账本（pointsEarned = 0 的快照照样落下）。
-     */
-    await grantPoints(tx, {
-      userId,
-      delta: points.earned,
-      reason: POINT_REASON.reading,
-      refType: 'submission',
-      refId: submissionId,
+  // ---- ④ 落库（调用方事务里，一次性、带守卫）----
+  const updated = await database
+    .update(submissions)
+    .set({
+      cookiesEarned: cookies.earned,
+      cookieMeta: JSON.stringify(cookies.meta),
+      pointsEarned: points.earned,
+      pointsMeta: JSON.stringify({
+        wordCount: points.wordCount,
+        syllableCount: points.syllableCount,
+      }),
+      streakDelta: JSON.stringify({
+        streakDays: read.state.streakDays,
+        streakBest: read.state.streakBest,
+        counted: read.counted,
+        delta: read.delta,
+      }),
     })
+    // ⚠️ 守卫：只有「还没结算过」的那一次能写进去（见文件头）
+    .where(and(eq(submissions.id, submissionId), isNull(submissions.cookiesEarned)))
 
-    /**
-     * ⭐ 饼干的累加：加余额 + 记流水。
-     *
-     * ⚠️⚠️ 幂等**完全靠上面那个 `IS NULL` 守卫**（affectedRows 不为 1 时已经 return）——
-     *    所以这里不再自己判一次：两道判断分开写，迟早会不一致。
-     * ⚠️ 用 `users.cookies + n` 而不是"读出来再加"：读改写要 `FOR UPDATE`，
-     *    而这里已经在一人一行的事务里，交给数据库自增更简单也更准。
-     */
-    /**
-     * ⚠️⚠️ **这里不再直接发饼干**（用户 2026-10 定）。
-     *
-     * 改成"用户点了结果弹窗那颗状态胶囊（或者直接开始下一次录音）才入账" ——
-     * 见 services/cookies.ts 的 `claimCookies`。
-     * ⭐ 结算这一步只负责**算出该得多少并落库**（`submissions.cookies_earned` +
-     *    `cookie_meta`）—— 那是"这一把该得多少"的**唯一事实**，领取时照它发。
-     *
-     * ⚠️ 所以 `users.cookies`（可用余额）里**不含未领取的部分** ✗ —— 这是刻意的：
-     *    没看到结果就不算拿到 ✓
-     * ⚠️ 别把 `grantCookies` 调回来：那样会**发两次**（一次这里、一次领取）✗
-     */
+  const affected = (updated as unknown as [{ affectedRows?: number }])[0]?.affectedRows
+  if (Number(affected ?? 0) !== 1) return null
+
+  /**
+   * ⭐ 积分入账（只增不减，prd §7.6a）：与快照写在同一事务里，幂等键 = 提交 id。
+   *   0 分时 `grantPoints` 不写账本（pointsEarned = 0 的快照照样落下）。
+   */
+  await grantPoints(database, {
+    userId,
+    delta: points.earned,
+    reason: POINT_REASON.reading,
+    refType: 'submission',
+    refId: submissionId,
   })
+
+  /**
+   * ⚠️⚠️ 这里不直接发饼干：只写 `cookies_earned` 的快照，真正入余额与流水由
+   *    `claimCookiesIn` 在同一个确认事务里完成（或由 sweep 补领）。
+   *    不要在这里调用 grantCookies，否则会发两次。
+   */
 
   return {
     streakDays: read.state.streakDays,

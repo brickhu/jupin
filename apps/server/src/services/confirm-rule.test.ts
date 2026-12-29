@@ -82,10 +82,10 @@ describe('确认流程的静态守门', () => {
   })
 
   it('⭐ 确认结果带当前的 getRank 名次 / 人数（排名提示只认服务端口径）', () => {
-    expect(CONFIRM).toContain('const currentRank = await getRank(row.articleId, userId)')
+    expect(CONFIRM).toContain('const currentRank = await getRank(row.articleId, userId, tx)')
     expect(CONFIRM).toContain('rank: currentRank.rank')
     expect(CONFIRM).toContain('participantCount: currentRank.participantCount')
-    expect(CONFIRM.lastIndexOf('getRank(row.articleId, userId)')).toBeGreaterThan(
+    expect(CONFIRM.lastIndexOf('getRank(row.articleId, userId, tx)')).toBeGreaterThan(
       CONFIRM.indexOf('await syncParticipation('),
     )
   })

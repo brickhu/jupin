@@ -2,7 +2,7 @@ import { countedAsRecord } from './record-rule'
 import { confirmedParticipation } from './participation-filter'
 import { and, asc, count, desc, eq, gt, lt, max, min, ne, or, sql, type SQL } from 'drizzle-orm'
 import type { LeaderboardRow } from '@jushuo/shared'
-import { db } from '../db'
+import { db, type Executor } from '../db'
 import { participations, submissions, users } from '../db/schema'
 
 /**
@@ -91,8 +91,9 @@ export async function getBestExcluding(
   articleId: string,
   userId: number,
   excludeSubmissionId: string,
+  database: Executor = db,
 ): Promise<number | null> {
-  const [row] = await db
+  const [row] = await database
     .select({ best: max(submissions.score) })
     .from(submissions)
     .where(
@@ -138,9 +139,13 @@ function behindMe(myBest: string, myReached: Date, userId: number): SQL {
   )!
 }
 
-export async function getRank(articleId: string, userId: number): Promise<RankInfo> {
+export async function getRank(
+  articleId: string,
+  userId: number,
+  database: Executor = db,
+): Promise<RankInfo> {
   // 一行就够 —— 参与记录里已经写着我的分数和"达到它的时刻"
-  const [mine] = await db
+  const [mine] = await database
     .select({ best: participations.bestScore, reachedAt: participations.reachedAt })
     .from(participations)
     .where(and(confirmedParticipation, eq(participations.articleId, articleId), eq(participations.userId, userId)))
@@ -153,7 +158,7 @@ export async function getRank(articleId: string, userId: number): Promise<RankIn
   /** ⚠️ 已确认的行一定有 reachedAt（没确认的行被 confirmedParticipation 排除了） */
   const myReached = mine.reachedAt as Date
 
-  const [row] = await db
+  const [row] = await database
     .select({
       // ⭐ 与我用的**同一个全序**：分数更高算前，同分则先到者算前（同刻再比 id）
       better: count(sql`CASE WHEN ${aheadOfMe(myBest, myReached, userId)} THEN 1 END`),
@@ -170,7 +175,7 @@ export async function getRank(articleId: string, userId: number): Promise<RankIn
    * ⭐「上一名」= 排在我前面的那一批里**最后一个** —— 用全序**反过来**排取第一条：
    *    (分数升序, 到达时刻降序, id 降序)。
    */
-  const [prev] = await db
+  const [prev] = await database
     .select({ score: participations.bestScore })
     .from(participations)
     .where(and(confirmedParticipation, eq(participations.articleId, articleId), aheadOfMe(myBest, myReached, userId)))

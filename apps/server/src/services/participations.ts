@@ -1,6 +1,6 @@
 import { and, asc, count, desc, eq, isNull, max, min, or, sql, sum } from 'drizzle-orm'
 
-import { db } from '../db'
+import { db, type Executor } from '../db'
 import { participationIdOf } from '@jushuo/shared'
 import type { ScoreDimensions, WordScore } from '@jushuo/shared'
 import type { ArticleTheme, ArticleWordItem, ParticipationRecord, ScoreParts, WeakPoint } from '@jushuo/shared'
@@ -8,7 +8,7 @@ import { countedAsRecord } from './record-rule'
 import { getRank } from './leaderboard'
 import { playbackRefOf } from './recording'
 import { confirmedParticipation } from './participation-filter'
-import { addWordStatsForSubmission } from './word-stats'
+import { addWordStatsForSubmission, rebuildWordStatsForUser } from './word-stats'
 
 import { articles, participationLikes, participations, submissions } from '../db/schema'
 
@@ -36,7 +36,7 @@ import { articles, participationLikes, participations, submissions } from '../db
  */
 
 /** 库句柄 —— 可注入，理由同 services/article-index.ts 的 Database */
-type Database = typeof db
+type Database = Executor
 
 /** 参与记录的一行（不含任何时间戳以外的派生） */
 
@@ -658,58 +658,104 @@ export async function ensurePendingParticipation(
 
 /**
  * ⭐ 确认时的**统计聚合**（用户 2026-12-03 定）：
- *    · 词汇积分表（按词形累加 sum/count）、错误分布（按音素累加）、
- *    · 记下确认那一刻的名次与人数、清空 pending 指针、status 转 confirmed。
- * ⚠️ 调用方必须保证「本次确认是第一次」（否则会重复累加）。
+ *    · 词汇积分表（按词形累计 sum/count）、错误分布（按音素累计）——**从该句全部已确认提交重算**，
+ *      这样重复确认或崩溃恢复都不会翻倍/漏算；
+ *    · 记下确认那一刻的名次与人数（只有本次确实在确认该提交时才刷新）；
+ *    · 只有当待确认指针仍指向本提交（或已空）时，才清 pending 并转 confirmed；
+ *      若期间已有更新的提交待确认，保留那个指针与 pending 状态。
+ *    · 用户级单词统计：新确认走增量；恢复旧的半确认状态时整用户重建（绝对值）。
+ *
+ * ⚠️ 必须在确认事务内、已锁定用户/提交/参与行后调用；出错必须让调用方回滚整笔事务。
  */
 export async function recordConfirmationStats(
+  database: Database,
   userId: number,
   articleId: string,
   wordScores: WordScore[],
+  opts: {
+    wordStatsMode: 'increment' | 'rebuild'
+    snapshotRank: boolean
+    clearPendingFor?: string | null
+  },
 ): Promise<void> {
-  const [row] = await db
-    .select({ wordStats: participations.wordStats, errorStats: participations.errorStats })
-    .from(participations)
-    .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))
-    .limit(1)
-  if (!row) return
+  const rows = await database
+    .select({ wordScores: submissions.wordScores })
+    .from(submissions)
+    .where(
+      and(
+        eq(submissions.userId, userId),
+        eq(submissions.articleId, articleId),
+        eq(submissions.status, 'scored'),
+        countedAsRecord(),
+      ),
+    )
 
-  const wordStats: Record<string, { sum: number; count: number }> = { ...(row.wordStats ?? {}) }
-  const errorStats: Record<string, number> = { ...(row.errorStats ?? {}) }
-  for (const w of wordScores) {
-    const key = String(w.word ?? '').trim()
-    if (key) {
-      const cur = wordStats[key] ?? { sum: 0, count: 0 }
-      wordStats[key] = { sum: cur.sum + Number(w.score ?? 0), count: cur.count + 1 }
+  const wordStats: Record<string, { sum: number; count: number }> = {}
+  const errorStats: Record<string, number> = {}
+  for (const row of rows) {
+    if (!row.wordScores) continue
+    let scores: WordScore[] = []
+    try {
+      const parsed: unknown = JSON.parse(row.wordScores)
+      if (Array.isArray(parsed)) scores = parsed as WordScore[]
+    } catch {
+      /* 坏 JSON 不阻断确认；这一条不参与聚合 */
+      continue
     }
-    for (const phone of w.badPhones ?? []) {
-      const p = String(phone ?? '').trim()
-      if (p) errorStats[p] = (errorStats[p] ?? 0) + 1
+    for (const w of scores) {
+      const key = String(w.word ?? '').trim()
+      if (key) {
+        const cur = wordStats[key] ?? { sum: 0, count: 0 }
+        wordStats[key] = { sum: cur.sum + Number(w.score ?? 0), count: cur.count + 1 }
+      }
+      for (const phone of w.badPhones ?? []) {
+        const p = String(phone ?? '').trim()
+        if (p) errorStats[p] = (errorStats[p] ?? 0) + 1
+      }
     }
   }
 
-  const rank = await getRank(articleId, userId)
-  await db
+  const [part] = await database
+    .select({ pendingSubmissionId: participations.pendingSubmissionId })
+    .from(participations)
+    .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))
+    .for('update')
+    .limit(1)
+  if (!part) return
+
+  const rank = opts.snapshotRank ? await getRank(articleId, userId, database) : null
+  let pendingPatch: { pendingSubmissionId: string | null; status: string } | null = null
+  if (opts.clearPendingFor) {
+    if (
+      part.pendingSubmissionId === null ||
+      part.pendingSubmissionId === opts.clearPendingFor
+    ) {
+      pendingPatch = { pendingSubmissionId: null, status: 'confirmed' }
+    } else {
+      pendingPatch = { pendingSubmissionId: part.pendingSubmissionId, status: 'pending' }
+    }
+  }
+
+  await database
     .update(participations)
     .set({
       wordStats,
       errorStats,
-      lastRank: rank.rank,
-      lastRankCount: rank.participantCount,
-      pendingSubmissionId: null,
-      status: 'confirmed',
+      ...(rank
+        ? { lastRank: rank.rank, lastRankCount: rank.participantCount }
+        : {}),
+      ...(pendingPatch ?? {}),
     })
     .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))
 
   /**
-   * ⭐ 用户级单词统计（prd §7.15）：跨句子累计「读过的单词 / 次数 / 平均分」。
-   * ⚠️ 只在这里（第一次确认）加一次；历史回填走 `backfillWordStats` 的绝对值 upsert。
-   * ⚠️ 统计失败不拦确认 —— 它只是派生汇总，丢了可用 `pnpm db:word-stats --apply` 重算。
+   * 用户级单词统计（prd §7.15）：跨句累计「读过的单词 / 次数 / 平均分」。
+   * 新确认直接在本事务内增量；恢复旧数据时整用户重算，避免半途写入导致重复累计。
    */
-  try {
-    await addWordStatsForSubmission(userId, articleId, wordScores)
-  } catch (err) {
-    console.warn('[word-stats] 更新失败：' + (err as Error).message)
+  if (opts.wordStatsMode === 'increment') {
+    await addWordStatsForSubmission(userId, articleId, wordScores, database)
+  } else {
+    await rebuildWordStatsForUser(userId, database)
   }
 }
 

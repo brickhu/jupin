@@ -334,7 +334,7 @@ export async function spendCookies(
  *    （他确实攻克了，规则也判了，只是没点那颗钮）。
  *    ⇒ 所以调用方在**"结果被收起来"的任意一条路上**都要调这个函数。
  *
- * ⚠️ **幂等**：`grantCookies` 靠账本唯一键 + affectedRows 保证重复调用不会多发 ✓
+ * ⚠️ **幂等**：`grantCookies` 靠账本查重 + 用户行锁 + 唯一键保证重复调用不会多发 ✓
  *    ⇒ 两条路都调、或者连点两下，都只会发一次 ✓
  *
  * ⚠️ 金额**不在这里算**：结算时已经算好并落进 `submissions.cookies_earned`
@@ -342,45 +342,53 @@ export async function spendCookies(
  *
  * @returns null = 这条提交不存在 / 不属于这个人（调用方回 404）
  */
+export async function claimCookiesIn(
+  database: Executor,
+  userId: number,
+  submissionId: string,
+): Promise<{ claimed: number; cookies: CookieView } | null> {
+  const [row] = await database
+    .select({
+      earned: submissions.cookiesEarned,
+      participationId: submissions.participationId,
+    })
+    .from(submissions)
+    .where(and(eq(submissions.id, submissionId), eq(submissions.userId, userId)))
+    .limit(1)
+
+  if (!row) return null
+
+  /**
+   * ⚠️ 结算还没跑完（cookiesEarned 为 null）时**什么都不发**：
+   *    那说明这一把还没出分，页面根本没到结果态 —— 这时候"领"是没有依据的。
+   *    返回 0 而不是报错：调用方可能只是抢跑了一帧。
+   */
+  const earned = row.earned ?? 0
+  const granted = await grantCookies(database, {
+    userId,
+    submissionId,
+    participationId: row.participationId,
+    earned,
+  })
+
+  /**
+   * ⚠️⚠️ 回的是"**这一次真的发了多少**"，不是"这一把该得多少" ✗
+   *
+   * 重复领取时 `grantCookies` 会返回 false ⇒ 这里必须是 0 ✓，
+   * 否则客户端会把同一笔饼干再加一次。
+   */
+  return { claimed: granted ? earned : 0, cookies: await readCookies(userId, database) }
+}
+
+/**
+ * ⭐ 独立事务里的领取入口。确认 / 补结算已经持有事务与用户锁时，
+ *    用 `claimCookiesIn` 把领取并入同一事务，避免嵌套开第二个事务。
+ */
 export async function claimCookies(
   userId: number,
   submissionId: string,
 ): Promise<{ claimed: number; cookies: CookieView } | null> {
-  return db.transaction(async (tx) => {
-    const [row] = await tx
-      .select({
-        earned: submissions.cookiesEarned,
-        participationId: submissions.participationId,
-      })
-      .from(submissions)
-      .where(and(eq(submissions.id, submissionId), eq(submissions.userId, userId)))
-      .limit(1)
-
-    if (!row) return null
-
-    /**
-     * ⚠️ 结算还没跑完（cookiesEarned 为 null）时**什么都不发**：
-     *    那说明这一把还没出分，页面根本没到结果态 —— 这时候"领"是没有依据的。
-     *    返回 0 而不是报错：调用方可能只是抢跑了一帧。
-     */
-    const earned = row.earned ?? 0
-    const granted = await grantCookies(tx, {
-      userId,
-      submissionId,
-      participationId: row.participationId,
-      earned,
-    })
-
-    /**
-     * ⚠️⚠️ 回的是"**这一次真的发了多少**"，不是"这一把该得多少" ✗
-     *
-     * 重复领取时 `grantCookies` 会返回 false（查重挡住了）⇒ 这里必须是 0 ✓
-     * ⚠️ 我第一版回的是 `earned` ⇒ 客户端每次都会看到 `claimed: 10`，
-     *    于是它会**把"这一句共攒了多少"再加 10** ✗✗ —— 余额没重复发，
-     *    但页面上那个总数会一路虚涨（比余额错更难发现）。
-     */
-    return { claimed: granted ? earned : 0, cookies: await readCookies(userId, tx) }
-  })
+  return db.transaction(async (tx) => claimCookiesIn(tx, userId, submissionId))
 }
 
 /**

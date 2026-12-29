@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import {
   alignWordScores,
   plainWordsOf,
@@ -131,26 +131,32 @@ export async function readWordStats(userId: number, tx: Executor = db): Promise<
 /**
  * ⭐ 确认后累加这份成绩单的单词统计。
  *
- * ⚠️ 调用点在确认流程里、只在「第一次确认」时走（`freshConfirm`）——
- *    所以这里直接 + 即可；历史回填用绝对值 upsert，不是这个函数。
+ * ⚠️ 调用点在确认事务里、只对「首次确认 / 旧半确认恢复」走一次——
+ *    所以这里直接 + 即可；历史回填与恢复重建分别走绝对值 upsert / `rebuildWordStatsForUser`。
  * @returns 实际计入的词次数（0 = 没有逐词分 / 没有可计词）
  */
 export async function addWordStatsForSubmission(
   userId: number,
   articleId: string,
   wordScores: WordScore[] | null | undefined,
+  /**
+   * 传事务时必须与确认/结算同一个事务；不传会自己开事务。
+   * ⚠️ 确认流程的增量更新只在事务里调用，失败时整笔确认回滚。
+   */
+  database?: Executor,
 ): Promise<number> {
   if (!Array.isArray(wordScores) || wordScores.length === 0) return 0
-  const [article] = await db
+  const reader = database ?? db
+  const [article] = await reader
     .select({ text: articles.text })
     .from(articles)
     .where(eq(articles.id, articleId))
     .limit(1)
   const deltas = wordStatDeltasOf(article?.text ?? '', wordScores)
   if (deltas.length === 0) return 0
-  await db.transaction(async (tx) => {
+  const apply = async (database: Executor) => {
     for (const d of deltas) {
-      await tx
+      await database
         .insert(userWordStats)
         .values({
           userId,
@@ -165,8 +171,60 @@ export async function addWordStatsForSubmission(
           },
         })
     }
-  })
+  }
+  if (database) await apply(database)
+  else await db.transaction(apply)
   return deltas.reduce((n, d) => n + d.count, 0)
+}
+
+/**
+ * ⭐ **按用户重算单词统计**（恢复历史半确认数据用）。
+ *
+ * 只看该用户已确认提交的 `word_scores`，先删该用户旧统计行、再写绝对值；
+ * 重复运行结果相同。调用方负责事务与并发串行（确认流程持有用户行锁）。
+ */
+export async function rebuildWordStatsForUser(
+  userId: number,
+  database: Executor = db,
+): Promise<number> {
+  const rows = await database
+    .select({
+      wordScores: submissions.wordScores,
+      text: articles.text,
+    })
+    .from(submissions)
+    .leftJoin(articles, eq(articles.id, submissions.articleId))
+    .where(and(eq(submissions.userId, userId), countedAsRecord()))
+
+  const agg = new Map<string, { count: number; scoreSum: number }>()
+  for (const row of rows) {
+    if (!row.wordScores || !row.text) continue
+    let scores: WordScore[]
+    try {
+      const parsed: unknown = JSON.parse(row.wordScores)
+      if (!Array.isArray(parsed)) continue
+      scores = parsed as WordScore[]
+    } catch {
+      continue
+    }
+    for (const d of wordStatDeltasOf(row.text, scores)) {
+      const cur = agg.get(d.word) ?? { count: 0, scoreSum: 0 }
+      cur.count += d.count
+      cur.scoreSum += d.scoreSum
+      agg.set(d.word, cur)
+    }
+  }
+
+  await database.delete(userWordStats).where(eq(userWordStats.userId, userId))
+  for (const [word, v] of agg) {
+    await database.insert(userWordStats).values({
+      userId,
+      word,
+      readCount: v.count,
+      scoreSum: v.scoreSum,
+    })
+  }
+  return rows.length
 }
 
 export interface WordStatsBackfillResult {

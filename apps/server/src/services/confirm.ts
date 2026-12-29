@@ -2,13 +2,15 @@ import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
 
 import { getStorage } from '../storage'
 import { db } from '../db'
-import { participations, submissions } from '../db/schema'
-import { claimCookies, readCookies } from './cookies'
+import { participations, submissions, users } from '../db/schema'
+import { claimCookiesIn, readCookies } from './cookies'
 import { applyConfirmation, recordConfirmationStats, syncParticipation } from './participations'
 import { getBestExcluding, getRank } from './leaderboard'
 import { readPoints } from './points'
-import { settle } from './settle'
+import { countedAsRecord } from './record-rule'
+import { settleIn } from './settle'
 import { readStreakView } from './streak'
+import { refreshUserLevel } from './user-level'
 import { mergeWeakPoints, weakPointsOf } from './weak-points'
 import type { CookieView, PointsAwardView, StreakView, WeakPoint, WordScore } from '@jushuo/shared'
 
@@ -17,8 +19,9 @@ import type { CookieView, PointsAwardView, StreakView, WeakPoint, WordScore } fr
  *
  * 出分只写成绩单 + `participations.pending_submission_id` 指针；用户点「更新最佳」或
  * 「保留最佳」都会走到这里：
- *   写 `confirmed_at` → settle 算饼干 / 连战 / 奖励 → 发饼干流水 → 重算参与记录
- *   （分数 ≥ 已确认前高才替换最佳）→ 清空待确认指针。
+ *   同一数据库事务内：写 `confirmed_at` → settle 算饼干 / 连战 / 奖励 → 领饼干 →
+ *   重算参与记录（分数 ≥ 已确认前高才替换最佳）→ 薄弱词 / 统计 / 等级 →
+ *   仅当待确认指针仍指向本条时清空。语音清理在事务提交后做。
  *
  * ⚠️⚠️ **参与记录的口径不在这里** —— 判据是 `services/record-rule.ts` 的
  *    `countedAsRecord()`（`confirmed_at IS NOT NULL`，**只有那一处**）。
@@ -71,171 +74,206 @@ export async function confirmSubmission(
   userId: number,
   submissionId: string,
 ): Promise<ConfirmOutcome | null> {
-  const [row] = await db
-    .select({
-      id: submissions.id,
-      articleId: submissions.articleId,
-      status: submissions.status,
-      /** ⭐ 采纳与否看它（见 ③） */
-      score: submissions.score,
-      /** ⭐ 薄弱词的事实来源 */
-      wordScores: submissions.wordScores,
-      /** ⭐ 被采纳时要搬到档案上的三样 */
-      scoreParts: submissions.scoreParts,
-      audioKey: submissions.audioKey,
-      audioUrl: submissions.audioUrl,
-      audioDurationMs: submissions.audioDurationMs,
-    })
-    .from(submissions)
-    .where(and(eq(submissions.id, submissionId), eq(submissions.userId, userId)))
-    .limit(1)
+  type TxOutcome = Omit<ConfirmOutcome, 'audioPurged'> & { articleId: string }
 
-  if (!row) return null
+  /**
+   * ⭐⭐ **一笔确认 = 一个数据库事务**。
+   *
+   * 先锁用户行，再锁这条 submission，再锁该用户×该句的参与行；之后的结算、积分、
+   * 饼干入账、参与重建、薄弱词/统计/等级全部用同一个 `tx`。中间任何一步抛错都整体
+   * 回滚（包括 `confirmed_at`），客户端拿 5xx 后重试即可从干净状态再执行一次。
+   *
+   * ⚠️ 不再用 `confirmed_at` 的 AFFECTED ROWS 作为唯一执行门：
+   *    · 首次确认（`confirmedAt === null`）照常完整执行；
+   *    · 若已确认但参与行的 pending 指针仍指向本条（旧版本中断留下的半确认状态），
+   *      则走恢复：重算薄弱词/参与统计/用户单词统计、刷新等级并清掉本条的 pending；
+   *    · 若已确认且 pending 已不是本条，说明上次已完整完成：只读返回值，并对
+   *      可能遗留的结算/饼干领取做幂等补跑，不再累加统计或刷新名次。
+   */
+  const result = await db.transaction(async (tx): Promise<TxOutcome | null> => {
+    /** 锁用户：同一用户的确认操作串行；与扣能量/补签的锁顺序一致（users 在前）。 */
+    const [lockedUser] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update')
+      .limit(1)
+    if (!lockedUser) return null
 
-  // ① 还没出分 ⇒ 没有可确认的东西
-  if (row.status !== 'scored') {
-    const currentRank = await getRank(row.articleId, userId)
+    const [row] = await tx
+      .select({
+        id: submissions.id,
+        articleId: submissions.articleId,
+        status: submissions.status,
+        score: submissions.score,
+        wordScores: submissions.wordScores,
+        scoreParts: submissions.scoreParts,
+        audioKey: submissions.audioKey,
+        audioUrl: submissions.audioUrl,
+        audioDurationMs: submissions.audioDurationMs,
+        confirmedAt: submissions.confirmedAt,
+      })
+      .from(submissions)
+      .where(and(eq(submissions.id, submissionId), eq(submissions.userId, userId)))
+      .for('update')
+      .limit(1)
+
+    if (!row) return null
+
+    // ① 还没出分 ⇒ 没有可确认的东西
+    if (row.status !== 'scored') {
+      const currentRank = await getRank(row.articleId, userId, tx)
+      return {
+        confirmed: false,
+        adopted: false,
+        claimed: 0,
+        cookies: await readCookies(userId, tx),
+        points: { earned: 0, total: await readPoints(userId, tx) },
+        streak: await readStreakView(userId, undefined, tx),
+        rank: currentRank.rank,
+        participantCount: currentRank.participantCount,
+        articleId: row.articleId,
+      }
+    }
+
+    /**
+     * ② ⭐⭐ **采纳与否 —— 拿"已确认的最高前高"比**（判据见 record-rule.ts）。
+     *  `≥` 就算采纳：等于也换，同分但这次明细/录音更能代表当下。
+     */
+    const score = row.score === null ? null : Number(row.score)
+    const previousBest = await getBestExcluding(row.articleId, userId, submissionId, tx)
+    const adopted = score !== null && (previousBest === null || score >= previousBest)
+    const wasConfirmed = row.confirmedAt !== null
+
+    /**
+     * ④ 标记确认（锁定后再写）。已有 confirmed_at 的重试不刷新确认时间。
+     */
+    if (!wasConfirmed) {
+      const marked = await tx
+        .update(submissions)
+        .set({ confirmedAt: new Date() })
+        .where(
+          and(
+            eq(submissions.id, submissionId),
+            eq(submissions.userId, userId),
+            isNull(submissions.confirmedAt),
+          ),
+        )
+      const affected = Number((marked as unknown as [{ affectedRows?: number }])[0]?.affectedRows ?? 0)
+      if (affected !== 1) throw new Error('确认写入冲突：提交状态在锁内发生变化')
+    }
+
+    /**
+     * 参与行也锁住，用来判断这次是“首次确认 / 旧版半确认恢复 / 已完整完成的重试”。
+     * 新提交到来时 ensurePendingParticipation 会把 pending 指针换成新的提交；
+     * 因此这里不能无条件清空它。
+     */
+    const [participation] = await tx
+      .select({ pendingSubmissionId: participations.pendingSubmissionId })
+      .from(participations)
+      .where(and(eq(participations.userId, userId), eq(participations.articleId, row.articleId)))
+      .for('update')
+      .limit(1)
+    const pendingRef = participation?.pendingSubmissionId ?? null
+    const recovering = wasConfirmed && pendingRef === submissionId
+    const needsDerivedWrites = !wasConfirmed || recovering
+
+    /**
+     * ④.5–④.6 结算 + 饼干入账，始终幂等补跑。
+     * 必须在写 confirmed_at 之后：`settleIn` 的判据是 confirmed_at 非空。
+     */
+    await settleIn(tx, userId, submissionId)
+    const granted = await claimCookiesIn(tx, userId, submissionId)
+
+    /**
+     * ⑤–⑦.5 只有首次确认或旧版 half-confirm 恢复才写派生结果。
+     * 旧版可能已经算过一部分统计，所以恢复时上下文都从已确认提交重算（幂等）。
+     */
+    if (needsDerivedWrites) {
+      const confirmedRows = await tx
+        .select({ wordScores: submissions.wordScores })
+        .from(submissions)
+        .where(
+          and(
+            eq(submissions.userId, userId),
+            eq(submissions.articleId, row.articleId),
+            eq(submissions.status, 'scored'),
+            countedAsRecord(),
+          ),
+        )
+      let weakPoints: WeakPoint[] = []
+      for (const confirmedRow of confirmedRows) {
+        weakPoints = mergeWeakPoints(weakPoints, weakPointsOf(parseWordScores(confirmedRow.wordScores)))
+      }
+
+      // 参与记录的派生列（唯一写入方）；它在同一事务里读取刚写入的 confirmed_at。
+      await syncParticipation(userId, row.articleId, tx)
+
+      await applyConfirmation(
+        {
+          userId,
+          articleId: row.articleId,
+          weakPoints,
+          adopted,
+          scoreParts: row.scoreParts,
+          audioKey: row.audioKey,
+          audioUrl: row.audioUrl,
+          audioDurationMs: row.audioDurationMs,
+        },
+        tx,
+      )
+
+      await recordConfirmationStats(tx, userId, row.articleId, parseWordScores(row.wordScores), {
+        wordStatsMode: wasConfirmed ? 'rebuild' : 'increment',
+        snapshotRank: true,
+        clearPendingFor: submissionId,
+      })
+
+      await refreshUserLevel(userId, tx)
+    }
+
+    // ⑨ 返回事务内读到的权威结果（提交后再写回响应）
+    const [pointsRow] = await tx
+      .select({ earned: submissions.pointsEarned })
+      .from(submissions)
+      .where(eq(submissions.id, submissionId))
+      .limit(1)
+    const currentRank = await getRank(row.articleId, userId, tx)
+    const points: PointsAwardView = {
+      earned: Number(pointsRow?.earned ?? 0),
+      total: await readPoints(userId, tx),
+    }
+
     return {
-      confirmed: false,
-      adopted: false,
-      claimed: 0,
-      cookies: await readCookiesOnly(userId),
-      points: { earned: 0, total: await readPoints(userId) },
-      streak: await readStreakView(userId),
+      confirmed: true,
+      adopted,
+      claimed: granted?.claimed ?? 0,
+      cookies: granted?.cookies ?? (await readCookies(userId, tx)),
+      points,
+      streak: await readStreakView(userId, undefined, tx),
       rank: currentRank.rank,
       participantCount: currentRank.participantCount,
-      audioPurged: 0,
+      articleId: row.articleId,
     }
-  }
-
-  /**
-   * ② ⭐⭐ **采纳与否 —— 拿"已确认的最高前高"比**（判据见 record-rule.ts）。
-   *
-   * — 出分和提交战果拆开后，前高只认 confirmed_at 非空的提交，和榜单同一口径。
-   * ⚠️ **`≥` 就算采纳**：等于也换 —— 同分但这次明细/录音更能代表当下。
-   */
-  const score = row.score === null ? null : Number(row.score)
-  const previousBest = await getBestExcluding(row.articleId, userId, submissionId)
-  const adopted = score !== null && (previousBest === null || score >= previousBest)
-
-  /**
-   * ④ 标记确认。
-   * ⚠️ `confirmed_at IS NULL` 这个条件让它**幂等** —— 重复确认不会把时间往后推
-   *    （"第一次确认为准"，与 claim 的重复领取同口径）。
-   */
-  const marked = await db
-    .update(submissions)
-    .set({ confirmedAt: new Date() })
-    .where(and(eq(submissions.id, submissionId), isNull(submissions.confirmedAt)))
-  /** ⚠️ 只有**本次真的标记成功**才累加统计 —— 否则重复确认会把同一份成绩单算两次 */
-  /** ⚠️ drizzle 的 MySQL update 返回 [ResultSetHeader, fields] 数组——不是带 affectedRows 的对象 */
-  const freshConfirm = Number((marked as unknown as [{ affectedRows?: number }])[0]?.affectedRows ?? 0) > 0
-
-  /**
-   * ④.5 ⭐⭐ **确认后才结算战果**（用户 2026-12-18 定：出分和提交战果拆开）。
-   *
-   * 必须放在写 `confirmed_at` **之后**：`settle` 的 `countedAsRecord()` 只看已确认的提交。
-   * 它算饼干快照 / 连战（日期仍用 `submissions.created_at` 的北京时间自然日）/ 奖励；
-   * `cookies_earned IS NULL` 守卫让重复确认不会重复结算。
-   * ⚠️ 还没结算过的已确认行也要走到这里（崩溃恢复）—— 不按 `freshConfirm` 跳过。
-   */
-  await settle(userId, submissionId)
-
-  /**
-   * ④.6 饼干发放入账（读上一步算好的 cookies_earned 快照，幂等）。
-   */
-  const granted = await claimCookies(userId, submissionId)
-
-  /**
-   * ⭐ 积分的读出口（prd §7.6a）：`points_earned` 是 settle 落的这一把快照；
-   *    `total` 从 point_ledger 现算（积分只增不减，不在 users 上存缓存列）。
-   */
-  const [pointsRow] = await db
-    .select({ earned: submissions.pointsEarned })
-    .from(submissions)
-    .where(eq(submissions.id, submissionId))
-    .limit(1)
-  const points: PointsAwardView = {
-    earned: Number(pointsRow?.earned ?? 0),
-    total: await readPoints(userId),
-  }
-
-  /**
-   * ⑤ **薄弱词汇累计**：`新的 = 老的 + 这份成绩单的`（合并，不是覆盖）。
-   * ⚠️ 读老值要在写之前（同一个事务之外读一次即可 —— 这个用户在这一句上的确认是串行的：
-   *    他自己点，而且每次都以 submissionId 为单位）。
-   */
-  const [old] = await db
-    .select({ weakPoints: participations.weakPoints })
-    .from(participations)
-    .where(and(eq(participations.userId, userId), eq(participations.articleId, row.articleId)))
-    .limit(1)
-  const added = weakPointsOf(parseWordScores(row.wordScores))
-  const weakPoints = mergeWeakPoints((old?.weakPoints ?? []) as WeakPoint[], added)
-
-  /**
-   * ⑥ 参与记录的**派生列** —— 唯一写入方（services/participations.ts）。
-   * ⚠️ 必须在 ④ **之后**（`confirmed_at` 已写入）——参与聚合只统计已确认的提交。
-   * ⚠️ 它**只写派生列**（见 upsertOne），所以碰不到下面那些"算不出来的状态"。
-   */
-  await syncParticipation(userId, row.articleId)
-
-  /**
-   * ⑦ **竞技档案的状态列**（prd §7.2）：
-   *   · 被采纳 ⇒ **分数明细 / 录音换成这一份**（分数本身由 ⑥ 的聚合给出）
-   *   · 没采纳 ⇒ 这三样**都不动**（只进不退）
-   *   · **两条路都要**：薄弱词累计
-   *   · `recordConfirmationStats` 随后会清空待确认指针并写 confirmed 状态。
-   */
-  await applyConfirmation({
-    userId,
-    articleId: row.articleId,
-    weakPoints,
-    adopted,
-    scoreParts: row.scoreParts,
-    audioKey: row.audioKey,
-    audioUrl: row.audioUrl,
-    audioDurationMs: row.audioDurationMs,
   })
 
+  if (!result) return null
+
   /**
-   * ⑦.5 ⭐ **词汇积分表 / 错误分布 / 名次快照**（用户 2026-12-03 定）：
-   *   · wordStats：按词形累加 `sum += score, count += 1`（读时 avg = sum/count）；
-   *   · errorStats：按音素累加读错次数（`badPhones` 每个 +1）；
-   *   · lastRank：确认那一刻的名次与人数（用来算「距上次参与名次变化」）；
-   *   · 顺手把 `pendingSubmissionId` 清掉、`status` 转 confirmed（三态从此进「已参与」）。
+   * ⑧ 语音清理：只清已确认且非当前最佳的那几份。**在事务提交后做**——文件删除
+   * 不可回滚；失败不能把已提交的确认变成 500，留给下一次确认/运维清理。
    */
-  if (freshConfirm) {
-    await recordConfirmationStats(userId, row.articleId, parseWordScores(row.wordScores))
-    /**
-     * ⭐ `users.level` 由 participations.bestScore 推出来；最佳战绩直到这一刻才可能变，
-     *    所以在确认后刷新（失败不影响确认）。
-     */
+  const { articleId, ...outcome } = result
+  let audioPurged = 0
+  if (outcome.confirmed) {
     try {
-      const { refreshUserLevel } = await import('./user-level')
-      await refreshUserLevel(userId)
+      audioPurged = await purgeSupersededAudio(userId, articleId)
     } catch (err) {
-      console.warn('[confirm] 能力等级没更新（不影响确认）：' + (err as Error).message)
+      console.warn('[confirm] 语音清理失败（确认已提交，留待下次补偿）：' + (err as Error).message)
     }
   }
 
-  // ⑧ 语音清理：只留参与记录指着的那一份（没被采纳的那份就在这里删）
-  const audioPurged = await purgeSupersededAudio(userId, row.articleId)
-
-  /** ⑨ 排名提示要显示的名次 / 人数：重算后的当前值，与榜单同一条 getRank 口径 */
-  const currentRank = await getRank(row.articleId, userId)
-
-  return {
-    confirmed: true,
-    adopted,
-    claimed: granted?.claimed ?? 0,
-    cookies: granted?.cookies ?? (await readCookiesOnly(userId)),
-    points,
-    streak: await readStreakView(userId),
-    rank: currentRank.rank,
-    participantCount: currentRank.participantCount,
-    audioPurged,
-  }
+  return { ...outcome, audioPurged }
 }
 
 /** `submissions.word_scores` 是 JSON 文本；脏数据当空（一条坏行不该让确认失败） */
@@ -247,12 +285,6 @@ function parseWordScores(text: string | null): WordScore[] {
   } catch {
     return []
   }
-}
-
-/** 兜底读一次余额（granted 为空时才会走到；正常路径用不到）。
- *  ⚠️ 静态导入而不是动态 import：cookies.ts 不反向依赖本文件，没有环。 */
-async function readCookiesOnly(userId: number): Promise<CookieView> {
-  return readCookies(userId)
 }
 
 /**

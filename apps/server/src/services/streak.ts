@@ -63,8 +63,12 @@ export function streakView(state: StreakState, date: string = today()): StreakVi
 }
 
 /** 直接读库并组装视图（用于 /me、/schedules 这类只读场景） */
-export async function readStreakView(userId: number, date: string = today()): Promise<StreakView> {
-  const [row] = await Promise.all([db.select().from(users).where(eq(users.id, userId)).limit(1)])
+export async function readStreakView(
+  userId: number,
+  date: string = today(),
+  database: Executor = db,
+): Promise<StreakView> {
+  const [row] = await Promise.all([database.select().from(users).where(eq(users.id, userId)).limit(1)])
   /**
    * ⚠️⚠️ 兜底条件必须看 **row[0]**，不能看 row —— 查不到时拿到的是**空数组**，
    *    而空数组是真值，写 `row ? ...` 这条兜底永远不会生效（会直接崩）。
@@ -138,8 +142,12 @@ export interface ReadResult {
  *
  * ⚠️ 只在这条路径上计入 —— 打卡必须**绑定在真实产出上**（一段被评测过的录音）。
  */
-export async function recordRead(userId: number, date: string = today()): Promise<ReadResult> {
-  const [row] = await db.select().from(users).where(eq(users.id, userId)).limit(1)
+export async function recordRead(
+  userId: number,
+  date: string = today(),
+  database: Executor = db,
+): Promise<ReadResult> {
+  const [row] = await database.select().from(users).where(eq(users.id, userId)).limit(1)
   if (!row) throw new Error(`用户不存在: ${userId}`)
 
   const before = stateOf(row)
@@ -155,7 +163,7 @@ export async function recordRead(userId: number, date: string = today()): Promis
     streakBest: outcome.streakBest,
     lastReadDate: outcome.lastReadDate,
   }
-  await db
+  await database
     .update(users)
     .set({
       streakDays: state.streakDays,
