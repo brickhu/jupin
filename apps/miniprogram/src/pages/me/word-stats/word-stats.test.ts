@@ -45,6 +45,19 @@ describe('单词统计（prd §7.15）', () => {
     expect(TS).toContain('wordSheet')
   })
 
+  it('每行单词后有加号：点击加入生词本，已加入的显示勾（不触发整行词典）', () => {
+    expect(JSON_SRC.usingComponents['ui-icon']).toBe('/components/ui-icon/ui-icon')
+    expect(WXML).toContain('catchtap="onAddVocab"')
+    expect(WXML).toContain("'local:plus'")
+    expect(WXML).toContain("'local:checked'")
+    expect(TS).toContain('listVocab()')
+    expect(TS).toContain('addVocabWord(word)')
+    expect(TS).toContain('wordStatKeyOf(item.word)')
+    expect(TS).toContain('added: addedKeys.has(item.word)')
+    expect(TS).toContain('rows: this.data.rows.map((r) => (r.word === word ? { ...r, added: true } : r))')
+    expect(TS).toContain('if (!row || row.added || this.addingWords.has(word)) return')
+  })
+
   it('用户面板入口：原「学习统计」占位换成可点的「单词统计」', () => {
     const me = APP.subpackages.find((p) => p.root === 'pages/me')
     expect(me?.pages).toContain('word-stats/word-stats')
