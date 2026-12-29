@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B513** **体验版改连新 Prod，开发版连 Dev，模拟器连 local**
-  · 用户 2026-12-29 定：体验版（trial）与正式版（release）都使用新的 prod 环境；开发版（develop，真机调试/预览）使用 dev；模拟器（devtools）使用 local。
-  · 抽出纯函数分流规则并补测试，更新 config 注释、AGENTS、部署文档中的旧口径和旧 prod 环境 ID/域名。
-  **做完的标志**：platform/envVersion 组合测试覆盖模拟器、开发版、体验版、正式版；全仓 typecheck/test/docs 通过；commit 带 `plan B513`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4088,6 +4083,11 @@
   · `initDatabase()` 在迁移前调用 `ensureDefaultGoods()`：全新 prod 首启时表还不存在，商品目录初始化静默失败，健康检查 `goodsCount=0`、购买页无商品。
   · 把 `ensureDefaultGoods()` 放到迁移/种子之后、最终健康统计之前；无 `AUTO_MIGRATE` 的本地库仍在早退路径执行商品目录初始化。补启动顺序守门测试。
   **做完的标志**：首次空库启动后商品目录自动补齐、`/health` 的 `goodsCount` / `prices` 正确；本地与云端启动顺序测试通过；commit 带 `plan B512`。
+
+- [x] **B513** **体验版改连新 Prod，开发版连 Dev，模拟器连 local**
+  · 用户 2026-12-29 定：体验版（trial）与正式版（release）都使用新的 prod 环境；开发版（develop，真机调试/预览）使用 dev；模拟器（devtools）使用 local。
+  · 抽出纯函数分流规则并补测试，更新 config 注释、AGENTS、部署文档中的旧口径和旧 prod 环境 ID/域名。
+  **做完的标志**：platform/envVersion 组合测试覆盖模拟器、开发版、体验版、正式版；全仓 typecheck/test/docs 通过；commit 带 `plan B513`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
