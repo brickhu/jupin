@@ -72,4 +72,5 @@ export {
   themeFromHash,
   today,
   wordLevel,
+  wordStatKeyOf,
 } from '../../../../packages/shared/src/index'
