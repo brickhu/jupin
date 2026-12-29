@@ -13,13 +13,13 @@
 
   <block wx:else>
   <!-- ── ① 总数卡 ─────────────────────────────────────────── -->
-  <view class="bg-page-1 rounded-md p-5">
+  <view class="bg-page-2 rounded-md p-5">
     <text class="text-26rpx text-page-on/50">{{copy.myPoints}}</text>
     <view class="flex items-center justify-between mt-1">
       <text class="text-display font-bold text-page-on leading-[1]">{{pointsText}}</text>
       <text class="text-88rpx leading-[1]">⭐</text>
     </view>
-    <view class="h-[2rpx] bg-page-2 mt-4"></view>
+    <view class="h-[2rpx] bg-page-3 mt-4"></view>
     <view class="flex items-center gap-2 mt-3">
       <text class="text-26rpx text-page-on/50 flex-1 leading-[1.6]">{{copy.pointsRule}}</text>
       <ui-icon class="text-xl text-page-on/65 shrink-0" name="local:info" />
