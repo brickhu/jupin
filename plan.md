@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B509** **修复云托管构建缺少内容流水线源码导致的 TS2307**
-  · `apps/server/scripts/backfill-word-syllables.ts` 会被服务端 `tsc --noEmit` 检查，并引用 `tools/pipeline/src/lib/word-info.ts`；云托管 Docker 构建阶段只复制了 workspace manifest，没有复制这份源码，导致 dev/prod 构建失败。
-  · 在 Docker 构建阶段补齐该纯函数源码（不把工具链带入运行镜像），并用构建上下文测试防止本地能找到、容器里找不到的回归。
-  **做完的标志**：Docker 构建阶段的 `pnpm --filter @jushuo/server build` 通过；本地 typecheck / test 与文档检查通过；commit 带 `plan B509`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4068,6 +4063,11 @@
   · `lib/item-cache.ts` 的 meta/stats/participation 缓存改为模块级内存镜像，读取不再每次同步解析整张 storage map，写入按批/延时落盘；保持 TTL、条数上限、按账号隔离和清空入口语义。
   · 退出或页面隐藏前的落盘入口保持可靠；失败不影响内存使用与页面加载。
   **做完的标志**：缓存读写不再逐次全量读写 storage；TTL/淘汰/清空/账号隔离测试通过；全量检查通过；commit 带 `plan B508`。
+
+- [x] **B509** **修复云托管构建缺少内容流水线源码导致的 TS2307**
+  · `apps/server/scripts/backfill-word-syllables.ts` 会被服务端 `tsc --noEmit` 检查，并引用 `tools/pipeline/src/lib/word-info.ts`；云托管 Docker 构建阶段只复制了 workspace manifest，没有复制这份源码，导致 dev/prod 构建失败。
+  · 在 Docker 构建阶段补齐该纯函数源码（不把工具链带入运行镜像），并用构建上下文测试防止本地能找到、容器里找不到的回归。
+  **做完的标志**：Docker 构建阶段的 `pnpm --filter @jushuo/server build` 通过；本地 typecheck / test 与文档检查通过；commit 带 `plan B509`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
