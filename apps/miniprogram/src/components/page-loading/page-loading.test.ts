@@ -15,6 +15,15 @@ function walk(dir: string, out: string[] = []): string[] {
   return out
 }
 
+function walkTs(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name)
+    if (statSync(p).isDirectory()) walkTs(p, out)
+    else if (p.endsWith('.ts') && !p.endsWith('.test.ts')) out.push(p)
+  }
+  return out
+}
+
 /**
  * ⭐ 页面级数据加载统一为「页面居中一颗 spinner」：
  *    · 所有有首屏数据加载的二级页面必须用共享的 page-loading；
@@ -82,5 +91,63 @@ describe('页面级加载态统一', () => {
       const src = read(rel)
       for (const text of oldTexts) expect(src, rel + ' 仍含旧文案：' + text).not.toContain(text)
     }
+  })
+
+  it('收藏 / 标签 / 搜索经 sentence-list 统一显示整页 spinner', () => {
+    for (const rel of [
+      'pages/me/collection/collection.wxml',
+      'pages/tag/tag.wxml',
+      'pages/search/index.wxml',
+    ]) {
+      expect(read(rel), rel).toContain('<sentence-list')
+    }
+    expect(read('components/sentence-list/sentence-list.wxml')).toContain(
+      '<page-loading wx:if="{{loading && rows.length === 0}}" />',
+    )
+  })
+
+  it('加入 / 修改资料的身份等待经 boot-overlay 使用同一颗 page-loading', () => {
+    for (const rel of ['pages/join/join.wxml', 'pages/me/edit-user/edit-user.wxml']) {
+      expect(read(rel), rel).toContain('<boot-overlay')
+    }
+    expect(read('components/boot-overlay/boot-overlay.wxml')).toContain('<page-loading />')
+  })
+
+  /**
+   * 首屏没数据时页面主体必须不渲染：余额卡 / 流水标题 / 榜单 tab 不能露在 spinner 后面。
+   * 断言 `<page-loading>` 紧接在 nav-bar 之后，且后面的业务内容都在 `<block wx:else>` 里。
+   */
+  it('有页头 / 余额卡 / tab 的二级页在首屏加载时只留导航栏 + 整页 spinner', () => {
+    const HIDDEN_BODY: [string, string][] = [
+      ['pages/me/cookies/cookies.wxml', 'loading && rows.length === 0'],
+      ['pages/me/points/points.wxml', 'loading && rows.length === 0'],
+      ['pages/me/energy/ledger.wxml', 'loading && rows.length === 0'],
+      ['pages/me/notifications/notifications.wxml', 'loading && rows.length === 0'],
+      ['pages/topplayer/index.wxml', 'loading'],
+    ]
+    for (const [rel, cond] of HIDDEN_BODY) {
+      const wxml = read(rel)
+      const navAt = wxml.indexOf('<nav-bar')
+      const navEnd = wxml.indexOf('/>', navAt) + 2
+      const tag = `<page-loading wx:if="{{${cond}}}" />`
+      const loadAt = wxml.indexOf(tag, navEnd)
+      expect(navAt, rel).toBeGreaterThan(-1)
+      expect(loadAt, rel).toBeGreaterThan(navEnd)
+      /** nav-bar 与 spinner 之间只允许注释 / 空白，不能有业务节点 */
+      const between = wxml.slice(navEnd, loadAt)
+      expect(between.replace(/<!--[\s\S]*?-->/g, '').trim(), rel).toBe('')
+      /** 页面主体必须从 spinner 的 wx:else 开始，加载期间不渲染 */
+      expect(wxml.slice(loadAt + tag.length).trimStart().startsWith('<block wx:else>'), rel).toBe(true)
+    }
+  })
+
+  it('二级页面数据加载不再调用 wx.showLoading toast；长按词明细用整页 spinner', () => {
+    const files = walkTs(join(SRC, 'pages')).filter((f) => !f.includes(`${join('pages', 'index')}`))
+    for (const f of files) {
+      expect(readFileSync(f, 'utf-8'), f).not.toMatch(/wx\.showLoading\s*\(/)
+    }
+    expect(read('pages/leaderboard/leaderboard.wxml')).toContain(
+      '<page-loading wx:if="{{wordDetailLoading}}" />',
+    )
   })
 })

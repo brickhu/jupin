@@ -83,6 +83,8 @@ Page({
       participationId: '',
       canListen: true,
     },
+    /** 长按词块后取该词的完整明细（页面级 spinner，不用 wx.showLoading toast） */
+    wordDetailLoading: false,
     /** 单击词块：该用户这个词的录音提示条（同首页；带分数 / 分值色） */
     wordSpeakToast: { visible: false, word: '', playing: false, score: '', tone: '' },
   },
@@ -442,16 +444,17 @@ Page({
     const index = Number(e.detail?.index)
     const participationId = String(e.detail?.participationId || '')
     if (!Number.isFinite(index) || index < 0 || !participationId) return
+    if (this.data.wordDetailLoading) return
     /** 要看词级面板：当前词音 / 提示条先收掉 */
     this.cancelWordSpeak()
     const generation = this.listGeneration
     try {
       let details: WordScoreDetail[] | null
-      wx.showLoading({ title: COPY.messages.common.loadingPlain, mask: true })
+      this.setData({ wordDetailLoading: true })
       try {
         details = await this.ensureWordDetails(participationId)
       } finally {
-        wx.hideLoading()
+        this.setData({ wordDetailLoading: false })
       }
       if (generation !== this.listGeneration) return
       if (!details) {

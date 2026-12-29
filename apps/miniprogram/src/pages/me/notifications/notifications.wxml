@@ -8,6 +8,10 @@
   <boot-overlay />
   <nav-bar id="nav" title="{{copy.notifications}}" />
 
+  <!-- ⭐ 首屏数据没回来之前页面主体不渲染：只留导航栏 + 居中 spinner -->
+  <page-loading wx:if="{{loading && rows.length === 0}}" />
+
+  <block wx:else>
   <!-- 页头：有未读才显示（未读数 + 全部已读）；没有未读时整块不占位 -->
   <view wx:if="{{unreadCount > 0}}" class="flex items-center justify-between mt-2 mb-3">
     <text class="text-26rpx text-page-on/50">{{unreadCount}} {{copy.unreadSuffix}}</text>
@@ -37,9 +41,6 @@
     <text class="text-xs text-page-on/40 text-center leading-[1.6]">{{copy.notificationsEmptyHint}}</text>
   </view>
 
-  <!-- 首屏加载中 -->
-  <page-loading wx:if="{{loading && rows.length === 0}}" />
-
   <!-- 加载更早 -->
   <view wx:if="{{nextCursor !== null}}" class="mt-4 text-center py-[20rpx] rounded-full bg-page-1 text-page-on/50 text-26rpx"
         bindtap="onMore" hover-class="opacity-60">
@@ -51,5 +52,6 @@
     <text class="text-xs text-error leading-[1.6]">{{error}}</text>
     <text class="text-xs text-accent ml-2" bindtap="onRetry">{{copy.retry}}</text>
   </view>
+  </block>
 
 </view>

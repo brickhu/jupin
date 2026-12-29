@@ -11,6 +11,9 @@
   <!-- 加载中 -->
   <page-loading wx:if="{{loading}}" />
 
+  <!-- 长按词块取完整明细：与页面首屏同一颗整页 spinner（不再用 wx.showLoading toast） -->
+  <page-loading wx:if="{{wordDetailLoading}}" />
+
   <!-- 加载失败 -->
   <view wx:elif="{{error}}" class="flex-1 flex flex-col items-center justify-center gap-3 px-5">
     <text class="text-sm text-page-on/50 text-center">{{error}}</text>

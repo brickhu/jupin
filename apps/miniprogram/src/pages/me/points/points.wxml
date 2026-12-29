@@ -8,6 +8,10 @@
   <boot-overlay />
   <nav-bar id="nav" title="{{copy.points}}" />
 
+  <!-- ⭐ 首屏数据没回来之前页面主体不渲染：只留导航栏 + 居中 spinner（不回显 0 积分 / 空流水标题） -->
+  <page-loading wx:if="{{loading && rows.length === 0}}" />
+
+  <block wx:else>
   <!-- ── ① 总数卡 ─────────────────────────────────────────── -->
   <view class="bg-page-1 rounded-md p-5">
     <text class="text-26rpx text-page-on/50">{{copy.myPoints}}</text>
@@ -32,9 +36,6 @@
   <!-- 空态：说清"怎么才会有" -->
   <text class="text-xs text-page-on/50 block py-8 text-center" wx:if="{{!loading && rows.length === 0}}">{{copy.noPointsLedger}}</text>
 
-  <!-- 加载中（首屏） -->
-  <page-loading wx:if="{{loading && rows.length === 0}}" />
-
   <!-- 加载更早 -->
   <view class="mt-4 text-center py-[20rpx] rounded-full bg-page-1 text-page-on/50 text-26rpx"
         wx:if="{{hasMore}}" bindtap="onMore" hover-class="active__opacity-60">
@@ -46,5 +47,6 @@
     <text class="text-xs text-error leading-[1.6]">{{error}}</text>
     <text class="text-xs text-accent ml-2" bindtap="onRetry">{{copy.retry}}</text>
   </view>
+  </block>
 
 </view>
