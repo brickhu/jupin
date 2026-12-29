@@ -27,11 +27,6 @@
 
 ## 在做
 
-- [ ] **B481** **用户面板「经验」统计卡右侧的 ⭐ emoji 改为用户提供的彩色星形 SVG**
-  · 用户 2026-12-29：把用户面板经验统计右侧的 emoji 换成提供的 SVG；经验就是以前的积分。
-  · 设计源加入根目录 `.icons.json`（`points-star`，128×128 viewBox、多色路径原样保留）；因三色 SVG 不能套单色 mask 的 `<ui-icon>`，按 cookie / fire 的既有做法落成本地资源 `/assets/points-star.svg` 并用 `<image>` 渲染，`user-sheet` 第一张统计卡不再用 ⭐ 字符。
-  **做完的标志**：用户面板经验卡右侧显示用户提供的彩色星形（三色与 viewBox 原样保留）；图标源在 `.icons.json`、页面走本地 SVG 资源；相关测试、小程序 typecheck / build 通过并提交 `plan B481`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -3913,6 +3908,11 @@
   · 用户 2026-12-29：「用户面板中：『我的跟读』前面的图标换成 `coolicons:chat-circle-quote-sharp`，图标要采用统一的 iconify 的组件。」
   · `user-sheet` 菜单项 `participations` 的 icon 改为该 iconify 名；`menu-item` 继续用统一 `<ui-icon name="{{icon}}" />` 渲染；发布图标清单 `tools/iconfont/build.mjs` 用新图标替换不再使用的 `mdi:book-open-outline`，重新生成 `icons.wxss` / `lib/icon-names.ts` 与图标缓存。
   **做完的标志**：用户面板「我的跟读」左侧显示新图标；图标走 `ui-icon` / iconify 名而不是图片或手写字体类；图标预算与生成物守卫测试、小程序 typecheck / test / build 通过并提交 `plan B480`。
+
+- [x] **B481** **用户面板「经验」统计卡右侧的 ⭐ emoji 改为用户提供的彩色星形 SVG**
+  · 用户 2026-12-29：把用户面板经验统计右侧的 emoji 换成提供的 SVG；经验就是以前的积分。
+  · 设计源加入根目录 `.icons.json`（`points-star`，128×128 viewBox、多色路径原样保留）；因三色 SVG 不能套单色 mask 的 `<ui-icon>`，按 cookie / fire 的既有做法落成本地资源 `/assets/points-star.svg` 并用 `<image>` 渲染，`user-sheet` 第一张统计卡不再用 ⭐ 字符。
+  **做完的标志**：用户面板经验卡右侧显示用户提供的彩色星形（三色与 viewBox 原样保留）；图标源在 `.icons.json`、页面走本地 SVG 资源；相关测试、小程序 typecheck / build 通过并提交 `plan B481`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
