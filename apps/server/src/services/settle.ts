@@ -9,7 +9,7 @@ import { arenaSnapshot, computeCookies, highestInSentence } from './cookies'
 import { POINT_REASON, grantPoints } from './points'
 import { computeReadingPointsOf, parseWordScoresOf } from './reading-points'
 import { evaluateRewards, type GrantedReward } from './rewards'
-import { recordRead } from './streak'
+import { recordReadIn } from './streak'
 import { countedAsRecord } from './record-rule'
 
 /**
@@ -107,7 +107,7 @@ export async function settleIn(
 
   const score = Number(row.score)
 
-  // ⚠️ streak 的「读之前」必须在 recordRead 之前取 —— 它对坚持不懈的跨档判定是必需的
+  // ⚠️ streak 的「读之前」必须在 recordReadIn 之前取 —— 它对坚持不懈的跨档判定是必需的
   const [before] = await database
     .select({ streakDays: users.streakDays })
     .from(users)
@@ -116,7 +116,7 @@ export async function settleIn(
   const streakBefore = before?.streakDays ?? 0
 
   // ---- ① streak：只算天数（⚠️ 解冻卡已作废；断档改成花饼干补签 / 整段修复，见 prd §7.8）----
-  const read = await recordRead(userId, dayKey(row.createdAt), database)
+  const read = await recordReadIn(database, userId, dayKey(row.createdAt))
 
   // ---- ② 饼干 / 积分：历史最好分**排除本次提交**；逐词分按原句词位对齐 ----
   const [bestSentence, snapshot, points] = await Promise.all([

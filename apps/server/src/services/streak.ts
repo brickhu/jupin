@@ -141,13 +141,30 @@ export interface ReadResult {
  * ⚠️ **幂等**：同一天调多少次都只算一次（纯函数里已挡住）。
  *
  * ⚠️ 只在这条路径上计入 —— 打卡必须**绑定在真实产出上**（一段被评测过的录音）。
+ *
+ * ⚠️⭐ 并发安全：必须在事务里先 `SELECT ... FOR UPDATE` 锁住用户行，再按最新状态算
+ *    并写回，否则两个并发确认会拿同一份旧 `lastReadDate` 互相覆盖。
+ *    独立调用走本函数（自己开事务）；已经在事务里的调用方用 `recordReadIn`。
  */
-export async function recordRead(
+export async function recordRead(userId: number, date: string = today()): Promise<ReadResult> {
+  return db.transaction((tx) => recordReadIn(tx, userId, date))
+}
+
+/**
+ * ⭐ 在调用方事务里记录连战。调用方需保证通过同一个事务执行（本函数会锁用户行）。
+ *    与 `makeUpStreak` / `repair` 同锁序：users 行在最前面。
+ */
+export async function recordReadIn(
+  database: Executor,
   userId: number,
   date: string = today(),
-  database: Executor = db,
 ): Promise<ReadResult> {
-  const [row] = await database.select().from(users).where(eq(users.id, userId)).limit(1)
+  const [row] = await database
+    .select()
+    .from(users)
+    .where(eq(users.id, userId))
+    .for('update')
+    .limit(1)
   if (!row) throw new Error(`用户不存在: ${userId}`)
 
   const before = stateOf(row)

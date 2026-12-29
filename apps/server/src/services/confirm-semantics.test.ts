@@ -119,6 +119,6 @@ describe('确认口径 —— 参与记录只认已确认的提交', () => {
     expect(confirm).not.toContain('recordRead(')
     expect(confirm).not.toContain('applyRead(')
     // 结算按提交创建的自然日（北京时间）计入连战
-    expect(settle).toContain('recordRead(userId, dayKey(row.createdAt), database)')
+    expect(settle).toContain('recordReadIn(database, userId, dayKey(row.createdAt))')
   })
 })

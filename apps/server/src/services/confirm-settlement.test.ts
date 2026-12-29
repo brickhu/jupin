@@ -72,7 +72,7 @@ describe('两阶段结算 · 出分 ≠ 提交战果', () => {
 
   it('⭐⭐ settle 只认已确认；连战在确认时结算，但日期仍取提交那一刻 created_at', () => {
     expect(SETTLE).toContain('countedAsRecord()')
-    expect(SETTLE).toContain('recordRead(userId, dayKey(row.createdAt), database)')
+    expect(SETTLE).toContain('recordReadIn(database, userId, dayKey(row.createdAt))')
     expect(SETTLE).not.toContain('dayKey(row.confirmedAt')
   })
 
