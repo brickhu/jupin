@@ -43,7 +43,8 @@ describe('打卡提醒订阅授权（每天第一次确认时问一次）', () =
 
     await mod.requestCheckinSubscribe()
     expect(calls).toHaveLength(1)
-    expect(mod.shouldAskCheckinSubscribe('2026-12-30')).toBe(true)
+    // 用远期日期表达“另一天”，不能写死成执行测试的次日（跨天后会自相矛盾）
+    expect(mod.shouldAskCheckinSubscribe('2099-01-01')).toBe(true)
   })
 
   it('用户拒绝 / 接口报错都不 reject：确认流程不被订阅授权卡住', async () => {
