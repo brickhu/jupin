@@ -284,6 +284,8 @@ export function isXpayPaidStatus(status: unknown): boolean {
 export interface XpayOrder {
   /** ⭐ 订单状态：**2 = 已支付待发货** ✓（⭐ 官方定义 ✓） */
   status?: number
+  /** 实付金额（分）——查单与推送都要用它跟本地订单金额对账；缺失时发货方必须拒绝 */
+  order_fee?: number | string
   /** 微信侧订单号 */
   wx_order_id?: string
   /** 已发货（⭐ 幂等判断用 ✓） */

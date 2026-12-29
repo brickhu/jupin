@@ -167,9 +167,11 @@ describe('饼干充值订单 —— 代币模式接入', () => {
   })
 
   it('到账：查单确认后先 currency_pay 扣微信侧代币，再 deliverOrder 写本地 purchase 流水', () => {
-    expect(src).toContain('await currencyPay({')
+    expect(src).toContain('await (opts.payCurrency ?? currencyPay)({')
     expect(src).toContain("reason: 'purchase'")
     // 顺序不能反：先确认钱到了 → 扣代币 → 本地记账
-    expect(src.indexOf('await currencyPay({')).toBeLessThan(src.indexOf('const res = await deliverOrder({', src.indexOf('await currencyPay({')))
+    expect(src.indexOf('await (opts.payCurrency ?? currencyPay)({')).toBeLessThan(
+      src.indexOf('const res = await deliverOrder({', src.indexOf('await (opts.payCurrency ?? currencyPay)({')),
+    )
   })
 })

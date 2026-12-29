@@ -212,7 +212,7 @@ export interface DeliverInput {
   transactionId?: string
   /** 虚拟支付平台单号（wx_order_id） */
   xpayOrderId?: string
-  /** 实付金额（分）—— 与订单金额对账 */
+  /** 实付金额（分）—— 与订单金额对账；**缺失也必须拒绝发货** */
   actualPriceFen?: number
   paidAt?: Date
   /** 原始报文 —— 对账出问题时这是唯一的救命稻草 */
@@ -253,13 +253,20 @@ export async function deliverOrder(input: DeliverInput): Promise<DeliverResult> 
     }
 
     /**
-     * ⭐ 金额对账：实付必须与订单金额**完全相等**。
-     *    ⚠️ 对不上就**不发货**（宁可人工介入，也不能按错的数发）。
+     * ⭐⭐ 金额对账：**所有商品**都要求实付金额存在且与订单金额完全相等。
+     *    缺失不是“跳过对账”，而是“金额不符”——不发货币，留待人工核对。
      */
-    if (input.actualPriceFen !== undefined && input.actualPriceFen !== pay.amount) {
+    if (
+      typeof input.actualPriceFen !== 'number' ||
+      !Number.isFinite(input.actualPriceFen) ||
+      input.actualPriceFen !== pay.amount
+    ) {
       console.error(
-        '[order] 金额对不上，拒绝发货：' + input.outTradeNo +
-          ' 订单 ' + pay.amount + ' 分 / 实付 ' + input.actualPriceFen + ' 分',
+        '[order] 实付金额缺失或对不上，拒绝发货：' + input.outTradeNo +
+          ' 订单 ' + pay.amount + ' 分 / 实付 ' +
+          (typeof input.actualPriceFen === 'number' && Number.isFinite(input.actualPriceFen)
+            ? input.actualPriceFen + ' 分'
+            : '缺失'),
       )
       return { ok: false as const, reason: 'amount' as const }
     }
@@ -399,8 +406,15 @@ export async function syncOrderFromWx(
   /**
    * ⚠️ 代币扣减（currency_pay）的用户 IP（风控）—— 端侧查单那次能拿到；
    *    cron 兜底没有请求上下文，就按文档的可选字段省略。
+   * ⚠️ 其余 `queryOrder` / `payCurrency` / `notifyProvided` 仅是测试注入，
+   *    生产调用不传，分别落到 `queryXpayOrder` / `currencyPay` / `notifyProvideGoods`。
    */
-  opts: { userIp?: string } = {},
+  opts: {
+    userIp?: string
+    queryOrder?: typeof queryXpayOrder
+    payCurrency?: typeof currencyPay
+    notifyProvided?: typeof notifyProvideGoods
+  } = {},
 ): Promise<DeliverResult> {
   const [pay] = await db.select().from(payments).where(eq(payments.outTradeNo, outTradeNo))
   if (!pay) return { ok: false as const, reason: 'unknown' as const }
@@ -442,7 +456,7 @@ export async function syncOrderFromWx(
   let foundEnv: number | null = null
   const tryQuery = async (which: number) => {
     try {
-      const order = await queryXpayOrder(outTradeNo, owner.openid, which)
+      const order = await (opts.queryOrder ?? queryXpayOrder)(outTradeNo, owner.openid, which)
       if (order) foundEnv = which
       return order
     } catch (err) {
@@ -477,25 +491,32 @@ export async function syncOrderFromWx(
    *
    * 微信侧虚拟货币「饼干」是代币充值余额 —— 用户付 ¥1 后平台给他 +100 个代币。
    * 业务余额仍在 `cookie_ledger`（否则就有两份余额）。所以：
-   *   ① `query_order` 确认这单已付（金额也要对得上：¥1 = 100 分）
+   *   ① 前面已统一用 `order_fee` 核对金额并与订单金额相等（缺失/不符不走到这里）
    *   ② `currency_pay` 把这 100 个代币扣掉（幂等：重复操作按成功）
    *   ③ `deliverOrder` 写本地饼干账本（`reason='purchase'`）
    * ⚠️ ②成功但③失败 ⇒ 下次查单重试时②返回重复成功、③补记一次 —— 不会重复扣也不会重复发。
    */
   const isCookies = pay.goodsKind === GOODS_KIND.cookies
-  const fee = Number(order.order_fee)
+  /**
+   * ⭐ 查单返回的 `order_fee` 是两条发货路径共同的金额依据（推送路径看推送的
+   *    ActualPrice / TotalFee）：能量、无限能量包、饼干一律先核对。**缺失即拒发**；
+   *    饼干尤其要在扣微信侧代币（currency_pay）之前核对，不能先扣了再发现不符。
+   */
+  const feeNumber = Number(order.order_fee)
+  const actualPriceFen = Number.isFinite(feeNumber) ? feeNumber : undefined
+  if (actualPriceFen === undefined || actualPriceFen !== pay.amount) {
+    console.error(
+      '[order] 查单实付金额缺失或对不上，拒绝发货：' + outTradeNo +
+        ' 订单 ' + pay.amount + ' 分 / 微信 ' +
+        (actualPriceFen === undefined ? '缺失' : actualPriceFen + ' 分'),
+    )
+    return { ok: false as const, reason: 'amount' as const }
+  }
   if (isCookies) {
-    if (Number.isFinite(fee) && fee !== pay.amount) {
-      console.error(
-        '[order] 饼干充值金额对不上，拒绝发货：' + outTradeNo +
-          ' 订单 ' + pay.amount + ' 分 / 微信 ' + fee + ' 分',
-      )
-      return { ok: false as const, reason: 'amount' as const }
-    }
     if (!owner.sessionKey) {
       throw new Error('扣减代币缺少 session_key（用户需要重新登录 / 再次获取登录态）')
     }
-    await currencyPay({
+    await (opts.payCurrency ?? currencyPay)({
       openid: owner.openid,
       amount: pay.goodsAmount,
       orderId: outTradeNo,
@@ -508,7 +529,7 @@ export async function syncOrderFromWx(
   const res = await deliverOrder({
     outTradeNo,
     xpayOrderId: typeof order.wx_order_id === 'string' ? order.wx_order_id : undefined,
-    ...(isCookies && Number.isFinite(fee) ? { actualPriceFen: fee } : {}),
+    actualPriceFen,
     // ⚠️ 原始报文留档 —— 对账出问题时它是唯一的救命稻草 ✓
     raw: JSON.stringify(order),
   })
@@ -519,7 +540,7 @@ export async function syncOrderFromWx(
    */
   if (res.ok && !isCookies) {
     try {
-      await notifyProvideGoods(outTradeNo, owner.openid, pay.payEnv)
+      await (opts.notifyProvided ?? notifyProvideGoods)(outTradeNo, owner.openid, pay.payEnv)
     } catch (err) {
       // ⚠️ 货已经发了 ⇒ 回告失败只记日志，绝不能让调用方以为发货失败 ✓
       console.warn('[order] 通知微信已发货失败（货已发）：' + errText(err))

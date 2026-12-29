@@ -461,7 +461,10 @@ signature = hex( hmac_sha256( sessionKey, signData ) )
 
 1. **查单为准**：收到推送后，用 out_trade_no 调 query_order 反查一次，以微信的答复为准发货。
    （最贵但最稳；对付伪造推送一步到位）
-2. **金额对账**：推送里的 ActualPrice 必须 == 订单快照的 price_fen，不一致就**不发货**并告警
+2. **金额对账**：推送里的实付金额（`GoodsInfo.ActualPrice` / `TotalFee`）必须存在且 == 订单快照的 `amount`；
+   缺失、少付、多付都**不发货**并告警。**所有商品**（能量 / 无限能量包 / 饼干）同一口径，不再只对饼干查。
+   主动查单路径同样要求 `query_order` 的 `order_fee` 存在且与订单金额相等；缺失或不等直接以 `amount` 拒绝。
+   饼干必须在 `currency_pay` 扣微信侧代币**之前**完成金额核对，否则会出现“代币已扣但本地拒绝发货”。
 3. **状态机**：只有 pending 的订单能变 paid；已 paid 的直接返回成功（幂等）
 
 ⚠️ 恒等式的另一半：推送里的 OutTradeNo 必须**在我们库里存在**且属于这个 OpenId ——
