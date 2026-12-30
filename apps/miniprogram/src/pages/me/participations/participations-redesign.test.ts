@@ -49,7 +49,17 @@ describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
     expect(PAGE).toContain('leaderboardSentenceOf(')
     expect(PAGE).toContain('myStandingOf(')
     expect(PAGE).toContain('recordTextOf(')
-    expect(PAGE).toContain('fetchParticipations()')
+    expect(PAGE).toContain('fetchParticipations({ limit: PAGE_SIZE, offset: 0 })')
+  })
+
+  it('⭐ 每页 20 条，滑动接近末尾自动续页，不一次加载全部', () => {
+    expect(PAGE).toContain('const PAGE_SIZE = 20')
+    expect(PAGE).toContain('fetchParticipations({ limit: PAGE_SIZE, offset })')
+    expect(PAGE).toContain('async loadMore()')
+    expect(PAGE).toContain('current >= this.data.rows.length - 3')
+    expect(PAGE).toContain('await this.loadMore()')
+    expect(PAGE).toContain('total: Number(res.total) || rows.length')
+    expect(PAGE).toContain('rows: this.data.rows.concat(added)')
   })
 
   it('底部状态行与主按钮：最佳战绩 / 回首页锁定当前句', () => {

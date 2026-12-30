@@ -34,6 +34,8 @@ import { COPY } from '../../../copy/zh-CN'
  */
 
 const WORD_SPEAK_MAX_MS = 5000
+/** 每页 20 张：滑动接近末尾再拉下一批，用户读了几百句也不一次全量加载 */
+const PAGE_SIZE = 20
 
 type MyCardRow = LeaderboardCardView & {
   articleId: string
@@ -69,6 +71,13 @@ function cardOf(r: ParticipationRecord, profile: { nickname: string; avatarSrc: 
   )
 }
 
+function rowsOf(items: readonly ParticipationRecord[], profile: { nickname: string; avatarSrc: string }): MyCardRow[] {
+  return items.map((r) => {
+    const card = cardOf(r, profile)
+    return { ...card, articleId: r.articleId, myText: myStandingOf(r).text }
+  })
+}
+
 Page({
   data: {
     copy: COPY.pages.meParticipations,
@@ -78,6 +87,8 @@ Page({
     rows: [] as MyCardRow[],
     /** 已加载的卡数（= 当前 swiper 的总数） */
     total: 0,
+    /** 正在拉下一批（防重入） */
+    loadingMore: false,
     /** 当前这张卡的 index（从 0 开始） */
     current: 0,
     /** 当前卡对应的「你的最佳得分 X，位列第 N」 */
@@ -106,6 +117,8 @@ Page({
   wordDetailCache: new Map<string, WordScoreDetail[]>(),
   /** 单击词块播这个词的录音（只给状态机用，不进渲染） */
   wordSpeak: { key: '', token: 0, endTimer: null as ReturnType<typeof setTimeout> | null },
+  /** 当前用户自己的展示资料（一页内复用，避免每次续页重算头像地址） */
+  profile: null as { nickname: string; avatarSrc: string } | null,
 
   onLoad() {
     this.setData({ navTop: navPadTop() })
@@ -135,9 +148,9 @@ Page({
 
   async load() {
     const generation = ++this.listGeneration
-    this.setData({ error: '', loading: this.data.rows.length === 0 })
+    this.setData({ error: '', loading: this.data.rows.length === 0, loadingMore: false })
     try {
-      const res = await fetchParticipations()
+      const res = await fetchParticipations({ limit: PAGE_SIZE, offset: 0 })
       /**
        * ⭐ 顺手把这一批参与记录回填进全局 store：一份数据，两处用
        *    （本页渲染 + 全站参与状态），不重复打接口。
@@ -150,11 +163,10 @@ Page({
       const nickname = String(info?.nickname ?? '').trim() || COPY.messages.common.noNickname
       const avatarSrc = res.items.length > 0 ? await resolveAvatarSrc(info?.avatarUrl, uid) : ''
       if (generation !== this.listGeneration) return
+      const profile = { nickname, avatarSrc }
+      this.profile = profile
 
-      const rows: MyCardRow[] = res.items.map((r) => {
-        const card = cardOf(r, { nickname, avatarSrc })
-        return { ...card, articleId: r.articleId, myText: myStandingOf(r).text }
-      })
+      const rows = rowsOf(res.items, profile)
       const prevId = this.data.rows[this.data.current]?.articleId ?? ''
       const found = rows.findIndex((r) => r.articleId === prevId)
       const current = found >= 0 ? found : 0
@@ -165,7 +177,8 @@ Page({
         loading: false,
         error: '',
         rows,
-        total: rows.length,
+        total: Number(res.total) || rows.length,
+        loadingMore: false,
         current,
         myText: rows[current]?.myText ?? '',
         'wordScore.visible': false,
@@ -175,11 +188,37 @@ Page({
       if (generation !== this.listGeneration) return
       const msg = (err as Error).message || COPY.messages.common.loadFailed
       if (this.data.rows.length > 0) {
-        this.setData({ loading: false })
+        this.setData({ loading: false, loadingMore: false })
         wx.showToast({ title: msg, icon: 'none' })
         return
       }
-      this.setData({ loading: false, error: msg })
+      this.setData({ loading: false, loadingMore: false, error: msg })
+    }
+  },
+
+  /** 滑动接近已加载末尾时续下一页；只追加新卡，不重排已有卡 */
+  async loadMore() {
+    if (this.data.loadingMore) return
+    const offset = this.data.rows.length
+    if (offset >= this.data.total) return
+    const generation = this.listGeneration
+    const profile = this.profile
+    if (!profile) return
+    this.setData({ loadingMore: true })
+    try {
+      const res = await fetchParticipations({ limit: PAGE_SIZE, offset })
+      if (generation !== this.listGeneration) return
+      me.applyParticipations(res.items.map((r) => ({ articleId: r.articleId, record: r })))
+      const seen = new Set(this.data.rows.map((r) => r.articleId))
+      const added = rowsOf(res.items, profile).filter((r) => !seen.has(r.articleId))
+      this.setData({
+        rows: this.data.rows.concat(added),
+        total: Number(res.total) || this.data.total,
+      })
+    } catch (err) {
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.loadFailed, icon: 'none' })
+    } finally {
+      if (generation === this.listGeneration) this.setData({ loadingMore: false })
     }
   },
 
@@ -192,6 +231,8 @@ Page({
       this.setData({ current, myText: row?.myText ?? '' })
       void this.syncCurrentLike(row)
     }
+    /** 滑到离已加载末尾 3 张以内就拉下一批 —— 用户感觉不到「页」的存在 */
+    if (current >= this.data.rows.length - 3) void this.loadMore()
   },
 
   onPrevTap() {
@@ -204,14 +245,17 @@ Page({
     }
   },
 
-  onNextTap() {
-    if (this.data.current < this.data.total - 1) {
-      this.cancelWordSpeak()
-      const current = this.data.current + 1
-      const row = this.data.rows[current]
-      this.setData({ current, myText: row?.myText ?? '' })
-      void this.syncCurrentLike(row)
+  async onNextTap() {
+    const target = this.data.current + 1
+    if (target >= this.data.total) return
+    if (target >= this.data.rows.length) {
+      await this.loadMore()
+      if (target >= this.data.rows.length) return
     }
+    this.cancelWordSpeak()
+    const row = this.data.rows[target]
+    this.setData({ current: target, myText: row?.myText ?? '' })
+    void this.syncCurrentLike(row)
   },
 
   /** 当前卡点赞状态按需懒拉（与排行榜同口径：liked 只来自鉴权接口） */

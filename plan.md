@@ -33,6 +33,15 @@
   · `prepare` 不再生成逐词释义、难度、标签；System One 用代码算出的难度允许区间做 `choice`，每个共鸣标签做一个 `noul` 是 / 否判断，多选最多 3 个，无标签则拒收。
   **做完的标志**：新候选 / 新草稿 / admin 批量新增均输出单段建议且无逐词释义；难度 / 标签来自 System One 且标签可多选；相关单测、typecheck、docs 检查通过；skill 重新构建安装；commit 带 `plan B536`。
 
+- [ ] **B538** **我的跟读列表改成分页加载：每页 20 条，滑动接近末尾自动续页**
+  （用户 2026-12-30：一次性加载全部肯定不行，读了几百句要滑动逐步加载）
+  · `GET /api/user/participations` 增加 `limit`（默认 20、上限 50）+ `offset` 查询参数，
+    SQL 加 `limit/offset` 与稳定次序（lastAt desc, id desc），响应增加分页前 `total`。
+  · 小程序 `fetchParticipations({ limit, offset })`；我的跟读页首屏拉 20 张，滑动到已加载末尾
+    3 张以内 / 右箭头到边界时调用 `loadMore` 追加下一页（防重入、按 articleId 去重、失败 toast 保留已加载）。
+  **做完的标志**：首屏与每次续页只请求 20 条，几百句时无需一次拉全；接口契约与 OpenAPI / shared 对齐；
+  typecheck / test / build / check:docs 通过；commit 带 `plan B538`。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

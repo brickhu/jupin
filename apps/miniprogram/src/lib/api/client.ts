@@ -1062,13 +1062,24 @@ export function repairStreak(dates: string[]): Promise<RepairResponse> {
  *    冷启动时同样会等，所以给同一份宽预算。
  */
 
+export interface ParticipationsQuery {
+  /** 每页条数；服务端默认 20、上限 50 */
+  limit?: number
+  /** 非负整数，默认 0；下一页 = `offset + 本页条数`（响应里的 total 是总数） */
+  offset?: number
+}
+
 /**
- * ⭐ 参与场次（一句 = 一场，最近参与的在前）。
+ * ⭐ 参与场次（一句 = 一场，最近参与的在前）—— 按 offset 分页。
  * ⚠️ 与 fetchChallenges 的区别：那个是**每一次提交**，这个是**每一句的汇总**
  *    （次数 / 最高 / 最低 / 名次）。两者服务端各一条 SQL，别互相拼。
  */
-export function fetchParticipations(): Promise<ParticipationsResponse> {
-  return request<ParticipationsResponse>('/api/user/participations', { budgetMs: LAUNCH_BUDGET_MS })
+export function fetchParticipations(q: ParticipationsQuery = {}): Promise<ParticipationsResponse> {
+  const params: string[] = []
+  if (q.limit !== undefined) params.push('limit=' + q.limit)
+  if (q.offset !== undefined) params.push('offset=' + q.offset)
+  const path = '/api/user/participations' + (params.length ? '?' + params.join('&') : '')
+  return request<ParticipationsResponse>(path, { budgetMs: LAUNCH_BUDGET_MS })
 }
 
 /**

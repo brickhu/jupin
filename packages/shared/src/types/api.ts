@@ -1835,6 +1835,8 @@ export interface ParticipationRecord {
 
 export interface ParticipationsResponse {
   items: ParticipationRecord[]
+  /** 我的参与记录总数（分页前）—— 端侧据此判断还有没有下一页 */
+  total: number
 }
 
 /**

@@ -501,7 +501,10 @@ export const ParticipationRecordSchema = z
   .openapi('ParticipationRecord')
 
 export const ParticipationRecordListSchema = okEnvelope(
-  z.object({ items: z.array(ParticipationRecordSchema) }).openapi('ParticipationsResponse'),
+  z.object({
+    items: z.array(ParticipationRecordSchema),
+    total: z.number().int().min(0).openapi({ description: '我的参与记录总数（分页前）' }),
+  }).openapi('ParticipationsResponse'),
 )
 
 /**

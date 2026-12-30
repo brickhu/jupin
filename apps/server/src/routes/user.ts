@@ -5,6 +5,7 @@ import { articles, energyLedger, participationLikes, participations, submissions
 import { env } from '../env'
 import { loadArticleRefText } from '../services/content'
 import { getArenaStatsBatch, getRank } from '../services/leaderboard'
+import { clampLimit, clampOffset } from '../services/article-list'
 import { buildMeView } from '../services/me-view'
 import { participationRecordOf, toParticipationRecord } from '../services/participations'
 import { readEnergyState } from '../services/energy'
@@ -58,15 +59,16 @@ export async function setReviewNickname(userId: number, nickname: string): Promi
 
 export const userRoutes = new OpenAPIHono<{ Variables: Variables }>({ defaultHook })
 
+/** 我的参与列表每页条数 / 单次上限（按最近参与倒序） */
+const PARTICIPATIONS_PAGE_SIZE = 20
+const PARTICIPATIONS_MAX_LIMIT = 50
+
 /**
- * ⭐ 「我的挑战」—— 这个用户**所有的挑战记录**，按时间倒序。
+ * ⭐ 「我的跟读 / 参与场次」—— 这个用户的参与记录（一句一行），按最近参与倒序。
  *
- * ⚠️ 数据源就是 submissions：本站每一次读完都在里面（分数、分项、逐词、AI 点评）。
- *    **不要再建一张「挑战记录表」** —— 那是第二份真相，两边一定会不一致。
- * ⚠️ 一次给全量、不做分页：现在一个用户几十条，做游标分页纯属自找麻烦；
- *    等真的有人几百条了再加（那时加游标也不会破坏契约）。
- * ⚠️ 句子原文要一起返回：列表里只说「第 3 号文章 87.3 分」用户认不出是哪句，
- *    而客户端逐条去拉正文会是 N 次请求。
+ * ⚠️ 数据源是 participations + 被采纳的 submission（快照 / 分数 / 逐词 / 录音）。
+ * ⚠️ **分页返回**（`limit` 默认 20、上限 50；`offset` 默认 0）并带 `total`：
+ *    用户读了几百句时端侧按需续页，不能一次把全部行和词表快照都拉回来。
  */
 const participationsRoute = createRoute({
   method: 'get',
@@ -74,6 +76,12 @@ const participationsRoute = createRoute({
   tags: ['我的'],
   summary: '我参与过的场次（一句一行 = 一个竞技场）',
   security: [{ userToken: [] }],
+  request: {
+    query: z.object({
+      limit: z.string().optional(),
+      offset: z.string().optional(),
+    }),
+  },
   responses: {
     200: {
       content: { 'application/json': { schema: ParticipationRecordListSchema } },
@@ -84,6 +92,9 @@ const participationsRoute = createRoute({
 
 userRoutes.openapi(participationsRoute, async (c) => {
   const userId = c.get('userId')
+  const q = c.req.valid('query')
+  const limit = clampLimit(q.limit, PARTICIPATIONS_PAGE_SIZE, PARTICIPATIONS_MAX_LIMIT)
+  const offset = clampOffset(q.offset)
 
   /**
    * ⭐ 直接读**参与记录**（一人一行）—— 不再对 submissions 做 GROUP BY：
@@ -145,7 +156,17 @@ userRoutes.openapi(participationsRoute, async (c) => {
     .innerJoin(articles, eq(articles.id, participations.articleId))
     .innerJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
     .where(eq(participations.userId, userId))
-    .orderBy(desc(participations.lastAt))
+    .orderBy(desc(participations.lastAt), desc(participations.id))
+    .limit(limit)
+    .offset(offset)
+
+  const [countRow] = await db
+    .select({ total: sql<number>`COUNT(*)` })
+    .from(participations)
+    .innerJoin(articles, eq(articles.id, participations.articleId))
+    .innerJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
+    .where(eq(participations.userId, userId))
+  const total = Number(countRow?.total) || 0
 
   /**
    * ⚠️ 映射走 services/participations.ts 的 `toParticipationRecord` ——
@@ -156,7 +177,7 @@ userRoutes.openapi(participationsRoute, async (c) => {
     rows.map(async (r) => toParticipationRecord(r, await getRank(r.articleId, userId))),
   )
 
-  return c.json({ ok: true, data: { items } }, 200)
+  return c.json({ ok: true, data: { items, total } }, 200)
 })
 
 /**
