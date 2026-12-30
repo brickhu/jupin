@@ -366,7 +366,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let slideAtId = ''
   let seen = seenArticleIds()
   let pendingViews: string[] = []
-  let viewTimer: ReturnType<typeof setTimeout> | null = null
   let prefetchingNext = false
   let win: WechatMiniprogram.WindowInfo | WechatMiniprogram.SystemInfo | undefined
 
@@ -864,20 +863,15 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     }
   }
 
-  /** 当前这一屏的"刷到"记录（节流由 lib/feed-seen 自己做） */
+  /**
+   * 当前这一屏的「刷到」记录：**打开即回收**（用户 2026-12-30 定）。
+   * 不做停留计时，不攒批；参与或划走时它已经在上报 / 已记录里。
+   */
   function trackSeen(articleId: string): void {
-    if (viewTimer !== null) clearTimeout(viewTimer)
-    viewTimer = setTimeout(() => {
-      viewTimer = null
-      if (destroyed || !articleId) return
-      markArticleSeen(articleId)
-      pendingViews.push(articleId)
-      /**
-       * ⭐ 停留满 700ms 立刻上报曝光（用户 2026-12-30）：
-       *    不攒到 8 条才发，避免用户只看首屏就关小程序时曝光没落地、下次还被推荐置顶。
-       */
-      void flushViews()
-    }, 700)
+    if (!articleId) return
+    markArticleSeen(articleId)
+    pendingViews.push(articleId)
+    void flushViews()
   }
 
   async function flushViews(): Promise<void> {
@@ -2174,8 +2168,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     unsubMe?.()
     unsubMe = null
     stopPoll()
-    if (viewTimer !== null) clearTimeout(viewTimer)
-    viewTimer = null
     flushSeen()
     void flushViews()
     void flushBehaviors()

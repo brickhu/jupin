@@ -19,13 +19,15 @@ function fnBody(name: string): string {
   return SOURCE.slice(i, end === -1 ? undefined : end)
 }
 
-describe('首页曝光上报 —— 不再等攒够一批或页面隐藏才发', () => {
-  it('⭐ 停留 700ms 记完本地 seen 后立刻 flushViews', () => {
+describe('首页曝光上报 —— 打开即记已刷到并立即上报，不做停留延时 / 攒批', () => {
+  it('⭐ 句子显示时同步 markArticleSeen + push + flushViews', () => {
     const body = fnBody('trackSeen')
     expect(body).toContain('markArticleSeen(articleId)')
     expect(body).toContain('pendingViews.push(articleId)')
     expect(body).toContain('void flushViews()')
+    expect(body).not.toContain('setTimeout')
+    expect(body).not.toContain('700')
     expect(body).not.toContain('pendingViews.length >= 8')
-    expect(body).toContain('}, 700)')
+    expect(SOURCE).not.toContain('viewTimer')
   })
 })
