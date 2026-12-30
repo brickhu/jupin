@@ -1,7 +1,7 @@
 <!-- -- 给改代码的人 --
   金句详情（只读二级页，Figma pages/sentence/detail）。
   ⚠️ 这一页不显示封面图；正文置于页面底色上，不跟随句子的 theme。
-  ⚠️ 词汇表默认收起，点击灰色标题条切换；摘要由句重音数据当场计算。
+  ⚠️ 不展示词汇表（用户 2026-12-30 定）：只展示句子内容 / 读法 / 知识点 / 句子资料。
 -->
 <view class="min-h-[100vh] box-border pb-[36rpx]" style="padding-top:{{navTop}}px">
   <nav-bar id="nav" title="{{copy.quoteDetail}}" />
@@ -156,25 +156,6 @@
       <view class="mt-2 pl-[14rpx]">
         <view wx:for="{{grammarTips}}" wx:key="index">
           <text class="block text-sm leading-loose text-page-on/90">{{index + 1}}. {{item}}</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 词汇表：默认收起，点击整条灰色标题栏展开 / 收起 -->
-    <view class="mt-2 " wx:if="{{!isStudyV2 && words.length}}">
-      <view class="flex items-center justify-between h-3n px-4 box-border bg-page-2 {{wordsExpanded ? 'rounded-t-md' : 'rounded-md'}}"
-            bindtap="onToggleWords" hover-class="opacity-70">
-        <text class="text-sm leading-[40rpx] text-page-on/50">{{copy.vocabulary}}</text>
-        <view class="flex items-center">
-          <text class="text-[30rpx] leading-[40rpx] text-page-on">{{stressSummary}}</text>
-          <ui-icon name="local:dropdown" class="ml-1 text-sm leading-none text-page-on transition-transform duration-200 {{wordsExpanded ? 'rotate-180' : ''}}" />
-        </view>
-      </view>
-      <view class="px-4 bg-page-2 rounded-b-md" wx:if="{{wordsExpanded}}">
-        <view class="flex items-baseline gap-2 py-3 {{index > 0 ? 'border-t-1 border-t-solid border-t-page-3' : ''}}" wx:for="{{words}}" wx:key="index">
-          <text class="text-md text-page-on shrink-0">{{item.text}}</text>
-          <text class="text-xs text-page-on/50 flex-1 min-w-0" wx:if="{{item.ipa}}">{{item.ipa}}</text>
-          <text class="text-xs text-accent shrink-0" wx:if="{{item.stressLabel}}">{{item.stressLabel}}</text>
         </view>
       </view>
     </view>

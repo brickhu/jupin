@@ -26,7 +26,6 @@ import {
   UNKNOWN_TEXT,
   buildSentenceView,
   type SentenceView,
-  type SentenceWordView,
 } from './sentence-view'
 import { COPY } from '../../copy/zh-CN'
 
@@ -48,16 +47,11 @@ Page({
     /** 难度档位（'' = 老正文没有，不补默认值） */
     difficultyLabel: '',
     tags: [] as string[],
-    /** 词表（原词 / 音标 / 句重音） */
-    words: [] as SentenceWordView[],
     /** 现行 study v2：怎么读（词上的重读 / 弱读 / 停顿 / 词间音变）+ 三类知识点 */
-    isStudyV2: false,
     readingWords: [] as SentenceView['readingWords'],
     pronunciationPoints: [] as SentenceView['pronunciationPoints'],
     grammarPoints: [] as SentenceView['grammarPoints'],
     lexisPoints: [] as SentenceView['lexisPoints'],
-    /** 词表默认收起；由用户点击标题区域切换 */
-    wordsExpanded: false,
     /** 标准示范的音色名（当前目录中的英语音色）；没有标准音时为空、整行隐藏 */
     voiceLabels: [] as string[],
     /** 挑战宣言（空 = 这一句没有，不显示） */
@@ -127,12 +121,6 @@ Page({
 
   onUnload() {
     this.loadSeq += 1
-  },
-
-  /** 词表默认收起，点击标题区域在展开 / 收起间切换。 */
-  onToggleWords() {
-    const expanded = this.data.wordsExpanded === true
-    this.setData({ wordsExpanded: !expanded })
   },
 
   /**

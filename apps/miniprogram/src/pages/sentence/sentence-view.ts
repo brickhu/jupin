@@ -24,16 +24,6 @@ import { COPY } from '../../copy/zh-CN'
 /** 还没拉到的数字怎么显示：`—` 是「未知」，绝不用 0 代替（0 是"确实没有"这个答案） */
 export const UNKNOWN_TEXT = '—'
 
-/** 一个词的展示形态（只取 `ArticleWordItem` 里这一页用得到的三列） */
-export interface SentenceWordView {
-  /** 原词，含标点（与 `plainWordsOf(text)` 同序） */
-  text: string
-  /** 标准写法音标；查不到是空串（不硬凑） */
-  ipa: string
-  /** 句重音：'' = 普通（不标）/ '重读' / '弱读' */
-  stressLabel: string
-}
-
 /** 现行 study v2 的「怎么读」：一个词 + 它身上的读法（与 words 一一对应） */
 export interface SentenceReadingWordView {
   text: string
@@ -99,9 +89,6 @@ export interface SentenceView {
   tags: string[]
   /** 分类一行直接展示的文案（用中文逗号分隔） */
   tagsText: string
-  words: SentenceWordView[]
-  /** 词汇表折叠条上的句重音摘要（例：2重读，3弱读） */
-  stressSummary: string
   /** 现行 study v2 是否存在（决定走新读法/新知识块，旧字段不再显示） */
   isStudyV2: boolean
   /** 现行 study v2 的「怎么读」：词 + 重读 / 弱读 / 停顿 / 词间音变 */
@@ -133,18 +120,6 @@ export interface SentenceView {
 }
 
 /**
- * 句重音 → 界面上的标签。
- *
- * ⚠️ `0`（普通）**不标**：一句里绝大多数词都是普通，每个都挂一枚「普通」只会把
- *    真正的重读 / 弱读落点淹掉。
- */
-export function stressLabelOf(stress: number): string {
-  if (stress === 1) return COPY.messages.common.stressRead
-  if (stress === -1) return COPY.messages.common.weakRead
-  return ''
-}
-
-/**
  * 统计值 → 展示文案。
  * `null` = 还没拉到 ⇒ `—`；`0` 是答案，照实写 `0`。
  */
@@ -164,15 +139,6 @@ export function buildSentenceView(
   /** ⭐ 难度已经是标签（A1..C2），直接用 */
   const difficultyLabel = typeof detail.difficulty === 'string' ? detail.difficulty : ''
 
-  /** 词表：丢掉空词（内容缺口时宁可少画，也不画一个空行） */
-  const words: SentenceWordView[] = (detail.words ?? [])
-    .map((w) => ({
-      text: String(w?.text ?? ''),
-      ipa: String(w?.ipa ?? '').trim(),
-      stressLabel: stressLabelOf(Number(w?.stress)),
-    }))
-    .filter((w) => w.text !== '')
-
   const study = isArticleStudy(detail.tips) ? detail.tips : null
 
   return {
@@ -187,7 +153,6 @@ export function buildSentenceView(
     /** ⭐ 只显示 12 个共鸣标签；老标签留在数据里，但不进前端 */
     tags: knownTagsOf(detail.tags),
     tagsText: knownTagsOf(detail.tags).join('，'),
-    words,
     isStudyV2: study !== null,
     readingWords: study
       ? (detail.words ?? [])
@@ -202,11 +167,6 @@ export function buildSentenceView(
     pronunciationPoints: study ? study.pronunciation.map((s) => s.trim()).filter(Boolean) : [],
     grammarPoints: study ? study.grammar.map((s) => s.trim()).filter(Boolean) : [],
     lexisPoints: study ? study.lexis.map((s) => s.trim()).filter(Boolean) : [],
-    stressSummary:
-      words.filter((w) => w.stressLabel === COPY.messages.common.stressRead).length +
-      COPY.messages.pages.sentenceSentenceView.buildSentenceView +
-      words.filter((w) => w.stressLabel === COPY.messages.common.weakRead).length +
-      COPY.messages.common.weakRead,
     challenge: String(detail.challenge ?? '').trim(),
     /**
      * ⭐ 学习建议：新结构按「句型拆解 / 朗读拆解 / 词汇与短语」三块渲染；

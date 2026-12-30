@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { ArticleDetail } from '@jushuo/shared'
 
-import { UNKNOWN_TEXT, buildSentenceView, countText, stressLabelOf } from './sentence-view'
+import { UNKNOWN_TEXT, buildSentenceView, countText } from './sentence-view'
 
 /**
  * ⚠️ 这组用例盯的是「**详情页不许编数据**」这条口径：
@@ -36,16 +36,13 @@ function detailOf(patch: Partial<ArticleDetail> = {}): ArticleDetail {
 const stats = (participants: number | null, favorites: number | null) => ({ participants, favorites })
 
 describe('句子详情页 · 视图模型', () => {
-  it('⭐ 主字段照搬：正文 / 译文 / 难度 / 标签 / 词表', () => {
+  it('⭐ 主字段照搬：正文 / 译文 / 难度 / 标签', () => {
     const v = buildSentenceView(detailOf(), stats(12, 3))
     expect(v.text).toBe('The quick brown fox jumps over the lazy dog.')
     expect(v.translation).toBe('敏捷的棕色狐狸跃过懒狗。')
     expect(v.difficultyLabel).toBe('B1')
     expect(v.tags).toEqual(['通透', '时间'])
     expect(v.tagsText).toBe('通透，时间')
-    expect(v.words.map((w) => w.text)).toEqual(['The', 'quick', 'fox,'])
-    expect(v.words.map((w) => w.ipa)).toEqual(['/ðə/', '/kwɪk/', ''])
-    expect(v.stressSummary).toBe('1重读，1弱读')
     expect(v.participantsText).toBe('12')
     expect(v.favoritesText).toBe('3')
   })
@@ -113,18 +110,11 @@ describe('句子详情页 · 视图模型', () => {
     expect(b.fg).toBe('var(--colors-page-on, #111111)')
   })
 
-  it('句重音：只有重读 / 弱读标，普通不标', () => {
-    expect(stressLabelOf(1)).toBe('重读')
-    expect(stressLabelOf(-1)).toBe('弱读')
-    expect(stressLabelOf(0)).toBe('')
-  })
-
-  it('空词 / 空标签被丢掉，不画空行', () => {
+  it('空标签被丢掉，不画空行', () => {
     const v = buildSentenceView(
       detailOf({ words: [{ text: '', stress: 0, syllables: [''], ipa: '', meaning: '', tip: '' }], tags: ['', ' '] }),
       stats(null, null),
     )
-    expect(v.words).toEqual([])
     expect(v.tags).toEqual([])
   })
 
@@ -147,22 +137,22 @@ describe('句子详情页 · 视图模型', () => {
     expect(wxml).toContain('{{index + 1}}. {{item}}')
   })
 
-  it('词表默认收起，点击标题切换后才渲染词条', () => {
+  it('⭐ 详情页不展示词汇表（新句 / 旧句都不显示）', () => {
     const wxml = readFileSync(new URL('./index.wxml', import.meta.url), 'utf-8')
     const page = readFileSync(new URL('./index.ts', import.meta.url), 'utf-8')
-    expect(page).toContain('wordsExpanded: false')
-    expect(page).toContain('onToggleWords()')
-    expect(wxml).toContain('bindtap="onToggleWords"')
-    expect(wxml).toContain('wx:if="{{wordsExpanded}}"')
-    expect(wxml).toContain("{{wordsExpanded ? 'rotate-180' : ''}}")
+    expect(wxml).not.toContain('copy.vocabulary')
+    expect(wxml).not.toContain('wordsExpanded')
+    expect(wxml).not.toContain('onToggleWords')
+    expect(wxml).not.toContain('stressSummary')
+    expect(page).not.toContain('wordsExpanded')
+    expect(page).not.toContain('onToggleWords')
   })
 
-  it('详情页采用 Figma 的句子资料布局与词汇表标题', () => {
+  it('详情页采用 Figma 的句子资料布局，不再有词汇表标题', () => {
     const wxml = readFileSync(new URL('./index.wxml', import.meta.url), 'utf-8')
-    expect(wxml).toContain('>{{copy.vocabulary}}<')
+    expect(wxml).not.toContain('>{{copy.vocabulary}}<')
     expect(wxml).toContain('{{copy.quoteSource}}')
     expect(wxml).toContain('{{copy.standardDemo}}')
-    expect(wxml).toContain('{{stressSummary}}')
     expect(wxml).toContain('{{tagsText}}')
     expect(wxml).toContain('{{copy.readingTips}}')
     expect(wxml).toContain('{{copy.grammarUnderstanding}}')
@@ -286,7 +276,6 @@ describe('句子详情页 · 视图模型', () => {
       }),
       stats(null, null),
     )
-    expect(v.isStudyV2).toBe(true)
     expect(v.readingWords).toEqual([
       { text: 'The', stress: -1, pauseAfter: 'short', afterLabel: '连读' },
       { text: 'quick', stress: 1, pauseAfter: '', afterLabel: '' },

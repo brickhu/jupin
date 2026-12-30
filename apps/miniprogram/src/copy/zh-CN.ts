@@ -488,9 +488,8 @@ export const COPY = {
       shareSentence: `分享${TERMS.goldQuote}`,
       standardDemo: '标准示范',
       structurePrefix: '结构：',
-      studyAdvice: '学习建议',
+      studyAdvice: '知识点',
       vocabAndPhrases: '词汇与短语',
-      vocabulary: '词汇表',
     },
     // pages/tag/tag.wxml
     tag: {
@@ -1244,7 +1243,6 @@ export const COPY = {
       },
       // pages/sentence/sentence-view.ts
       sentenceSentenceView: {
-        buildSentenceView: '重读，',
         readingChunksOf: '重读：',
         readingChunksOf2: '弱读：',
         readingChunksOf3: '句尾降调收住',
