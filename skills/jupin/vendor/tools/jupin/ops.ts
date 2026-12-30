@@ -578,7 +578,6 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         if (fresh[0]?.tips !== undefined) rec.tips = fresh[0].tips
         const info = buildWordInfo({
           text: rec.text,
-          meanings: fresh[0]?.meanings ?? [],
           reading: readingForLinks(rec.tips),
         })
         rec.words = info.words

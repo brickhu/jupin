@@ -65,16 +65,25 @@ function tagSelect(value, allowEmpty) {
 function tagPickers(selected) {
   const wrap = document.createElement("span")
   wrap.className = "tag-pickers"
+  wrap.style.display = "inline-flex"
+  wrap.style.flexWrap = "wrap"
+  wrap.style.gap = "4px"
   const list = Array.isArray(selected) ? selected : []
-  const a = tagSelect(list[0], true)
-  a.className = "tag-pick1"
-  wrap.appendChild(a)
+  const count = Math.max(state.maxResonanceTags || 3, list.length)
+  for (let i = 0; i < count; i++) {
+    const sel = tagSelect(list[i] || "", true)
+    sel.className = "tag-pick"
+    wrap.appendChild(sel)
+  }
   return wrap
 }
 
 function pickedTags(el) {
-  const a = el.querySelector(".tag-pick1")
-  return a && a.value ? [a.value] : []
+  const out = []
+  ;[].slice.call(el.querySelectorAll(".tag-pick")).forEach(function (sel) {
+    if (sel.value && !out.includes(sel.value)) out.push(sel.value)
+  })
+  return out.slice(0, state.maxResonanceTags || 3)
 }
 
 function levelSelect(value) {
@@ -670,6 +679,7 @@ function applyServerConsts(data) {
   if (data.levelLabels) state.levelLabels = data.levelLabels
   if (data.voices) state.voices = data.voices
   if (data.tagsVocabulary) state.tagsVocabulary = data.tagsVocabulary
+  if (data.maxResonanceTags) state.maxResonanceTags = Number(data.maxResonanceTags)
 }
 
 async function loadDetail(id) {
@@ -1056,7 +1066,7 @@ function openInlineEditor(field) {
 
   /**
    * ⭐ 难度：一个下拉（A1..C2）。选项由服务端下发，前端不写死一份。
-   * ⚠️ 不再有"三个判据分"—— 档位由 LLM 直接给（2026-12-08）。
+   * ⚠️ 档位由 System One 在硬区间内判定（2026-12-30）。
    */
   if (field === "difficulty") {
     startInlineEdit(
@@ -1088,7 +1098,7 @@ function openInlineEditor(field) {
     const ta = document.createElement("textarea")
     ta.rows = 12
     ta.value = typeof curTips() === "string" ? curTips() : ""
-    ta.placeholder = "老师写给学习者的整篇建议（句型骨架 / 朗读意群 / 重点词汇和短语）"
+    ta.placeholder = "一段编号学习建议（1. ... 2. ...），最多 5 条、120 字符；没有就留空"
     startInlineEdit(
       target,
       ta,
@@ -1797,7 +1807,7 @@ async function runSplit() {
   }
 }
 
-/** 一条候选：勾选 + 正文（可改）+ 译文 + 三个判据分（档位实时算）+ 标签 + 那句话 */
+/** 一条候选：勾选 + 正文（可改）+ 译文 + 难度 + 多选标签 + 那句话 */
 function candidateRow(it) {
   const li = document.createElement("li")
   li.className = "cand"
@@ -1854,8 +1864,7 @@ function candidateRow(it) {
     return lb
   }
   /**
-   * ⭐ 难度：一个下拉（A1..C2），由 LLM 直接给；界面上可改。
-   *    ⚠️ 不再有"三个判据分"（2026-12-08 删除）。
+   * ⭐ 难度：一个下拉（A1..C2），由 System One 在硬区间内判定；界面上可改。
    */
   const diffSel = levelSelect(it.difficulty || "B1")
   diffSel.className = "cand-diff"
@@ -1881,7 +1890,7 @@ function candidateRow(it) {
     ta.rows = 8
     ta.className = "cand-tips-text"
     ta.value = it.tips
-    ta.placeholder = "学习建议（一整篇：句型骨架 / 朗读意群 / 重点词汇和短语）"
+    ta.placeholder = "学习建议（确认正文后由英语老师生成，最多 5 条、120 字符）"
     li.appendChild(ta)
   } else if (isKnowledgeTips(it.tips)) {
     // ⭐ 新结构化 tips：固定 JSON，前端按结构渲染；候选页保留 JSON 可编辑
@@ -1908,19 +1917,12 @@ function candidateRow(it) {
     li.appendChild(grammar)
   }
 
-  /**
-   * ⚠️⚠️ 候选整条挂回 DOM 节点上 —— 因为 **meanings 是模型给的、界面上不可编辑**，
-   *    collectCandidates 读不回来（它只读 input 的 value）。
-   *    以前那里写的是自由变量 `it`：**ReferenceError**，一点「生成」就炸
-   *    （隐藏得深，因为不勾任何候选时根本走不到那行）。
-   */
-  li.candidate = it
-
   return li
 }
 
 function renderCandidates(result) {
   const items = (result && result.items) || []
+  if (result) applyServerConsts(result)
   if (result && Number(result.instructionMax)) state.instructionMax = Number(result.instructionMax)
   const box = $("#ed-candidates")
   box.textContent = ""
@@ -1960,11 +1962,6 @@ function collectCandidates() {
       tags: pickedTags(li),
       instruction: li.querySelector(".cand-instruction").value.trim() || null,
       tips: tips,
-      /**
-       * ⭐ 句中释义**原样带回**：词表（音节/音标/重音/连读）由服务端按**最终正文**重算，
-       *    只有释义是模型给的、重算不出来。少带它不会报错，但新句子会没有释义。
-       */
-      meanings: (li.candidate && li.candidate.meanings) || [],
     })
   })
   return out.filter(function (it) { return it.text !== "" })

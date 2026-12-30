@@ -61,7 +61,13 @@ import { plainWordsOf } from '../../packages/shared/src/tokenize'
 import { CEFR_LEVELS, normalizeLevel } from '../../packages/shared/src/level'
 import { DEFAULT_LANG, normalizeLang, profileOf } from '../../packages/shared/src/lang'
 import { VOICES, voiceOf } from '../../packages/shared/src/voices'
-import { TAG_VOCABULARY, filterKnownTags, normalizeTags, unknownTagsOf } from '../../packages/shared/src/tags'
+import {
+  MAX_RESONANCE_TAGS,
+  TAG_VOCABULARY,
+  filterKnownTags,
+  normalizeTags,
+  unknownTagsOf,
+} from '../../packages/shared/src/tags'
 import {
   deriveLinks,
   isArticleKnowledge,
@@ -74,7 +80,6 @@ import {
   readingWordMarks,
   validateArticleStudy,
   validateWordReading,
-  type ArticleStudy,
 } from '../../packages/shared/src/study'
 import { INSTRUCTION_MAX, instructionProblem, normalizeInstruction } from '../../packages/shared/src/instruction'
 import { addDays, isValidDay, today } from '../../packages/shared/src/day'
@@ -96,6 +101,8 @@ const WEB_DIR = join(HERE, 'web')
 const LOADED_FILES = [
   join(HERE, 'server.ts'),
   join(HERE, '..', 'pipeline', 'src', 'lib', 'article-meta.ts'),
+  join(HERE, '..', 'pipeline', 'src', 'lib', 'difficulty-guard.ts'),
+  join(HERE, '..', 'pipeline', 'src', 'lib', 'system-one.ts'),
   join(HERE, '..', 'pipeline', 'src', 'lib', 'word-info.ts'),
   join(HERE, '..', 'pipeline', 'src', 'lib', 'study.ts'),
 ]
@@ -1107,6 +1114,7 @@ async function runSplit(job: Job, text: string): Promise<void> {
     existsCount: items.filter((i) => i.exists).length,
     /** ⭐ 念法指令的长度上限（前端不硬编码一份数字） */
     instructionMax: INSTRUCTION_MAX,
+    maxResonanceTags: MAX_RESONANCE_TAGS,
   }
 }
 
@@ -1176,7 +1184,7 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
     created: boolean
     words: ArticleWordItem[]
     links: string[]
-    study: ArticleStudy
+    tips: string
   }> = []
   for (const it of items) {
     /**
@@ -1205,7 +1213,7 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
       job.log.push('❌ 没有共鸣标签，跳过：' + it.text.slice(0, 40))
       continue
     }
-    /** 只保留词表内、最多 2 个（后续 upsert 用的是 it.tags） */
+    /** 只保留词表内共鸣标签（System One 已按贴合度得分排序并截到 MAX_RESONANCE_TAGS） */
     it.tags = tags
 
     const alreadyRows = await fetchArticles(mode, '', { ids: [it.id] })
@@ -1216,7 +1224,7 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
     }
     /**
      * ⚠️ 难度标签必须在场（界面会拦住"未定"，这里再兜一道）。
-     *    2026-12-08 起没有"三个判据分"了 —— LLM 直接给 A1..C2。
+     *    2026-12-30 起由 System One 在硬特征允许区间内选 A1..C2。
      */
     if (it.difficulty === null) {
       results.push({ ...base(it), status: 'failed', error: '缺少难度标签（A1..C2）' })
@@ -1234,13 +1242,11 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
      * ⭐ 词表**按最终正文重算**，不用 split 那一步算好的那份：
      *    候选正文可以在界面上手改，而音节 / 音标 / 句重音 / 连读**都是从正文算出来的** ——
      *    直接用旧的会与正文错位（症状是「点这个词、看那个词的信息」，**没有任何报错**）。
-     *    ⚠️ 只有**句中释义**需要模型，所以它由前端原样带回来（meanings）。
      *    ⚠️⚠️ 以前这里用的是 `it.words`，而前端**根本不带这个字段** ⇒ 新句子落了空词表
      *        （用户 2026-09 发现：正文有，词表是 []）。实测就是这么翻的车。
      */
     const info = buildWordInfo({
       text: it.text,
-      meanings: it.meanings,
       reading: readingForLinks(it.tips),
     })
     if (isArticleKnowledge(it.tips)) {
@@ -1252,14 +1258,14 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
       }
     }
     /**
-     * ⭐ 正文确认后：英语老师定读法 → 写讲解 → 审校（与 jupin skill 同一条管线）。
-     *   读法写入 words 的 stress / pauseAfter / after；讲解写 study（走 articles.tips v2）。
+     * ⭐ 正文确认后：英语老师一次定读法 + 写一段短建议（与 jupin skill 同一条管线）。
+     *   读法写入 words 的 stress / pauseAfter / after；建议写 articles.tips 字符串。
      */
-    let study: ArticleStudy
+    let tips: string
     let words: ArticleWordItem[]
     try {
-      const generated = await generateStudy(it.text, info.words)
-      study = generated.study
+      const generated = await generateStudy(it.text)
+      tips = generated.tips
       const marks = readingWordMarks(generated.reading)
       if (marks.length !== info.words.length || marks.some((m, i) => m.text !== info.words[i]!.text)) {
         throw new Error('reading 的逐词下标与词表对不上')
@@ -1281,15 +1287,15 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
       if (wordProblems.length > 0) throw new Error(wordProblems.slice(0, 3).join('；'))
     } catch (err) {
       const msg = (err as Error).message
-      results.push({ ...base(it), status: 'failed', error: '读法 / 讲解生成失败：' + msg })
-      job.log.push('❌ 读法 / 讲解生成失败，跳过：' + it.text.slice(0, 40) + '  ' + msg)
+      results.push({ ...base(it), status: 'failed', error: '读法 / 建议生成失败：' + msg })
+      job.log.push('❌ 读法 / 建议生成失败，跳过：' + it.text.slice(0, 40) + '  ' + msg)
       continue
     }
     /**
      * ⚠️ 这一步**不再落盘**（2026-09）：内容只进服务端的库。
      *    算好的词表挂在 prepared 上，第③步连同其余字段一次性调接口写入。
      */
-    prepared.push({ it, created, words, links: info.links, study })
+    prepared.push({ it, created, words, links: info.links, tips })
   }
 
   // ② 批量 TTS
@@ -1361,8 +1367,8 @@ async function runIngest(job: Job, mode: Mode, incoming: SplitItem[]): Promise<v
         id: p.it.id, text: p.it.text, author: p.it.author ?? null, translation: p.it.translation,
         lang: DEFAULT_LANG,
         difficulty: p.it.difficulty,
-        // ⭐ 现行句子知识点 v2：三块 string[]，读法已经并进 words
-        tips: p.study, tags: p.it.tags, publish: false,
+        // ⭐ 现行建议是一段编号文本；读法已经并进 words
+        tips: p.tips, tags: p.it.tags, publish: false,
         instruction: p.it.instruction,
         // ⚠️ 词表必须一起写：它原来靠"第①步写文件"带进去，文件没了就得显式传
         words: wordsWithTime, links: p.links,
@@ -1772,6 +1778,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       voices: VOICES,
       /** ⭐ 共鸣标签词表（唯一真相：packages/shared/src/tags.ts） */
       tagsVocabulary: TAG_VOCABULARY,
+      maxResonanceTags: MAX_RESONANCE_TAGS,
       defaultLang: DEFAULT_LANG,
     })
   }
@@ -1883,6 +1890,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       levelLabels: CEFR_LEVELS,
       voices: VOICES,
       tagsVocabulary: TAG_VOCABULARY,
+      maxResonanceTags: MAX_RESONANCE_TAGS,
       /** ⭐ 念法指令的长度上限 —— 前端不硬编码一份数字 */
       instructionMax: INSTRUCTION_MAX,
     })

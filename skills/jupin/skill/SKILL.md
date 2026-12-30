@@ -10,7 +10,7 @@ description: 句拼（jupin）的添句 skill：把英文/中文句子做成句�
 - `scripts/engine/jupin.mjs`：完整句库生产引擎（已打包，独立运行）
 - `scripts/assets/`、`scripts/runtime/`：图像、强制对齐等辅助资源
 - `env/`：环境变量（LLM / TTS / 图库 / 管理接口）
-- `prompts/reading.md`、`prompts/lesson.md`、`prompts/review.md`：英语老师的读法判断 / 讲解 / 审校提示词
+- `prompts/study.md`：英语老师的读法判断 + 一段学习建议提示词（最多 5 条，可为空）
 - `.jupin/`（当前工作区根目录下）：草稿 / 预览 / `content/audio/` 音频缓存等全部临时生产资料（`JUPIN_DATA_DIR` 可覆盖）
 
 > 下面所有 `.jupin/...` 路径都相对当前工作区根目录（git 顶层）。
@@ -32,11 +32,11 @@ description: 句拼（jupin）的添句 skill：把英文/中文句子做成句�
 scripts/prepare.sh <输入文件> [draft.json]
 ```
 
-- 只调用文本模型：纠错或翻译、难度、标签、词表。**不生成读法 / 讲解**（确认后才生成）。
+- 文本模型只做纠错或翻译与强调词；难度、标签交给火山方舟 System One（标签最多 3 个、可多选）。逐词中文释义已停用，**不生成读法 / 学习建议**（确认后才生成）。
 - 不生成音频，也不写入任何环境。
 - 终端会输出 `DRAFT=...` 和一张候选表（编号 / 原句 / 英文正文 / 作者 / 译文 / 难度 / 标签 / 备注）。
 - 原文超过 50 词的候选会在备注列标明「已压缩：摘录」或「已压缩：改写」；摘录是原文连续逐字片段，改写不是作者原话。
-- 难度标签由代码按词频 / 句法长度 / 发音硬特征算出允许区间，模型只能在区间内选，并校验引用证据；候选表仍显示最终一个 CEFR 标签。
+- 难度标签由代码按词频 / 句法长度 / 发音硬特征算出允许区间，System One 只能在区间内选；候选表仍显示最终一个 CEFR 标签。
 - **把候选表原样给用户看，让用户选编号**；用户确认前不要生成草稿。
 - 备注「远程已存在」或「不收」的编号不能选。
 - 用户要改某条文案：用改好的原文重新跑 `prepare.sh`，不要手改 draft 里的 `text`。
@@ -49,8 +49,8 @@ scripts/prepare.sh <输入文件> [draft.json]
 scripts/build.sh <编号，如 1,3 或 all> [draft.json]
 ```
 
-- 只为选中的句子生成：英语老师先定读法（可先用行内标记判断），代码解析进每个词的 `words[].stress`（1 重读 / -1 弱读 / 0 普通）、`words[].pauseAfter`（意群边界 / 停顿）、`words[].after`（词间连读 / 失爆等）；再基于它写 `study.pronunciation`、`study.grammar`、`study.lexis`；写完后由审校老师对照原句和词表音标逐条删/改无依据的内容（不新增）；然后才是两个音色的标准音、逐词时间、封面。全部保存在本目录 `.jupin/pending/<id>/record.json` 及同目录资源里。
-- 知识点有就写，没有就空着（`pronunciation` 空串、`grammar` / `lexis` 空数组），不要为了凑结构硬编。
+- 只为选中的句子生成：英语老师一次调用同时定读法（行内标记）和写一段 `tips` 学习建议；代码把读法解析进每个词的 `words[].stress`（1 重读 / -1 弱读 / 0 普通）、`words[].pauseAfter`（意群边界 / 停顿）、`words[].after`（词间连读 / 失爆等）。然后才是两个音色的标准音、逐词时间、封面。全部保存在本目录 `.jupin/pending/<id>/record.json` 及同目录资源里。
+- 学习建议是一段编号文本（`1. ... 2. ...`），最多 5 条、最多 120 字符；有就写，没有就空字符串，只写真正有效的知识点，不要复述朗读标记、不要为了凑数硬编。
 - 同时刷新 `.jupin/preview.html`（静态预览文件），把路径交给用户看。
 - 缺 `PIXABAY_API_KEY` / `PEXELS_API_KEY`（封面）或 `QWEN_API_KEY` / `DASHSCOPE_API_KEY`（语音）时，直接告诉用户缺哪个，不要编造。
 
@@ -62,10 +62,10 @@ scripts/build.sh <编号，如 1,3 或 all> [draft.json]
 scripts/preview.sh
 ```
 
-- 可以改：译文、难度、标签、作者、`study.pronunciation` / `study.grammar` / `study.lexis`、念法 `instruction`、封面、词表 `words`（包括读法字段 `stress` / `pauseAfter` / `after`；`ipa` 不动）。
+- 可以改：译文、难度、标签（最多 3 个）、作者、一段 `tips` 学习建议、念法 `instruction`、封面、词表 `words`（包括读法字段 `stress` / `pauseAfter` / `after`；`ipa` 不动）。
 - 正文 `text` 必须 ≤50 个英文词；超过会被 `build` 拦下，需重新 `prepare`（不要手改到超限）。
 - 改正文 `text` 等于换一句（id 由正文哈希生成）：重新 `prepare.sh` + `build.sh`。
-- 词表必须满足：`words[i].text` 与正文逐词一致，`syllables.join('') === text`，`links.length === words.length - 1`。
+- 词表必须满足：`words[i].text` 与正文逐词一致，旧数据若带 `links` 则长度与词数匹配。
 - 改念法或词表后，要重新生成对应标准音和时间戳，不能只改文字。
 
 ## 4. 推送

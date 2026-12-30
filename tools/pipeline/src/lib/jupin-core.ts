@@ -56,7 +56,6 @@ export function prepareCandidates(list: ArticleCandidate[], pendingIds: Set<stri
     const text = split.text.trim() || c.text.trim()
     const info = buildWordInfo({
       text,
-      meanings: c.meanings,
       reading: readingForLinks(c.tips),
     })
     const id = articleIdOf(text)

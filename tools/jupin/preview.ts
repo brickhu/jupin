@@ -108,11 +108,11 @@ function renderWords(rec: PendingRecord): string {
       return (
         `<tr><td>${i + 1}</td><td><b>${esc(w.text)}</b><div class="mono">${esc(w.ipa ?? '')}</div></td>` +
         `<td>${esc(w.stress === 1 ? '重读' : w.stress === -1 ? '弱读' : '普通')}</td>` +
-        `<td>${esc((w.syllables ?? []).join(' · '))}</td><td>${esc(w.meaning ?? '')}</td><td>${esc(w.tip ?? '')}</td></tr>${link}`
+        `<td>${esc((w.syllables ?? []).join(' · '))}</td><td>${esc(w.tip ?? '')}</td></tr>${link}`
       )
     })
     .join('')
-  return `<table class="words"><thead><tr><th>#</th><th>词 / 音标</th><th>句重音</th><th>音节</th><th>句中义</th><th>发音技巧</th></tr></thead><tbody>${rows}</tbody></table>`
+  return `<table class="words"><thead><tr><th>#</th><th>词 / 音标</th><th>句重音</th><th>音节</th><th>发音技巧</th></tr></thead><tbody>${rows}</tbody></table>`
 }
 
 /**

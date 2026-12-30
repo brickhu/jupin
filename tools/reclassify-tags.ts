@@ -3,7 +3,8 @@
  * ⭐ **存量内容按共鸣词表重新归类**（B139）。
  *
  * 口径：12 个共鸣标签（`packages/shared/src/tags.ts` 是唯一真相）。
- * LLM 只从词表里选 1–2 个；一个都不符合 ⇒ 拒收（不写标签）。
+ * 由火山方舟 System One 多选判定（每个标签一个 4 档贴合度得分，最多 3 个）；
+ * 一个都不符合 ⇒ 拒收（不写标签）。
  *
  * 用法（默认只报告；`--apply` 才写 tags）：
  *
@@ -15,8 +16,9 @@
  */
 const { loadEnv } = (await import('./env.mjs')) as { loadEnv: (mode?: string) => Record<string, string> }
 
-import { chatJson } from './pipeline/src/lib/llm'
-import { filterKnownTags, tagsPromptSection, unknownTagsOf } from '../packages/shared/src/tags'
+import { filterKnownTags } from '../packages/shared/src/tags'
+import { analyzeDifficulty } from './pipeline/src/lib/difficulty-guard'
+import { evaluateArticleMeta } from './pipeline/src/lib/system-one'
 
 const args = process.argv.slice(2)
 const envArg = args.find((a) => a.startsWith('--env=')) ?? (args.includes('--env') ? args[args.indexOf('--env') + 1] : '')
@@ -66,18 +68,6 @@ async function putJson<T>(path: string, body: unknown): Promise<T> {
   return json.data as T
 }
 
-const SYSTEM = `你是「句拼」的内容编辑。为每段英文重新判断它属于哪些**共鸣标签**。
-${tagsPromptSection()}
-
-⚠️ 这是**重新归类**：不要改写正文，不要沿用旧标签，只按上面词表重新判断。
-只输出 JSON，不要解释：
-{ "items": [ { "index": 1, "tags": ["通透"], "reject": false, "reason": "" } ] }
-条数必须等于输入段数，index 从 1 开始。`
-
-interface TagOut {
-  items?: Array<{ index?: unknown; tags?: unknown; reject?: unknown; reason?: unknown }>
-}
-
 const data = await getJson<{ items: AdminRow[] }>('/api/admin/articles?limit=200')
 const rows = (data.items ?? []).filter((r) => String(r.text ?? '').trim() !== '').slice(0, limit)
 
@@ -90,19 +80,12 @@ let failed = 0
 
 for (let start = 0; start < rows.length; start += BATCH) {
   const batch = rows.slice(start, start + BATCH)
-  const user = batch
-    .map((r, i) => {
-      const tr = r.translation ? '\n译文：' + r.translation : ''
-      return `【第 ${i + 1} 段】（难度 ${r.difficulty || '未定'}）${String(r.text).trim()}${tr}`
-    })
-    .join('\n\n')
-
-  let raw: TagOut
+  const texts = batch.map((r) => String(r.text).trim())
+  let evaluated: Array<Awaited<ReturnType<typeof evaluateArticleMeta>>>
   try {
-    raw = await chatJson<TagOut>([
-      { role: 'system', content: SYSTEM },
-      { role: 'user', content: user },
-    ])
+    evaluated = await Promise.all(
+      texts.map((text) => evaluateArticleMeta(text, analyzeDifficulty(text))),
+    )
   } catch (err) {
     failed += batch.length
     console.log(`  ✗ 第 ${start + 1}–${start + batch.length} 句调用失败：${(err as Error).message}`)
@@ -111,14 +94,9 @@ for (let start = 0; start < rows.length; start += BATCH) {
 
   for (let i = 0; i < batch.length; i++) {
     const row = batch[i]!
-    const hit = (raw.items ?? []).find((it) => Number(it?.index) === i + 1)
-    const rawTags = hit && Array.isArray(hit.tags) ? hit.tags : []
-    const unknown = unknownTagsOf(rawTags)
-    const tags = filterKnownTags(rawTags)
-    const rejected = (hit && hit.reject === true) || tags.length === 0
-    const reason =
-      String((hit && hit.reason) || '').trim() ||
-      (unknown.length > 0 ? '标签越界：' + unknown.join(' / ') : '没有共鸣点')
+    const tags = filterKnownTags(evaluated[i]!.tags)
+    const rejected = tags.length === 0
+    const reason = rejected ? 'System One 没有判定任何共鸣标签' : ''
 
     const old = Array.isArray(row.tags) ? row.tags : []
     /**

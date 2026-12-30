@@ -8,8 +8,8 @@
  *   scripts/push.sh <编号> <环境>
  *
  * 分工：
- *   · prepare —— 只调 LLM（纠错 / 译文 / 难度 / 标签 / 词表），产出句子表；**不调 TTS**；
- *   · build   —— 只有用户确认后才跑：英语老师定读法 → 写讲解 → 两音色 TTS → 逐词时间戳 → 封面 → 写 .jupin/pending/；
+ *   · prepare —— LLM 只做纠错 / 译文 / 强调词，System One 判难度 / 多选标签，产出句子表；**不调 TTS**；
+ *   · build   —— 只有用户确认后才跑：英语老师一次定读法 + 写一段短建议 → 两音色 TTS → 逐词时间戳 → 封面 → 写 .jupin/pending/；
  *   · preview —— 生成 .jupin/preview.html（纯静态、无 webserver）；
  *   · push    —— 对话里确认环境后推送，**一律草稿 isActive=false**，上架由编辑人员去 admin。
  *
@@ -104,7 +104,7 @@ function usage(): never {
     [
       '用法：',
       '  scripts/prepare.sh <输入文件> [draft.json]',
-      '    —— 英文纠错或中文翻译 / 译文 / 判难度 / 选标签 / 词表；只出候选表，不调 TTS、不写入任何环境',
+      '    —— LLM 纠错或翻译 / 译文 / 强调词，System One 判难度 / 多选标签；只出候选表，不调 TTS、不写入任何环境',
       '  scripts/build.sh <编号> [draft.json]',
       '    —— 对用户选中的编号生成两音色标准音 + 时间戳 + 封面，存为本机 jupin 草稿',
       '  scripts/preview.sh',
@@ -147,7 +147,7 @@ async function main(): Promise<void> {
     const raw = await readFile(resolve(process.cwd(), inputPath), 'utf8')
     if (!raw.trim()) throw new Error('输入文件是空的')
 
-    console.error('… LLM 正在识别输入语言并生成英文正文 / 中文译文、判难度 / 选标签（不调 TTS）…')
+    console.error('… LLM 正在生成英文正文 / 中文译文，System One 正在判难度 / 选标签（不调 TTS）…')
     const list = await gradeArticles(raw)
     if (list.length === 0) throw new Error('没拆出任何句子 —— 请检查输入内容，段落之间要空一行')
 
@@ -223,14 +223,14 @@ async function main(): Promise<void> {
       /** 词表必须按**最终正文**重算（draft 可能被用户改过） */
       const info = buildWordInfo({
         text,
-        meanings: Array.isArray(c.meanings) ? c.meanings : [],
+        // 逐词中文释义已停用：点词按需查服务端词典。
         reading: readingForLinks(c.tips),
       })
       const problems = pendingProblems({
         text,
         translation: c.translation ?? '',
         difficulty: c.difficulty ?? null,
-        tips: c.tips ?? [],
+        tips: c.tips ?? '',
         tags: c.tags ?? [],
         rejected: c.rejected === true,
         rejectReason: c.rejectReason,
@@ -251,12 +251,12 @@ async function main(): Promise<void> {
 
       console.log('· #' + c.index + ' ' + id + '  ' + text.slice(0, 60))
       /**
-       * ⭐ 正文确认后才让英语老师出手：先定读法（reading），冻结后再写讲解。
+       * ⭐ 正文确认后才让英语老师出手：一次调用同时定读法（reading）和写一段短建议（tips）。
        * 读法最终**只落在词表上**：stress / pauseAfter / after 由这份 reading 草稿解析而来；
        * reading 字符串本身不存（不再是第二份朗读标注）。
        */
-      console.log('  🧑‍🏫 英语老师定读法 → 写讲解 → 审校…')
-      const { study, reading } = await generateStudy(text, info.words)
+      console.log('  🧑‍🏫 英语老师定读法 + 写一段建议…')
+      const { tips, reading } = await generateStudy(text)
       const marks = readingWordMarks(reading)
       if (marks.length !== info.words.length) {
         throw new Error('reading 的词数（' + marks.length + '）与词表（' + info.words.length + '）对不上')
@@ -278,8 +278,7 @@ async function main(): Promise<void> {
         text,
         translation: c.translation ?? '',
         difficulty: c.difficulty ?? null,
-        tips: c.tips ?? '',
-        study,
+        tips,
         tags: c.tags ?? [],
         rejected: c.rejected === true,
         rejectReason: c.rejectReason,
@@ -350,8 +349,7 @@ async function main(): Promise<void> {
         translation: c.translation,
         lang: DEFAULT_LANG,
         difficulty: c.difficulty,
-        tips: c.tips,
-        study,
+        tips,
         tags: c.tags,
         instruction: c.instruction ?? null,
         emphasis: Array.isArray(c.emphasis) ? c.emphasis : [],

@@ -1,17 +1,17 @@
 /**
- * ⭐ 一段英文或中文（可多段）→ **1–N 条朗读单元**（超 50 词先摘录/改写，再纠错 / 翻译 + 译文 + **一个难度标签** + tags）
+ * ⭐ 一段英文或中文（可多段）→ **1–N 条朗读单元**（超 50 词先摘录/改写，再纠错 / 翻译 + 译文 + 强调词）
  *    —— **流水线步骤 ③ + ⑤ 的实现**，也是管理台「批量入库」的第一步。
  *
- * ⚠️⚠️ **难度 = 硬特征区间 + 模型区间内判断**（2026-12-30 方案 A）：
- *    代码先用 ECDICT 词频/Oxford/考试 tag + CMU 发音 + 句法长度算硬特征和允许区间；
- *    模型只能在区间内结合抽象度/修辞选一档，并给出可校验的 difficultyBasis；
- *    越界或引用了正文没有的词 → 复核一次，仍不合规直接报错。用户仍只看到一个 CEFR 标签。
- *    ⚠️ 不把硬特征/判据分写回数据（scores 已删）；不能退回「取 ECDICT 最高 tag 直接定档」
- *    （2026-09 实测更不准）。
+ * ⚠️⚠️ **难度与共鸣标签由 System One 判定**（2026-12-30 定）：
+ *    代码用 ECDICT 词频/Oxford/考试 tag + CMU 发音 + 句法长度算难度硬特征和允许区间；
+ *    再把最终正文与硬特征交给 `system-one.ts`：难度在区间内做 choice，标签对 12 个受控词
+ *    各做一个 4 档贴合度 score 并多选（最多 3 个，按得分降序）。聊天模型不再输出
+ *    difficulty / difficultyBasis / tags / reject / reason；System One 调用失败直接报错。
+ *    ⚠️ 不把硬特征/判据分写回数据（scores 已删）；不能退回「取 ECDICT 最高 tag 直接定档」。
  *
- * ⚠️ **知识点不在这里生成**：正文确认之后，才由 `study.ts` 三步生成
- *    （定 reading 读法 → 写 pronunciation / grammar / lexis → 审校）。候选阶段的
- *    `tips` 留空串；否则「确认之后才生成」会破。
+ * ⚠️ **知识点不在这里生成**：正文确认之后，才由 `study.ts` 一次调用生成
+ *    （reading 读法 + 一段编号学习建议）。候选阶段的 `tips` 留空串；否则「确认之后才生成」会破。
+ *    ⚠️ 不再让模型生成逐词中文释义：`words[].meaning` 留空，点词按需查服务端词典。
  *
  * ⚠️ 词表数据（ECDICT）随 skill 打包（`.cache/ecdict.json`）：难度硬特征直接读它；
  *    dict_lookup 仍是给模型纠错/查词的工具。
@@ -30,25 +30,15 @@ import {
   MAX_ARTICLE_WORDS,
   buildSpeechInstruction,
   normalizeEmphasis,
-  normalizeLevel,
-  filterKnownTags,
-  normalizeTags,
   plainWordsOf,
   readingForLinks,
   splitAttribution,
   splitParagraphs,
-  tagsPromptSection,
-  unknownTagsOf,
 } from '@jushuo/shared'
 import type { ArticleLevel, ArticleTips, ArticleWordItem } from '@jushuo/shared'
-import {
-  analyzeDifficulty,
-  difficultyFactsText,
-  difficultyInRange,
-  parseDifficultyBasis,
-  type DifficultyFeatures,
-} from './difficulty-guard'
+import { analyzeDifficulty } from './difficulty-guard'
 import { normalizeInlineDashes } from './text-normalize'
+import { evaluateArticleMeta } from './system-one'
 import { buildWordInfo } from './word-info'
 import { DICT_TOOL } from './ecdict'
 import { chatJson, chatJsonWithTools } from './llm'
@@ -62,11 +52,11 @@ export interface ArticleCandidate {
   /** ⭐ 这句话是谁说的（句尾 `— Rumi` 拆出来的；没有署名 = null） */
   author: string | null
   translation: string
-  /** ⭐ 朗读难度标签（A1..C2）—— 模型直接给，代码只做 normalizeLevel 校验 */
+  /** ⭐ 朗读难度标签（A1..C2）—— System One 在硬特征允许区间内选，代码再校验 */
   difficulty: ArticleLevel | null
-  /** ⚠️ 候选阶段不生成（空串）；确认后由 study.ts 生成并写进 articles.tips v2 */
+  /** ⚠️ 候选阶段不生成（空串）；确认后由 study.ts 生成单段编号建议并写进 articles.tips */
   tips: ArticleTips
-  /** ⭐ 是否拒收（没有任何共鸣标签 / 标签越界） */
+  /** ⭐ 是否拒收（System One 判定没有任何共鸣标签） */
   rejected: boolean
   /** 拒收原因（人话；未拒收时为空串） */
   rejectReason: string
@@ -79,15 +69,6 @@ export interface ArticleCandidate {
   words: ArticleWordItem[]
   /** ⭐ 词间连读标注（长度 = words.length - 1；空串 = 不连） */
   links: string[]
-  /**
-   * ⭐ LLM 给的**句中释义原始表**（`[{w, m}]`，按词形给的）。
-   *
-   * ⚠️⚠️ 为什么单独带出去：词表的音节/音标/连读都是**由正文算出来的**，而正文在入库前
-   *    还可能在界面上被人手改 —— 所以入库那一步必须**按最终正文重算**，不能直接用
-   *    这里算好的 words（改了正文就会与词表错位）。释义是唯一需要 LLM 的部分，
-   *    因此只有它需要原样带过去。
-   */
-  meanings: Array<{ w: string; m: string }>
   tags: string[]
   /**
    * ⭐ 这句该怎么念 —— **机器用「标签风格 + 强调词」拼装**的英文 instruction。
@@ -106,7 +87,7 @@ export interface ArticleCandidate {
 
 const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N 段英文或中文（**已经按空行拆好**，每段带编号【第 N 段】）。
 **一段就是一条朗读单元：不要切分、不要合并。** 每段最终英文 text 必须不超过 ${MAX_ARTICLE_WORDS} 个英文词（用空格分词，标点不算词）。英文输入（这里收到的英文已压到 ≤${MAX_ARTICLE_WORDS} 词）只修错不改写；中文输入则忠实翻译成自然、适合朗读的英文正文，不要增加原文没有的意思，同时英文正文也必须 ≤${MAX_ARTICLE_WORDS} 词。中文输入的 translation 必须逐字保留用户给的中文原句，不要另译、不要润色。英文输入的 translation 要写成简洁、自然、有中文之美与共鸣感的中文，不要逐词直译；优先凝练、有画面或情绪落点的表达，保留原意，不擅自添加情节。每段都产出英文正文、中文译文、
-**一个**难度档位（A1..C2）、标签。
+0–2 个强调词。
 
 【第一件事：定正文】⚠️ 英文输入可能有排版错误，顺手修掉，但**只修错、不改写**（超长原文已在前面按「优先摘录、其次改写」压到 ≤${MAX_ARTICLE_WORDS} 词；若你写出的英文超过 ${MAX_ARTICLE_WORDS} 词，必须继续精简到上限内，不能把超限文本交回来）：
   · 缺空格：Frown at itand it frowns → Frown at it and it frowns
@@ -124,41 +105,6 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
   ❌ “我们所必须要恐惧的唯一事物就是恐惧本身。”（逐词直译，冗长生硬）
 ⚠️ 中文输入的 translation 必须原样等于输入中文，不改字、不缩写、不二次翻译。
 
-【第二件事：定难度】直接给**一个 CEFR 标签**：A1 / A2 / B1 / B2 / C1 / C2。
-⚠️ 不要再给"三个分"（scores 字段已取消）—— 只给标签。
-⚠️⚠️ 英文段段号后都有代码算出的「硬特征 / 允许区间」；你**只能在允许区间内**选一个档位，不能越界。
-  · 硬特征来自 ECDICT 词频/Oxford/考试 tag + CMU 发音 + 词数/句法/标点，是客观事实；
-  · 区间内有多档时，再用下面四条做取舍（只用来判断，不要写成分数）：
-    ① **词汇** ② **句法** ③ **长度与停顿** ④ **抽象度与修辞**；
-  · **每段独立判断**，不要为了同批一致把不同句子拉齐，也不要让这批最难的句子决定别的句子；
-  · 更抽象、隐喻反讽、文学腔可以在区间内取较高档；直白陈述取较低档，但不能越过硬区间；
-  · 中文输入翻译出的英文正文也会由代码重算硬特征并校验；越界会被打回重判。
-
-【难度证据】每条都必须输出 difficultyBasis：{ "words": ["..."], "syntax": "..." }。
-  · words 给 0–3 个支撑你选档的英文词/短语，**必须逐字来自你输出的 text**（大小写可不同）；没有就 []；
-  · syntax 一句话写句法/修辞依据（可空字符串）；
-  · 代码会校验 words 是否真的在正文里，引用不存在的词会被打回。
-
-参考锚点（只在允许区间内做相对比较，别当模板套；超限时以硬区间为准）：
-  A1  "I like coffee." / "Don't count the days, make the days count."
-  A2  "The best way to predict the future is to invent it."
-  B1  日常词 + 一层从句（reliable sources / critical thinking 这种）
-  B2  六级·考研词成串，或两层以上从句
-  C1  学术/低频词（assumption / subconscious / intervene）+ 复杂句法
-  C2  文学/古语/生僻词密集，或莎剧式句法（现代英语极少到这一档）
-
-⚠️ 两个容易看走眼的方向：
-  · **词简单但极难念**（绕口令）：朗读难度可以更高，但只能在代码给的允许区间内；
-  · **长词多但念起来顺**：别凭长相冲到 C2。
-
-${tagsPromptSection()}
-
-【句中释义】⚠️ 另外给每个**实词**一句**在这个句子里**的中文释义（用 words 字段交回来）：
-  · **跳过功能词**（the / of / and / it / is / to / a …）—— 它们不需要释义；
-  · 只写这个词**在这句里的那个意思**，**别罗列词典义项**（用户点词是想知道"这里是什么意思"）；
-  · 6–14 个字，说人话，不要「释义：」这种前缀；
-  · 同一个词在一段里出现两次只写一条（按词形给，不按位置）。
-
 【强调词】给每一段挑 0–2 个 **emphasis**（强调词）：
   · 只能从**你输出的 text**里逐字复制，可以是单词或短语；不要改词形、不要加引号或序号；
   · 挑出最值得重读、停顿的 1–2 个，不要选 the / of / you 这类功能词；宁缺毋滥，没有就 []；
@@ -167,20 +113,16 @@ ${tagsPromptSection()}
 
 【输出】只输出 JSON，不要任何解释。
 ⚠️ articles 的**条数必须等于输入段数**，每条带 index（第几段，从 1 开始）。
-⚠️ **不要写 scores（已取消）、不要写其他字段**（多写的会被丢掉）。
-⚠️ 每一条都必须带「reject」（true/false）与「reason」（拒收时写人话原因，否则空串）。
+⚠️ **不要写 difficulty / difficultyBasis / tags / reject / reason / words / instruction 等其他字段**（多写的会被丢掉；难度、标签与朗读指令由代码另行判定 / 拼装）。
 {
   "articles": [
     { "index": 1, "text": "The only thing we have to fear is fear itself.", "translation": "我们唯一该怕的，只有恐惧本身。",
-      "difficulty": "B2", "tags": ["通透"], "reject": false, "reason": "",
-      "difficultyBasis": { "words": ["fear"], "syntax": "简单句，无从句" },
-      "instruction": "Calm and solemn, slight pause before 'fear itself', stress 'only'.",
-      "words": [ { "w": "fear", "m": "害怕（此处作名词）" } ] }
+      "emphasis": ["fear itself"] }
   ]
 }`
 
 /**
- * ⭐ **代码拆段 →（超 50 词英文先摘录/改写）→ LLM 纠错 + 定级**。
+ * ⭐ **代码拆段 →（超 50 词英文先摘录/改写）→ LLM 纠错 / 翻译 → System One 定难度 + 标签**。
  *    · 超限英文先调一次 `chatJson` 做压缩（逐字摘录优先，摘录做不到才改写）；
  *    · 再调带 dict_lookup 的主模型做纠错/翻译/定级；
  *    · 最终英文正文由代码硬校验 ≤ `MAX_ARTICLE_WORDS`，超限直接报错，不静默放行。
@@ -193,19 +135,6 @@ ${tagsPromptSection()}
  *    ECDICT 的字段不完整也不好直接当结论（高级词表也收基础词、屈折形常常没填），
  *    所以工具只给**原始字段**，权衡留给模型 —— 这就是 tool-call 的意义（见 ecdict.ts）。
  */
-/** 原样收下模型给的 `[{w, m}]`（只清洗空白与非空），给下游「按最终正文重算词表」用 */
-function listMeanings(raw: unknown): Array<{ w: string; m: string }> {
-  if (!Array.isArray(raw)) return []
-  const out: Array<{ w: string; m: string }> = []
-  for (const item of raw) {
-    const o = (item ?? {}) as Record<string, unknown>
-    const w = String(o.w ?? '').trim()
-    const m = String(o.m ?? '').trim()
-    if (w !== '' && m !== '') out.push({ w, m })
-  }
-  return out
-}
-
 /**
  * 超过英文词数硬上限的原文：优先逐字摘录，找不到合格摘录才改写。
  * 代码只管长度与摘录校验；风格 / 语义由提示词和人工候选表共同把关。
@@ -308,15 +237,6 @@ async function condenseLongEnglish(
   return done
 }
 
-/** 主调用给的标签越界或证据不实时的复核调用：只能从硬区间里选，仍要引用原文词。 */
-const DIFFICULTY_RETRY_SYSTEM = `你是「句拼」的英语朗读内容编辑，只负责按代码算好的硬特征复核一句英文的 CEFR 朗读难度。
-规则：
-1. 只能选「允许区间」内的一个档位（A1 / A2 / B1 / B2 / C1 / C2），不得越界。
-2. 区间内再结合抽象度、修辞和朗读节奏取舍；每句独立判断，不要按批次拉齐。
-3. 只输出 JSON，不要解释：{"difficulty":"B1","difficultyBasis":{"words":["..."],"syntax":"..."}}
-4. difficultyBasis.words 必须是正文里逐字出现的 0–3 个英文词/短语（大小写可不同）；没有就 []。
-5. difficultyBasis.syntax 写主要句法/修辞依据，可空字符串。`
-
 export async function gradeArticles(input: string): Promise<ArticleCandidate[]> {
   const paragraphs = splitParagraphs(input)
   if (paragraphs.length === 0) return []
@@ -331,29 +251,14 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
     .map((p) => ({ ...p, text: normalizeInlineDashes(p.text) }))
   const condensed = await condenseLongEnglish(parts)
   const working = parts.map((p, i) => ({ ...p, text: condensed.get(i)?.text ?? p.text }))
-  /**
-   * 英文正文在送 LLM 前先算硬特征（ECDICT 缺失会在这里直接报错，不让模型无据可依）。
-   * 中文输入要等翻译后的英文 finalText 才具备硬特征，届时在下方重算并校验。
-   */
-  const featuresByIndex = new Map<number, DifficultyFeatures>()
-  for (let i = 0; i < working.length; i++) {
-    const text = working[i]!.text
-    if (!/[\u3400-\u9fff]/.test(text)) featuresByIndex.set(i, analyzeDifficulty(text))
-  }
-
   // 带上段号再交给模型 —— 回来的 index 是「对回哪一段」的唯一依据
-  /**
-   * ⚠️ 段号后附字符数/词数与代码算出的硬特征摘要（含允许区间）；
-   *    模型拿这些事实在区间内判断，最终标签还要过下方的区间与证据校验。
-   */
   const numbered = working
     .map((p, i) => {
       const n = p.text.length
       const words = plainWordsOf(p.text).length
-      const features = featuresByIndex.get(i)
       const meta = /[\u3400-\u9fff]/.test(p.text)
-        ? '长度 ' + n + ' 字符；中文输入，翻译后校验硬特征'
-        : '长度 ' + n + ' 字符 / ' + words + ' 词；' + difficultyFactsText(features!)
+        ? '长度 ' + n + ' 字符；中文输入'
+        : '长度 ' + n + ' 字符 / ' + words + ' 词'
       return '【第 ' + (i + 1) + ' 段】（' + meta + '）' + p.text
     })
     .join('\n\n')
@@ -391,7 +296,6 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
         tips: '',
         words: fallback.words,
         links: fallback.links,
-        meanings: [],
         tags: [],
         instruction: null,
         emphasis: [],
@@ -416,76 +320,25 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
     }
     const author = p.author ?? final.author
     /**
-     * ⭐ 难度：代码算硬特征区间；模型只能在区间内选。
-     *    · 主调用已带了区间（英文）；中文输入在主调用后才知道 finalText，所以这里统一重算；
-     *    · 标签越界、缺证据、或证据引用原文里没有的词 ⇒ 再复核一次，仍不合规就报错；
-     *    · 绝不让模型无约束的自由标签落进候选。
+     * ⭐ 难度与标签交给 System One：代码先算硬特征与允许区间，再让它选难度 / 多选标签。
+     *    调用失败或难度越界直接报错；没有任何标签 ⇒ 拒收。
      */
-    const features = featuresByIndex.get(i) ?? analyzeDifficulty(finalText)
-    const initialLabel = normalizeLevel(a.difficulty)
-    const initialBasis = parseDifficultyBasis(a.difficultyBasis, finalText)
-    const initialProblem = !initialLabel
-      ? '缺少合法难度标签'
-      : !difficultyInRange(initialLabel, features)
-        ? '标签 ' + initialLabel + ' 不在允许区间 ' + features.minLabel + '–' + features.maxLabel + ' 内'
-        : initialBasis.ok
-          ? ''
-          : initialBasis.problem || '难度证据不合规'
-    let difficulty = initialLabel
-    if (initialProblem !== '') {
-      const retry = await chatJson<{ difficulty?: unknown; difficultyBasis?: unknown }>([
-        { role: 'system', content: DIFFICULTY_RETRY_SYSTEM },
-        {
-          role: 'user',
-          content:
-            '【硬特征】' + difficultyFactsText(features) +
-            '\n【允许区间】' + features.minLabel + '–' + features.maxLabel +
-            '\n【正文】' + finalText +
-            '\n上一次结果不合规：' + initialProblem + '。请只返回 JSON。',
-        },
-      ])
-      const retryLabel = normalizeLevel(retry.difficulty)
-      const retryBasis = parseDifficultyBasis(retry.difficultyBasis, finalText)
-      const retryProblem = !retryLabel
-        ? '缺少合法难度标签'
-        : !difficultyInRange(retryLabel, features)
-          ? '标签 ' + retryLabel + ' 不在允许区间 ' + features.minLabel + '–' + features.maxLabel + ' 内'
-          : retryBasis.ok
-            ? ''
-            : retryBasis.problem || '难度证据不合规'
-      if (retryProblem !== '' || !retryLabel) {
-        throw new Error(
-          '第 ' + (i + 1) + ' 段难度判定不合规：' + (retryProblem || '无合法标签') +
-            '（' + difficultyFactsText(features) + '）',
-        )
-      }
-      difficulty = retryLabel
-    }
+    const features = analyzeDifficulty(finalText)
+    const evaluation = await evaluateArticleMeta(finalText, features)
+    const difficulty = evaluation.difficulty
+    const tags = evaluation.tags
+    const rejected = tags.length === 0
+    const rejectReason = rejected ? '没有合适的共鸣标签' : ''
     /**
      * ⭐ 词表按**纠错之后**的正文算 —— 它必须和最终写进 JSON 的 text 是同一个字符串，
      *    否则下标会和评分引擎的逐词分数错位（"点这个词、看那个词的诊断"）。
-     * ⚠️ 句中释义按**词形**对齐（不是按下标）：模型数下标一定会数错，
-     *    而同一个词在句子里出现两次意思也一样。
+     * ⚠️ 不再生成逐词中文释义：`words[].meaning` 留空，点词按需查词典。
      */
-    // ⭐ 词表按**纠错后的正文**算；释义按词形查（归一化在 buildWordInfo 里，只有那一处）
     const info = buildWordInfo({
       text: finalText,
-      meanings: listMeanings(a.words),
       // ⚠️ 候选阶段还没有读法（确认后才生成）——给空 chunks，links 先全空，避免旧规则乱标
       reading: readingForLinks(''),
     })
-    /**
-     * ⭐ 标签只认共鸣词表：越界一律丢；一个都不剩（或模型自己说 reject）⇒ 拒收。
-     *    ⚠️ 拒收不是错误：这句内容不符合我们的标准，不该花钱生成音频、更不该入库。
-     */
-    const rawTags = normalizeTags(a.tags)
-    const tags = filterKnownTags(rawTags)
-    const unknown = unknownTagsOf(rawTags)
-    const rejected = a.reject === true || tags.length === 0
-    const rejectReason = rejected
-      ? String(a.reason ?? '').trim() ||
-        (unknown.length > 0 ? '标签越界：' + unknown.join(' / ') : '没有共鸣点')
-      : ''
     const emphasis = normalizeEmphasis(finalText, a.emphasis)
     let condenseMode = condensedItem?.mode ?? null
     if (condenseMode === 'excerpt' && !isVerbatimExcerpt(p.text, finalText)) {
@@ -502,7 +355,6 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       tips: '',
       words: info.words,
       links: info.links,
-      meanings: listMeanings(a.words),
       tags,
       rejected,
       rejectReason,

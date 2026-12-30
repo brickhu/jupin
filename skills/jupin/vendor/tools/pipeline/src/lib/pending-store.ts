@@ -63,11 +63,10 @@ export interface PendingRecord {
   translation: string
   lang: string
   difficulty: ArticleLevel | null
-  /** ⭐ 新句是结构化知识点对象；旧草稿可能是旧数组 */
+  /** ⭐ 新句是一段编号学习建议（string，可为空串）；旧草稿可能是 study v2 / 旧对象 / 旧数组 */
   tips: ArticleTips
   /**
-   * ⭐ 句子知识点 v2（2026-12-26）：行内标记的 reading 原文 + pronunciation / grammar / lexis。
-   *    新草稿只写这一份；旧草稿没有它（看 tips）。admin 还没接入前只在本地 / 预览里用。
+   * ⚠️ 旧草稿兼容（study v2，2026-12-26）：三组 string[]；新草稿不再写它，读法仍在 words 上。
    */
   study?: ArticleStudy
   tags: string[]

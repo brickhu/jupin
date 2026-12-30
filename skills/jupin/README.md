@@ -8,8 +8,7 @@
 skills/jupin/
 ├── build.mjs                 # 构建；--install 安装到 ~/.agents/skills/jupin
 ├── package.json              # 构建依赖声明
-├── prompts/reading.md        # 第一步：英语老师定读法（行内标记）
-├── prompts/lesson.md         # 第二步：基于读法写 pronunciation / grammar / lexis
+├── prompts/study.md          # 一次生成：英语老师定读法（行内标记）+ 一段编号学习建议
 ├── assets/                   # 封面裁切 / 边缘检测 / 强制对齐 Python 脚本
 ├── skill/
 │   ├── SKILL.md              # 给操作 skill 的 AI 看的简短流程

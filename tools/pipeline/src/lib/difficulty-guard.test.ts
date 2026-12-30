@@ -4,7 +4,6 @@ import {
   analyzeDifficulty,
   difficultyFactsText,
   difficultyInRange,
-  parseDifficultyBasis,
   type WordLookup,
 } from './difficulty-guard'
 
@@ -76,24 +75,11 @@ describe('硬特征与允许区间', () => {
   })
 })
 
-describe('难度证据与硬区间校验', () => {
+describe('硬区间校验', () => {
   const f = analyzeDifficulty(
     'I like coffee.',
     stdLookup({ like: { rank: 500 }, coffee: { rank: 1400, tag: 'zk gk' } }),
   )
-
-  it('引用的词/短语必须逐字来自正文', () => {
-    const text = 'The only thing we have to fear is fear itself.'
-    const ok = parseDifficultyBasis({ words: ['fear', 'fear itself'], syntax: '简单句' }, text)
-    expect(ok.ok).toBe(true)
-    expect(ok.basis.words).toEqual(['fear', 'fear itself'])
-    expect(ok.basis.syntax).toBe('简单句')
-
-    const bad = parseDifficultyBasis({ words: ['assumption'], syntax: '' }, text)
-    expect(bad.ok).toBe(false)
-    expect(bad.problem).toContain('assumption')
-    expect(parseDifficultyBasis({}, text).ok).toBe(false)
-  })
 
   it('区间外标签判为不合规', () => {
     expect(difficultyInRange(f.minLabel, f)).toBe(true)

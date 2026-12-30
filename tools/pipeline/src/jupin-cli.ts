@@ -213,7 +213,6 @@ async function main(): Promise<void> {
       /** 词表必须按**最终正文**重算（draft 可能被用户改过） */
       const info = buildWordInfo({
         text,
-        meanings: Array.isArray(c.meanings) ? c.meanings : [],
         reading: readingForLinks(c.tips),
       })
       const problems = pendingProblems({

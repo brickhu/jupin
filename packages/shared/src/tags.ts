@@ -33,11 +33,11 @@ export function normalizeTags(v: unknown): string[] {
 /**
  * 一句最多带几个**共鸣标签**。
  *
- * ⚠️ 本期**只写 1 个主标签**（用户 2026-12-08：标签是增量，不该为凑数打 2–3 个）。
- *    第二个以后按需增量补；这里的上限先留 1，改大时要同时改提示词与管理台。
+ * ⭐ 标签支持多选：一句可以同时属于多个分类（用户 2026-12-30 定）。
+ *    分类判断走火山方舟 System One，每个受控标签问一次 4 档贴合度得分，按得分降序取最多 3 个。
  *    存量老数据可能更多，读取时仍用 `normalizeTags`。
  */
-export const MAX_RESONANCE_TAGS = 1
+export const MAX_RESONANCE_TAGS = 3
 
 export interface TagDef {
   /** 标签字面量（必须逐字一致，不允许同义词） */
@@ -57,7 +57,7 @@ export interface TagDef {
  *
  * ⚠️ 它不是「内容主题分类」：学科名（科学 / 商业 / 法律）**一律不许当标签**，
  *    因为它们回答不了「谁在什么时刻会觉得这说的是自己」。
- * ⚠️ 标签只由 LLM 从这张表里选；一个都不符合 ⇒ 这句内容不收（见 pipeline 的 reject）。
+ * ⚠️ 标签由 System One 从这张表里多选（最多 3 个）；一个都不符合 ⇒ 这句内容不收。
  */
 export const TAG_VOCABULARY: readonly TagDef[] = [
   {
@@ -190,7 +190,7 @@ export function tagsPromptSection(): string {
     ...lines,
     '',
     '【选择规则】',
-    '1. 先判断「读者在什么时刻被击中」，从词表里选**唯一一个**最贴切的；本期不写第二个。',
+    '1. 先判断「读者在什么时刻被击中」，从词表里选真正符合的全部标签，最多 ' + MAX_RESONANCE_TAGS + ' 个；按贴合度从高到低排。',
     '2. 不许出现学科、体裁、难度、发音、语法、长度这类标签（它们不是共鸣点）。',
     '3. 如果这句话只是信息、练习或泛泛而谈，没有情绪 / 立场 / 认知落点 ⇒',
     '   tags 为空、reject=true，reason 写「没有共鸣点」；**不许挑边界最松的凑数**。',

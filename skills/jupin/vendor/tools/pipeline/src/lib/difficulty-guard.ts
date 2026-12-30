@@ -1,14 +1,14 @@
 /**
- * ⭐ 难度硬特征 —— 代码先算客观事实，再给模型一个**只能在里面选**的档位区间。
+ * ⭐ 难度硬特征 —— 代码先算客观事实，再给 System One 一个**只能在里面选**的档位区间。
  *
  * 产物不是用户可见的分数，而是：
  *   · 词频档（ECDICT：BNC/COCA 词频 + Oxford + 考试 tag 做保守上限；屈折形先归并）；
  *   · 句法/长度档（词数、句数、平均句长、从句引导词/关系词、标点）；
  *   · 发音档（CMU 发音词典：音节数、难音/辅音丛、齿龈/舌齿擦音密度）；
- *   · 综合基线 + 允许模型选择的 [min,max] 档位（±1，但单维硬底不能越过）。
+ *   · 综合基线 + 允许 System One 选择的 [min,max] 档位（±1，但单维硬底不能越过）。
  *
  * ⚠️ 这里的算法是一套可解释的初版硬规则，阈值可校准；不要把它当语言学绝对真值。
- *    关键是：模型不能再脱离这些事实随便给 C2，也不允许把长难句判成 A1。
+ *    关键是：System One 不能再脱离这些事实随便给 C2，也不允许把长难句判成 A1。
  * ⚠️ 测验注入 lookup，不要在单测里依赖本机 `.cache/ecdict.json`。
  */
 import { CEFR_LEVELS, plainWordsOf, splitWordPunctuation, wordCountOf } from '@jushuo/shared'
@@ -65,7 +65,7 @@ export interface DifficultyFeatures {
   avgSentenceWords: number
   subordinators: string[]
   punctuation: { commas: number; semicolons: number; colons: number; dashes: number }
-  /** 词频档 ≥1 的实词，按 band 高→rank 小排序（给模型作为可引用证据） */
+  /** 词频档 ≥1 的实词，按 band 高→rank 小排序（给 System One 的硬特征摘要用） */
   notableWords: DifficultyWordInfo[]
   /** 词频档 ≥3 的实词（用来解释为何词汇档被抬高） */
   hardWords: DifficultyWordInfo[]
@@ -262,7 +262,7 @@ export function analyzeDifficulty(text: string, lookup: WordLookup = dictLookup)
   }
 }
 
-/** 给提示词/复核提示用的硬特征摘要（包含允许区间）。 */
+/** 给 System One state 用的硬特征摘要（包含允许区间）。 */
 export function difficultyFactsText(f: DifficultyFeatures): string {
   const words = f.notableWords
     .slice(0, 5)
@@ -272,46 +272,6 @@ export function difficultyFactsText(f: DifficultyFeatures): string {
     `硬特征：词汇 ${f.vocabularyLabel} / 句法长度 ${f.syntaxLabel} / 发音 ${f.pronunciationLabel}；` +
     `允许区间 ${f.minLabel}–${f.maxLabel}（基线 ${f.baseLabel}）；较难词：${words || '无'}`
   )
-}
-
-export interface DifficultyBasis {
-  /** 模型引用的难词/短语；必须逐字出现在最终正文里（忽略大小写、首尾空白） */
-  words: string[]
-  /** 句法/修辞依据（自由文本，仅用于人工审核与日志） */
-  syntax: string
-}
-
-function normalizeCitation(s: string): string {
-  return s.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[’]/g, "'")
-}
-
-/**
- * 校验模型给的难度证据：
- *   · `words` 里的每一项都必须逐字出现在 finalText（按词边界，不区分大小写）；
- *   · 不存在的引用直接判无效，不让“凭空引用难词”的幻觉通过。
- */
-export function parseDifficultyBasis(
-  raw: unknown,
-  finalText: string,
-): { ok: boolean; basis: DifficultyBasis; problem?: string } {
-  const rawObj = (raw ?? {}) as Record<string, unknown>
-  const rawWords = rawObj.words
-  const basis: DifficultyBasis = {
-    words: [],
-    syntax: String(rawObj.syntax ?? '').trim().slice(0, 160),
-  }
-  if (!Array.isArray(rawWords)) return { ok: false, basis, problem: '缺少 difficultyBasis.words' }
-  const text = normalizeCitation(finalText)
-  for (const value of rawWords) {
-    const cited = normalizeCitation(String(value ?? ''))
-    if (cited === '') continue
-    const escaped = cited.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    if (!new RegExp(`(^|[^a-z])${escaped}([^a-z]|$)`).test(text)) {
-      return { ok: false, basis, problem: '引用了正文里不存在的词：' + cited }
-    }
-    if (!basis.words.includes(cited) && basis.words.length < 8) basis.words.push(cited)
-  }
-  return { ok: true, basis }
 }
 
 export function difficultyInRange(label: unknown, features: DifficultyFeatures): boolean {
