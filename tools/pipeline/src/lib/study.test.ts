@@ -12,12 +12,13 @@ import {
   normalizeStudyTips,
 } from './study'
 
-describe('学习建议：一段编号文本', () => {
-  it('空串 / 缺省都合法；换行与多余空白归一为单行', () => {
+describe('学习建议：每行一条编号文本', () => {
+  it('空串 / 缺省都合法；每条建议单独一行，条目内部多余空白归一', () => {
     expect(normalizeStudyTips(undefined)).toEqual({ text: '', errors: [] })
     expect(normalizeStudyTips(null)).toEqual({ text: '', errors: [] })
     expect(normalizeStudyTips('  ')).toEqual({ text: '', errors: [] })
-    expect(normalizeStudyTips('1.   foo\n  bar\n2. baz').text).toBe('1. foo bar 2. baz')
+    expect(normalizeStudyTips('1.   foo\n  bar\n2. baz').text).toBe('1. foo bar\n2. baz')
+    expect(normalizeStudyTips('1. a 2. b').text).toBe('1. a\n2. b')
   })
 
   it('最多 5 条、总长不超过 120 字符，编号必须连续且每条非空', () => {
@@ -35,6 +36,7 @@ describe('学习建议：一段编号文本', () => {
     expect(STUDY_SYSTEM).toContain('空字符串')
     expect(STUDY_SYSTEM).toContain('不要为了凑数硬写')
     expect(STUDY_SYSTEM).toContain('不要复述朗读标记')
+    expect(STUDY_SYSTEM).toContain('每条单独一行')
   })
 })
 
@@ -55,7 +57,7 @@ describe('generateStudy：一次调用只返回 reading + tips', () => {
     expect(messages[1]!.content).toBe('原句：Short and sweet.')
     expect(out).toEqual({
       reading: '**Short** and sweet.',
-      tips: '1. Short 读清楚。 2. sweet 的 /t/ 不爆破。',
+      tips: '1. Short 读清楚。\n2. sweet 的 /t/ 不爆破。',
     })
   })
 

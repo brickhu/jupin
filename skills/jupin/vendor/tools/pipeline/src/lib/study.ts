@@ -4,7 +4,7 @@
  *   · `reading` —— 英语老师在原句上用行内标记定读法（意群、停顿、重读、弱读、连读、失爆）。
  *     这仍是中间草稿：落盘前代码用 `readingWordMarks` 拆进 `words[].stress / pauseAfter / after`，
  *     不另存 reading 字符串。
- *   · `tips` —— 一段用 `1. 2. 3.` 编号的学习建议，最多 5 条、总长不超过 120 字符；
+ *   · `tips` —— 一段用 `1. 2. 3.` 编号的学习建议，**每条单独一行**，最多 5 条、总长不超过 120 字符；
  *     有就写，没有就是空字符串。只写真正有效的知识点，不为了凑数硬写。
  *
  * ⚠️ 不再生成 pronunciation / grammar / lexis 三组数组，也不再做审校调用；
@@ -45,7 +45,7 @@ export const STUDY_SYSTEM = `你是一位教中国学习者朗读的英语老师
 
 【tips：一段学习建议】
 只写真正有效、能帮到朗读或理解的知识点。有就写，没有就写空字符串 ""，绝不要为了凑数硬写。
-- 必须是**一段文本**，用 "1. ... 2. ... 3. ..." 编号罗列；最多 ${MAX_STUDY_TIPS} 条；整段不超过 ${MAX_STUDY_TIPS_CHARS} 个字符（含编号和标点）。
+- 必须是**一段文本**，用 "1. ... 2. ... 3. ..." 编号罗列，**每条单独一行**；最多 ${MAX_STUDY_TIPS} 条；整段不超过 ${MAX_STUDY_TIPS_CHARS} 个字符（含编号、标点和换行）。
 - 只挑最有价值的 1–${MAX_STUDY_TIPS} 个点；短句 / 简单句可以 0 条或 1 条，长句也不要超过 ${MAX_STUDY_TIPS} 条。
 - 每条只讲一个点，具体、简短、说人话；可讲容易读错的音 / 连读、真正影响理解的句型、容易误解的词或短语。
 - 不要复述朗读标记（不要写“这里重读 / 这里停顿 / 这里连读”）；不要复述译文；不要写“多听多练”这类泛泛鼓励、背景百科或学习计划。
@@ -54,7 +54,7 @@ export const STUDY_SYSTEM = `你是一位教中国学习者朗读的英语老师
 硬性要求：
 - reading 去掉符号后必须和原句的大小写、拼写、标点、词序逐字一致
 - reading 里的 ** 和 ~~ 要成对、不能重叠；/ 只能用在两个意群之间
-- 只输出 JSON，不要 Markdown 代码块，不要额外解释：{"reading":"标好的句子","tips":"1. ... 2. ..."}；没有建议时 tips 为 ""`
+- 只输出 JSON，不要 Markdown 代码块，不要额外解释：{"reading":"标好的句子","tips":"1. ..."}；没有建议时 tips 为 ""`
 
 function promptOf(envName: string, fallback: string): string {
   const file = process.env[envName]
@@ -75,19 +75,19 @@ export interface StudyTipsResult {
  * 校验并归一一段学习建议：
  *   · 空串合法（没有值得讲的就留空）；
  *   · 非空必须是 `1. ... 2. ...` 连续编号，每条非空，最多 5 条，整段最多 120 字符；
- *   · 归一为单行、`1. ... 2. ...`（连续空格合并）。
+ *   · 每条单独一行：`1. ...\n2. ...`；每条内部连续空白合并为单个空格。
  */
 export function normalizeStudyTips(raw: unknown): StudyTipsResult {
   if (raw === undefined || raw === null) return { text: '', errors: [] }
   if (typeof raw !== 'string') return { text: '', errors: ['tips 必须是字符串'] }
-  const flat = raw.replace(/\s+/g, ' ').trim()
-  if (flat === '') return { text: '', errors: [] }
+  const source = raw.replace(/\r\n?/g, '\n').trim()
+  if (source === '') return { text: '', errors: [] }
 
   const matches: Array<{ num: number; start: number; contentStart: number }> = []
   const re = /(?:^|\s)(\d+)\.(?:\s+|$)/g
   let match: RegExpExecArray | null
-  while ((match = re.exec(flat)) !== null) {
-    const start = match.index + (match[0].charAt(0) === ' ' ? 1 : 0)
+  while ((match = re.exec(source)) !== null) {
+    const start = match.index + (/\s/.test(match[0].charAt(0)) ? 1 : 0)
     matches.push({ num: Number(match[1]), start, contentStart: match.index + match[0].length })
   }
   if (matches.length === 0 || matches[0]!.start !== 0) {
@@ -99,15 +99,15 @@ export function normalizeStudyTips(raw: unknown): StudyTipsResult {
   for (let i = 0; i < matches.length; i++) {
     const current = matches[i]!
     if (current.num !== i + 1) errors.push('tips 编号必须从 1 开始连续递增')
-    const end = i + 1 < matches.length ? matches[i + 1]!.start : flat.length
-    const item = flat.slice(current.contentStart, end).trim()
+    const end = i + 1 < matches.length ? matches[i + 1]!.start : source.length
+    const item = source.slice(current.contentStart, end).replace(/\s+/g, ' ').trim()
     if (item === '') errors.push('tips 第 ' + (i + 1) + ' 条为空')
     items.push(item)
   }
   if (matches.length > MAX_STUDY_TIPS) {
     errors.push('tips 最多 ' + MAX_STUDY_TIPS + ' 条（当前 ' + matches.length + ' 条）')
   }
-  const canonical = items.map((item, i) => `${i + 1}. ${item}`).join(' ')
+  const canonical = items.map((item, i) => `${i + 1}. ${item}`).join('\n')
   const chars = Array.from(canonical).length
   if (chars > MAX_STUDY_TIPS_CHARS) {
     errors.push('tips 最多 ' + MAX_STUDY_TIPS_CHARS + ' 个字符（当前 ' + chars + ' 个）')
@@ -118,7 +118,7 @@ export function normalizeStudyTips(raw: unknown): StudyTipsResult {
 export interface StudyDraft {
   /** 只用于校验与写进 words 的中间读法草稿，**不进最终 JSON** */
   reading: string
-  /** 一段编号学习建议（最多 5 条，可为空串） */
+  /** 一段编号学习建议（每条一行，最多 5 条，可为空串） */
   tips: string
 }
 
@@ -137,7 +137,7 @@ export async function generateStudy(text: string): Promise<StudyDraft> {
     if (lastErrors.length === 0) return { reading, tips: tips.text }
     feedback =
       '上一次输出没有通过校验：' + lastErrors.join('；') +
-      '。请只返回改正后的 JSON：{"reading":"标好的句子","tips":"1. ... 2. ..."}；没有建议时 tips 为 ""。'
+      '。请只返回改正后的 JSON：{"reading":"标好的句子","tips":"1. ..."}；每条建议单独一行，没有建议时 tips 为 ""。'
   }
   throw new Error('读法 / 建议两次都没有通过校验：' + lastErrors.join('；'))
 }
