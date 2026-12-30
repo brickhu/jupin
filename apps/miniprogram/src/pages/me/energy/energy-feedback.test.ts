@@ -90,3 +90,19 @@ describe('能量页 · 吃饼干前确认框（wx.showModal）', () => {
     expect(body).toContain('this.exchangeAsking = false')
   })
 })
+
+describe('Mac 支付入口提示', () => {
+  it('购买无限能量包时提示用户改在自己的手机端下单，且提示前不请求订单', () => {
+    const at = TS.indexOf('async onBuy(')
+    const body = TS.slice(at, TS.indexOf('showInfiniteFlash(', at))
+    const platformGate = body.indexOf('const paymentError = virtualPaymentPlatformError')
+    const modal = body.indexOf('wx.showModal({', platformGate)
+    const order = body.indexOf('const order = await createShopOrder(code)')
+    expect(platformGate).toBeGreaterThan(-1)
+    expect(modal).toBeGreaterThan(platformGate)
+    expect(body).toContain("title: '请在手机端下单'")
+    expect(body).toContain('请在你自己的 iPhone 或 Android 手机上打开句拼，再自行选择商品下单。')
+    expect(order).toBeGreaterThan(modal)
+    expect(body.indexOf('return', modal)).toBeLessThan(order)
+  })
+})

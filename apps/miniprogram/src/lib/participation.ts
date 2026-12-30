@@ -4,6 +4,7 @@ import { fetchParticipation } from './api/client'
 import { isUnregistered } from './auth'
 import * as me from './store'
 import type { SessionState } from './store'
+import { invalidatePersistedParticipation } from './item-cache'
 
 /**
  * ⭐⭐ 「一句的参与状态」的**唯一取数入口** —— `GET /api/user/participation/{articleId}`。
@@ -34,6 +35,8 @@ const CONCURRENCY = 4
 
 /** 正在拉的句子 id → 这次请求的 Promise（同 id 的调用都 await 它，而不是直接返回） */
 const inflight = new Map<string, Promise<void>>()
+/** 单句正在运行的请求标记；被权威刷新替换的旧回包不能覆盖新结果。 */
+const requestTokens = new Map<string, object>()
 
 /**
  * ⭐ 「我参没参与这一句」是否已经有结论。
@@ -66,10 +69,11 @@ export async function ensureParticipation(
   for (const id of wanted) {
     if (opts.force !== true && me.participationOf(id).loaded) continue
     const running = inflight.get(id)
-    if (running) {
+    if (running && opts.force !== true) {
       waits.push(running)
       continue
     }
+    if (running) inflight.delete(id)
     ids.push(id)
   }
 
@@ -86,7 +90,10 @@ export async function ensureParticipation(
       }
       // session 为 'pending'/'unknown'：保持未知 —— 别把"还不知道"写成"没参与"
     } else {
-      const run = (async (): Promise<void> => {
+      const tokens = new Map(ids.map((id) => [id, {} as object]))
+      ids.forEach((id) => requestTokens.set(id, tokens.get(id)!))
+      let run!: Promise<void>
+      run = (async (): Promise<void> => {
         /** 拿到的结论（记录或 null）—— "没问到"的**不进这个数组** */
         const results: { articleId: string; record: ParticipationRecord | null }[] = []
         try {
@@ -96,14 +103,19 @@ export async function ensureParticipation(
               const id = queue.shift()
               if (id === undefined) return
               const record = await fetchOne(id)
-              if (record !== undefined) results.push({ articleId: id, record })
+              if (record !== undefined && requestTokens.get(id) === tokens.get(id)) {
+                results.push({ articleId: id, record })
+              }
             }
           }
           await Promise.all(Array.from({ length: Math.min(CONCURRENCY, ids.length) }, worker))
           // ⚠️ 一次 commit 写完整批：一屏 7 张卡不该触发 7 次重画
           if (results.length > 0) me.applyParticipations(results)
         } finally {
-          ids.forEach((id) => inflight.delete(id))
+          ids.forEach((id) => {
+            if (inflight.get(id) === run) inflight.delete(id)
+            if (requestTokens.get(id) === tokens.get(id)) requestTokens.delete(id)
+          })
         }
       })()
       ids.forEach((id) => inflight.set(id, run))
@@ -136,6 +148,15 @@ export function loadParticipation(articleId: string): Promise<void> {
  */
 export function refreshParticipation(articleId: string): Promise<void> {
   return ensureParticipation([articleId], { force: true })
+}
+
+/** 权威刷新：清掉已加载的旧结论及其磁盘副本，再向服务端取当前状态。 */
+export async function refreshParticipationAuthoritative(articleId: string): Promise<void> {
+  if (me.participationOf(articleId).loaded) {
+    me.invalidateParticipation(articleId)
+    invalidatePersistedParticipation(articleId)
+  }
+  await ensureParticipation([articleId], { force: true })
 }
 
 /**

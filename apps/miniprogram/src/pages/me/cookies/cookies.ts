@@ -20,6 +20,8 @@ import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { agoText } from '../../../lib/time'
 import { compactNumber } from '../../../lib/number-format'
 import { COPY } from '../../../copy/zh-CN'
+import { ENV, PLATFORM } from '../../../config'
+import { virtualPaymentPlatformError } from '../../../lib/env-routing'
 
 /**
  * ⭐ 「我的饼干」—— **余额卡 + 流水**。
@@ -389,6 +391,22 @@ Page({
       wx.showToast({ title: COPY.messages.pages.meCookies.onRecharge + normalized + COPY.messages.common.countSuffix, icon: 'none' })
       return
     }
+
+    const paymentError = virtualPaymentPlatformError(PLATFORM, ENV === 'dev' ? 1 : 0)
+    if (paymentError) {
+      if (PLATFORM === 'mac' || PLATFORM === 'macos') {
+        wx.showModal({
+          title: '请在手机端下单',
+          content: 'Mac 微信客户端暂不支持小程序虚拟支付。请在你自己的 iPhone 或 Android 手机上打开句拼，再自行选择商品下单。',
+          showCancel: false,
+          confirmText: COPY.messages.common.gotIt,
+        })
+      } else {
+        wx.showToast({ title: paymentError, icon: 'none', duration: 3000 })
+      }
+      return
+    }
+
     this.setData({ paying: true })
     const beforeBalance = this.data.balance
     try {

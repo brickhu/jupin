@@ -248,6 +248,44 @@ describe('ensureParticipation —— 列表批量版（需要参与状态的列�
     applyParticipations([{ articleId: 'a1', record: null }])
   })
 
+  it('⭐⭐ authoritative refresh 会先删掉旧的明确未参与，再读取服务端新记录', async () => {
+    const { refreshParticipationAuthoritative } = participation
+    store.applyProfile(profile())
+    store.applyParticipation('fresh-a', null)
+    expect(store.participationOf('fresh-a')).toEqual({ loaded: true, record: null })
+
+    fetchParticipation.mockResolvedValueOnce(record('fresh-a'))
+    await refreshParticipationAuthoritative('fresh-a')
+    expect(fetchParticipation).toHaveBeenCalledWith('fresh-a')
+    expect(store.participationOf('fresh-a').record?.articleId).toBe('fresh-a')
+  })
+
+  it('authoritative refresh 从未知状态开始时保留持久缓存，仍强制请求服务端', async () => {
+    const { refreshParticipationAuthoritative } = participation
+    store.applyProfile(profile())
+    fetchParticipation.mockResolvedValueOnce(record('fresh-b'))
+    await refreshParticipationAuthoritative('fresh-b')
+    expect(fetchParticipation).toHaveBeenCalledWith('fresh-b')
+    expect(store.participationOf('fresh-b').record?.articleId).toBe('fresh-b')
+  })
+
+  it('⭐⭐ 权威刷新与旧请求重叠时，旧 null 晚到也不能覆盖新参与记录', async () => {
+    const { refreshParticipation, refreshParticipationAuthoritative } = participation
+    store.applyProfile(profile())
+    let resolveOld!: (value: unknown) => void
+    fetchParticipation.mockImplementationOnce(() => new Promise((resolve) => (resolveOld = resolve)))
+    const oldRequest = refreshParticipation('race-a')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    fetchParticipation.mockResolvedValueOnce(record('race-a'))
+    await refreshParticipationAuthoritative('race-a')
+    expect(store.participationOf('race-a').record?.articleId).toBe('race-a')
+
+    resolveOld(null)
+    await oldRequest
+    expect(store.participationOf('race-a').record?.articleId).toBe('race-a')
+  })
+
   it('⭐⭐ 宿主的"战绩变了"回调都走强制重拉（走错就等于没刷新）', async () => {
     const { readFileSync } = await import('node:fs')
     const { fileURLToPath } = await import('node:url')
@@ -259,6 +297,7 @@ describe('ensureParticipation —— 列表批量版（需要参与状态的列�
     for (const host of ['pages/index/player-controller.ts']) {
       const ts = readFileSync(DIR + host, 'utf-8')
       expect(ts.includes('refreshParticipation'), host + ' 的战绩刷新走了"已拉过就不问"那条路').toBe(true)
+      expect(ts).toContain('refreshParticipationAuthoritative')
     }
   })
 })

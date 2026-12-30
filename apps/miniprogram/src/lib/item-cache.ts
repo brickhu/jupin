@@ -9,11 +9,11 @@
  * |---|---|---|
  * | 句子 meta（正文/词表/时间戳） | **永不变**（id = 内容 hash） | 落盘，30 天 |
  * | 参与人数 / 收藏人数 | 慢变（分钟级） | 落盘，10 分钟 |
- * | 我的参与记录 | 只在**我提交/确认**时变 | 落盘 1 小时 + **写入时失效** |
+ * | 我的参与记录 | 只在**我提交/确认**时变 | 落盘 1 小时 + **提交/确认成功时同步失效** |
  *
  * ⚠️⚠️ 参与记录最容易错：不落盘 ⇒ 每次打开都要问一遍（慢且抖）；
  *    落盘但**不失效** ⇒ 我提交完了回到首页还显示"未参与"（更糟）。
- *    ⇒ 这里的规矩是：**任何改变参与状态的 POST 成功后，立刻 `invalidateParticipation(id)`**。
+ *    ⇒ 这里的规矩是：**任何改变参与状态的 POST 成功后，立刻清 store 与磁盘缓存**。
  *
  * ⚠️ 每个表都有条数上限（按写入时间淘汰）：这是本机存储，不能无限长。
  * ⚠️ 读写走模块级内存镜像；写入只标脏，300ms 合并落盘一次，app 切后台时立即刷盘。
@@ -262,9 +262,15 @@ export function writeParticipation(articleId: string, record: ParticipationRecor
  * ⭐⭐ **参与状态失效**（唯一入口）—— 任何改变"我对这一句做了什么"的 POST
  * 成功后都必须调它：提交、确认、放弃。
  *
- * ⚠️ 只删缓存不够：`store` 里那份也要标成"未知"，否则界面还画着旧结论。
+ * store 和磁盘副本必须一起标成"未知"，否则旧结论会阻止下一次服务端读取。
  */
 export function invalidateParticipation(articleId: string): void {
+  me.invalidateParticipation(articleId)
+  invalidatePersistedParticipation(articleId)
+}
+
+/** 清掉当前用户在指定句子上的持久参与缓存。 */
+export function invalidatePersistedParticipation(articleId: string): void {
   const key = partKey(articleId)
   if (!key) return
   const map = readMap('participation') as Record<string, { r: ParticipationRecord | null; at: number }>

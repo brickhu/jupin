@@ -78,7 +78,12 @@ import { invalidateParticipation } from '../../lib/item-cache'
 import { saveNextBatch } from '../../lib/next-batch'
 import { loadPlayItemInfo } from '../../lib/play-item'
 import { newSeed } from '../../lib/playlist-queue'
-import { ensureParticipation, participationReadyOf, refreshParticipation } from '../../lib/participation'
+import {
+  ensureParticipation,
+  participationReadyOf,
+  refreshParticipation,
+  refreshParticipationAuthoritative,
+} from '../../lib/participation'
 import { ROUTES, go } from '../../lib/route'
 import { ensureFavoriteCounts, ensureFolloweeNames, ensureStats, statsFreshnessOf } from '../../lib/stats'
 import { flushBehaviors, trackPause, trackSkip } from '../../lib/behaviors'
@@ -1769,7 +1774,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     const refreshAfterConfirm = () =>
       void (async () => {
         try {
-          await refreshParticipation(articleId)
+          await refreshParticipationAuthoritative(articleId)
         } catch {
           /* 拿不到就沿用旧的 */
         }
@@ -2129,7 +2134,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     resetMicPermissionCache()
     /** 回到本页：只恢复界面数据（不自动续播 —— 恢复只能点句子空白处） */
     if (current?.articleId) {
-      void refreshParticipation(current.articleId)
+      void refreshParticipationAuthoritative(current.articleId)
         .then(() => patchCurrent(current!.articleId))
         .catch(() => {})
       /** 回到页面算一次状态切换：强制刷新一次人数/头像 */

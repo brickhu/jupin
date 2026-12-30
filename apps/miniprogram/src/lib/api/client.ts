@@ -57,7 +57,16 @@ import type {
   SiteLeaderboardPeriod,
 } from '@jushuo/shared'
 
-import { BASE_URL, CLOUD_ENV_ID, CLOUD_SERVICE, ENV_VERSION, PLATFORM, SDK_VERSION, TARGET, TRANSPORT } from '../../config'
+import {
+  BASE_URL,
+  CLOUD_ENV_ID,
+  CLOUD_SERVICE,
+  ENV_VERSION,
+  PLATFORM,
+  SDK_VERSION,
+  TARGET,
+  TRANSPORT,
+} from '../../config'
 /**
  * ⚠️ **单向依赖**：⭐ `store.ts` 只 import types 和 `@jushuo/shared` ✓
  *    ⇒ ⭐ 这里 import 它**不会形成循环** ✓✓
@@ -1143,7 +1152,7 @@ export async function createShopOrder(
    *      ⇒ ⭐ **钱扣了、查不到、能量不到账** ✓✓（⭐ 用户那 ¥1 就是这么没的 ✓）
    *
    * ⚠️ 取值就是 `wx.getDeviceInfo().platform`：
-   *    `android` / `ios` / `windows` / `devtools` … ✓
+   *    `android` / `ios` / `windows` 等支付支持平台。
    * ⚠️ 取不到时**兜底成 android** ✗ —— ⚠️ 那是官方默认值 ✓
    *    （⭐ 总比不传导致后端 400 好；⭐ 而真机一定能取到 ✓）
    */

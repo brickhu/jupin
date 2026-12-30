@@ -443,6 +443,17 @@ export function applyParticipations(
 }
 
 /**
+ * ⭐ 把已知过期的参与结论改回未知，供提交 / 确认等数据变更入口使用。
+ * ⚠️ 不能只清持久缓存：store 中的 loaded=null 会让 ensureParticipation 跳过网络请求。
+ */
+export function invalidateParticipation(articleId: string): void {
+  if (!Object.prototype.hasOwnProperty.call(state.participation, articleId)) return
+  const participation = { ...state.participation }
+  delete participation[articleId]
+  commit({ ...state, participation })
+}
+
+/**
  * ⭐ 读「我在这一句上的参与状态」。
  *
  * @returns `loaded` = 拉过没有（服务端给过答复）；

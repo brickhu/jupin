@@ -26,7 +26,8 @@ import {
   readPendingClaims,
   rememberPendingClaim,
 } from '../lib/ad-energy'
-import { AD_UNIT_ID } from '../../../config'
+import { AD_UNIT_ID, ENV, PLATFORM } from '../../../config'
+import { virtualPaymentPlatformError } from '../../../lib/env-routing'
 import { applyCookieWallet, applyEnergyState, getState } from '../../../lib/store'
 import { newRequestId } from '../lib/request-id'
 import { ROUTES, go } from '../../../lib/route'
@@ -746,6 +747,21 @@ Page({
     if (!item) return
     if (!item.sellable) {
       wx.showToast({ title: COPY.messages.pages.meEnergy.onBuyTitle, icon: 'none' })
+      return
+    }
+
+    const paymentError = virtualPaymentPlatformError(PLATFORM, ENV === 'dev' ? 1 : 0)
+    if (paymentError) {
+      if (PLATFORM === 'mac' || PLATFORM === 'macos') {
+        wx.showModal({
+          title: '请在手机端下单',
+          content: 'Mac 微信客户端暂不支持小程序虚拟支付。请在你自己的 iPhone 或 Android 手机上打开句拼，再自行选择商品下单。',
+          showCancel: false,
+          confirmText: COPY.messages.common.gotIt,
+        })
+      } else {
+        wx.showToast({ title: paymentError, icon: 'none', duration: 3000 })
+      }
       return
     }
 

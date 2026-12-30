@@ -120,6 +120,15 @@ describe('item-cache 内存镜像与合并落盘', () => {
     expect(cache.readMeta('clear-a')).toBeNull()
   })
 
+  it('invalidateParticipation 同步清除 store 中 loaded=null，避免下次 ensure 跳过服务端', () => {
+    me.applyProfile({ id: 1 } as never)
+    me.applyParticipation('stale-a', null)
+    expect(me.participationOf('stale-a').loaded).toBe(true)
+    cache.invalidateParticipation('stale-a')
+    expect(me.participationOf('stale-a').loaded).toBe(false)
+    expect(cache.readParticipation('stale-a')).toBeUndefined()
+  })
+
   it('app.onHide 会立即刷盘 item-cache', () => {
     const app = readFileSync(new URL('../app.ts', import.meta.url), 'utf-8')
     expect(app).toContain('onHide()')
