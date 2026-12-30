@@ -33,14 +33,6 @@
   · `prepare` 不再生成逐词释义、难度、标签；System One 用代码算出的难度允许区间做 `choice`，每个共鸣标签做一个 `noul` 是 / 否判断，多选最多 3 个，无标签则拒收。
   **做完的标志**：新候选 / 新草稿 / admin 批量新增均输出单段建议且无逐词释义；难度 / 标签来自 System One 且标签可多选；相关单测、typecheck、docs 检查通过；skill 重新构建安装；commit 带 `plan B536`。
 
-- [ ] **B537** **排行榜参与卡句子区字号动态计算，去掉卡片内滚动条**
-  （用户 2026-12-30 截图：中间词块超出后被滚动容器截断并出现滚动条）
-  · `leaderboard-card.wxml` 去掉句子区 `scroll-view`，改普通容器 + `fontRpx / lineHeight` 绑定；
-    `leaderboard-card.ts` 在 ready / parts / dims 变化 / resize 后实测 `#lb-sentence` 宽高，
-    调用纯函数 `fitSentenceFontRpx` 取能完整放下整句的最大字号（20–56rpx，行高 1.35 倍）。
-  **做完的标志**：短句字号可放大、长句自动缩小且完整显示，所有使用该卡片的页面/弹层均无滚动条；
-  typecheck / test / build 通过；commit 带 `plan B537`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4252,6 +4244,14 @@
     `block wx:else`，与通知 / 饼干等二级页同一结构；词级明细加载仍用同一颗整页 spinner。
   **做完的标志**：首屏加载只显示导航栏 + spinner，不出现空态闪烁；相关守卫 / 单测 / build 通过；
   commit 带 `plan B535`。
+
+- [x] **B537** **排行榜参与卡句子区字号动态计算，去掉卡片内滚动条**
+  （用户 2026-12-30 截图：中间词块超出后被滚动容器截断并出现滚动条）
+  · `leaderboard-card.wxml` 去掉句子区 `scroll-view`，改普通容器 + `fontRpx / lineHeight` 绑定；
+    `leaderboard-card.ts` 在 ready / parts / dims 变化 / resize 后实测 `#lb-sentence` 宽高，
+    调用纯函数 `fitSentenceFontRpx` 取能完整放下整句的最大字号（20–56rpx，行高 1.35 倍）。
+  **做完的标志**：短句字号可放大、长句自动缩小且完整显示，所有使用该卡片的页面/弹层均无滚动条；
+  typecheck / test / build 通过；commit 带 `plan B537`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
