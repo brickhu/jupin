@@ -27,16 +27,6 @@
 
 ## 在做
 
-- [ ] **B546** **打卡订阅消息 PROD 不弹：修失败吞掉 + 调用前就记今天已问**
-  （用户 2026-12-30：一次性订阅消息在正式环境 PROD 无法弹出）
-  · 已核实模板 ID 在生产 AppID 下有效（打卡提醒）；
-  · `lib/checkin-subscribe.ts` 改为只在 `success`（成功弹出并完成选择）后 `markCheckinSubscribeAsked`；
-    `fail` / 异常不再静默：打日志、不记今天已问、允许下一次确认重试；保留 in-flight 防连点；
-  · `pages/index/index.ts` 的 confirm 分支把 `requestCheckinSubscribe()` 放到点击同步栈最前
-    （先于 cancelWordSpeak），满足微信「仅点击行为同步调用」限制。
-  **做完的标志**：模板有效前提下 PROD 点击确认能弹订阅授权；接口失败可重试并留下日志；
-  typecheck / test / build 通过；commit 带 `plan B546`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4323,6 +4313,16 @@
   · 未曝光池用完后已刷到的句子按原权重正常排序，不额外降权。
   **做完的标志**：看过的新句下一次打开让位给未刷到的句子；没刷到过的池用完恢复正常排序；
   加成句同样遵守；单测 / typecheck / docs 通过；commit 带 `plan B545`。
+
+- [x] **B546** **打卡订阅消息 PROD 不弹：修失败吞掉 + 调用前就记今天已问**
+  （用户 2026-12-30：一次性订阅消息在正式环境 PROD 无法弹出）
+  · 已核实模板 ID 在生产 AppID 下有效（打卡提醒）；
+  · `lib/checkin-subscribe.ts` 改为只在 `success`（成功弹出并完成选择）后 `markCheckinSubscribeAsked`；
+    `fail` / 异常不再静默：打日志、不记今天已问、允许下一次确认重试；保留 in-flight 防连点；
+  · `pages/index/index.ts` 的 confirm 分支把 `requestCheckinSubscribe()` 放到点击同步栈最前
+    （先于 cancelWordSpeak），满足微信「仅点击行为同步调用」限制。
+  **做完的标志**：模板有效前提下 PROD 点击确认能弹订阅授权；接口失败可重试并留下日志；
+  typecheck / test / build 通过；commit 带 `plan B546`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
