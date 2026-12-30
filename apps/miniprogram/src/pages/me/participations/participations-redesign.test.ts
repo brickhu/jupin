@@ -18,6 +18,21 @@ describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
     expect(WXML).not.toContain('<scroll-view')
   })
 
+  it('⭐ 首屏加载只留导航栏 + spinner，不先渲染空态（避免「还没有参与过」闪一下）', () => {
+    expect(WXML).toContain('<page-loading wx:if="{{loading && rows.length === 0}}" />')
+    const navAt = WXML.indexOf('<nav-bar')
+    const navEnd = WXML.indexOf('/>', navAt) + 2
+    const tag = '<page-loading wx:if="{{loading && rows.length === 0}}" />'
+    const loadAt = WXML.indexOf(tag, navEnd)
+    expect(loadAt).toBeGreaterThan(navEnd)
+    expect(
+      WXML.slice(navEnd, loadAt)
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .trim(),
+    ).toBe('')
+    expect(WXML.slice(loadAt + tag.length).trimStart().startsWith('<block wx:else>')).toBe(true)
+  })
+
   it('直接复用排行榜的 leaderboard-card 参与卡，并注册同一批交互组件', () => {
     expect(WXML.match(/<leaderboard-card/g)?.length).toBe(1)
     expect(PAGE_JSON.usingComponents?.['leaderboard-card']).toBe('/components/leaderboard-card/leaderboard-card')

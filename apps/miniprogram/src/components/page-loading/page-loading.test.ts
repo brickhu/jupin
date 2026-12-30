@@ -123,6 +123,7 @@ describe('页面级加载态统一', () => {
       ['pages/me/points/points.wxml', 'loading && rows.length === 0'],
       ['pages/me/energy/ledger.wxml', 'loading && rows.length === 0'],
       ['pages/me/notifications/notifications.wxml', 'loading && rows.length === 0'],
+      ['pages/me/participations/participations.wxml', 'loading && rows.length === 0'],
       ['pages/topplayer/index.wxml', 'loading'],
     ]
     for (const [rel, cond] of HIDDEN_BODY) {

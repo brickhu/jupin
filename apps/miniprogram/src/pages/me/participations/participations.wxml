@@ -9,9 +9,13 @@
   <boot-overlay />
   <nav-bar id="nav" title="{{copy.readSentences}}" />
 
-  <!-- ── 加载中 ────────────────────────────────────────────── -->
-  <page-loading wx:if="{{loading}}" />
+  <!--
+    ⭐ 首屏数据没回来之前页面主体不渲染：只留导航栏 + 居中 spinner
+    （不能先露出「还没有参与过」的空态再闪掉）。
+  -->
+  <page-loading wx:if="{{loading && rows.length === 0}}" />
 
+  <block wx:else>
   <!-- 长按词块取完整明细：与排行榜同一颗整页 spinner -->
   <page-loading wx:if="{{wordDetailLoading}}" />
 
@@ -86,4 +90,5 @@
   <word-speak-toast show="{{wordSpeakToast.visible}}" word="{{wordSpeakToast.word}}"
                     playing="{{wordSpeakToast.playing}}" score="{{wordSpeakToast.score}}"
                     tone="{{wordSpeakToast.tone}}" />
+  </block>
 </view>
