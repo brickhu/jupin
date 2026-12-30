@@ -144,6 +144,38 @@ describe('推荐权重 —— 权重加成并入统一主权重，参与人数�
   })
 })
 
+describe('整体曝光回收 —— 未参与的句子里，刷到过的排到没刷到过的后面', () => {
+  it('上次刷到过的高权重新句，下一次不再压过没刷到过的普通句', () => {
+    const seenNew = mk('new-seen', ['X'], { participants: 100, weight: 1_000_000, seen: 1 })
+    const unseen = mk('unseen', ['X'], { participants: 0, seen: 0 })
+    const out = orderPlaylist([seenNew, unseen], 7, 'seed').map((c) => c.articleId)
+    expect(out).toEqual(['unseen', 'new-seen'])
+  })
+
+  it('同层仍按原权重 / 适配度排；没刷到过的池用完，已刷到的正常排序', () => {
+    const unseenLow = mk('unseen-low', ['X'], { participants: 0, seen: 0 })
+    const unseenHigh = mk('unseen-high', ['X'], { participants: 5, seen: 0 })
+    expect(orderPlaylist([unseenLow, unseenHigh], 7, 'seed').map((c) => c.articleId)).toEqual([
+      'unseen-high',
+      'unseen-low',
+    ])
+
+    const seenHot = mk('seen-hot', ['X'], { participants: 10, seen: 1 })
+    const seenCold = mk('seen-cold', ['X'], { participants: 1, seen: 1 })
+    expect(orderPlaylist([seenCold, seenHot], 7, 'seed').map((c) => c.articleId)).toEqual([
+      'seen-hot',
+      'seen-cold',
+    ])
+  })
+
+  it('已参与的句子仍按老句强化规则，不与未参与候选混排比较 seen', () => {
+    const joined = mk('joined', ['X'], { participants: 999, participated: 1, lastParticipatedAt: 1, seen: 1 })
+    const unseen = mk('unseen', ['X'], { participants: 0, seen: 0 })
+    const out = orderPlaylist([joined, unseen], 7, 'seed').map((c) => c.articleId)
+    expect(out).toEqual(['unseen', 'joined'])
+  })
+})
+
 describe('推荐排序 —— 没参与过的一律先上，按参与人数排；参与过的每 N 条穿插 1 条', () => {
   const profile = { levelRank: 2, completionByRank: [] }
 

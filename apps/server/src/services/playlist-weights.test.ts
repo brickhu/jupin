@@ -49,7 +49,9 @@ describe('首页推荐权重加成', () => {
     expect(source).toContain("import { activeWeightBoostsOf, effectiveWeightBoostOf } from './playlist-weights'")
     expect(source).toContain('const weightBoosts = q.tag ? {} : activeWeightBoostsOf(new Date(cutoff))')
     expect(source).toContain('c.weight = c.participants + effectiveWeightBoostOf(')
-    expect(source).toContain('.sort((a, b) => b.weight - a.weight || byFitThenTie(a, b))')
+    expect(source).toContain(
+      '.sort((a, b) => (a.seen ?? 0) - (b.seen ?? 0) || b.weight - a.weight || byFitThenTie(a, b))',
+    )
     expect(source).not.toContain('const head: Candidate[] = []')
   })
 

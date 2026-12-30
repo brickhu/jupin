@@ -5,7 +5,9 @@
  *
  * **两层、严格先后（不是加权求和）**：
  *   1. **我没参与过**（没有已确认的 participation）的句子**一律先上**，按**累计参与人数**
- *      （已确认、去重 participations 行数，不混播放量）从高到低；人数相同的才看个人适配度
+ *      （已确认、去重 participations 行数，不混播放量）从高到低；**上一轮已刷到过的
+ *      （article_views 有曝光）排在没刷到过的后面**，让上一轮的回收对下一轮生效；
+ *      同层再看个人适配度
  *      （英语水平 / 历史完播率 / 新鲜度 / 到期 / 关注的人最近跟读）与 seed 噪声。
  *   2. **我参与过的句子**：每 `REREAD_EVERY` 条没参与过的句子**穿插 1 条**强化；第一优先是
  *      **排名被超越**的（当前名次比 `last_rank` 差；没有名次快照的旧行按「榜上有人在前」），
@@ -535,7 +537,13 @@ export function orderPlaylist(
 
   const notJoined = cands
     .filter((c) => c.participated === 0)
-    .sort((a, b) => b.weight - a.weight || byFitThenTie(a, b))
+    /**
+     * ⭐ 未参与里的**未刷到优先**（用户 2026-12-30 定）：
+     *    上一轮刷到过（article_views 有曝光）的句子排到没刷到过的后面；
+     *    同层仍按统一权重（参与人数 + 加成）→ 个人适配度 → seed。
+     *    未曝光池用完后，看过的句子照常在原权重里正常排序。
+     */
+    .sort((a, b) => (a.seen ?? 0) - (b.seen ?? 0) || b.weight - a.weight || byFitThenTie(a, b))
   const joined = cands
     .filter((c) => c.participated === 1)
     .sort(
