@@ -27,15 +27,6 @@
 
 ## 在做
 
-- [ ] **B547** **金句详情去掉词汇表，学习建议标题改「知识点」**
-  （用户 2026-12-30：新生成的句子又把词汇表显示出来了；去掉词汇表；二级标题改知识点）
-  · 根因：新句 `tips` 是字符串、`isStudyV2=false`，模板 `!isStudyV2 && words.length` 又露出旧词汇表；
-  · 删除详情页词汇表整块（模板折叠条 / words / wordsExpanded / onToggleWords / stressSummary /
-    SentenceWordView / stressLabelOf）；新老句子都不再显示；
-  · `sentenceIndex.studyAdvice` 文案改为「知识点」，清理不再使用的 vocabulary / stress 摘要素文案。
-  **做完的标志**：金句详情无词汇表入口与内容；新句知识点标题显示「知识点」；旧句兼容内容仍在；
-  单测 / typecheck / build / check:docs 通过；commit 带 `plan B547`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4332,6 +4323,15 @@
     （先于 cancelWordSpeak），满足微信「仅点击行为同步调用」限制。
   **做完的标志**：模板有效前提下 PROD 点击确认能弹订阅授权；接口失败可重试并留下日志；
   typecheck / test / build 通过；commit 带 `plan B546`。
+
+- [x] **B547** **金句详情去掉词汇表，学习建议标题改「知识点」**
+  （用户 2026-12-30：新生成的句子又把词汇表显示出来了；去掉词汇表；二级标题改知识点）
+  · 根因：新句 `tips` 是字符串、`isStudyV2=false`，模板 `!isStudyV2 && words.length` 又露出旧词汇表；
+  · 删除详情页词汇表整块（模板折叠条 / words / wordsExpanded / onToggleWords / stressSummary /
+    SentenceWordView / stressLabelOf）；新老句子都不再显示；
+  · `sentenceIndex.studyAdvice` 文案改为「知识点」，清理不再使用的 vocabulary / stress 摘要素文案。
+  **做完的标志**：金句详情无词汇表入口与内容；新句知识点标题显示「知识点」；旧句兼容内容仍在；
+  单测 / typecheck / build / check:docs 通过；commit 带 `plan B547`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
