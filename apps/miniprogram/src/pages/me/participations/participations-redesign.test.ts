@@ -14,7 +14,7 @@ describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
     expect(WXML).toContain('h-screen overflow-hidden')
     expect(WXML).toContain('<swiper class="h-full" current="{{current}}" duration="300" bindchange="onSwiperChange">')
     expect(WXML).toContain('<view class="h-full box-border px-5">')
-    expect(WXML).toContain('current + 1')
+    expect(WXML).toContain('{{position}}')
     expect(WXML).not.toContain('<scroll-view')
   })
 
@@ -59,7 +59,11 @@ describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
     expect(PAGE).toContain('current >= this.data.rows.length - 3')
     expect(PAGE).toContain('await this.loadMore()')
     expect(PAGE).toContain('total: Number(res.total) || rows.length')
-    expect(PAGE).toContain('rows: this.data.rows.concat(added)')
+    expect(PAGE).toContain('trimParticipationWindow(')
+    expect(PAGE).toContain('async loadPrev()')
+    expect(PAGE).toContain('this.windowOffset')
+    expect(PAGE).toContain('current <= 2 && this.windowOffset > 0')
+    expect(PAGE).toContain('position: this.windowOffset + current + 1')
   })
 
   it('底部状态行与主按钮：最佳战绩 / 回首页锁定当前句', () => {

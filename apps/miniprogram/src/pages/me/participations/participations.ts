@@ -16,6 +16,7 @@ import { ROUTES, backToHome, go } from '../../../lib/route'
 import * as me from '../../../lib/store'
 import { recordTextOf } from '../../../lib/share-card'
 import { wordScoreDetailsOf, type WordScoreDetail } from '../../../lib/word-score-detail'
+import { trimParticipationWindow } from '../../../lib/participation-window'
 import {
   leaderboardCardOf,
   leaderboardSentenceOf,
@@ -78,6 +79,17 @@ function rowsOf(items: readonly ParticipationRecord[], profile: { nickname: stri
   })
 }
 
+function dedupeRows<T extends { articleId: string }>(rows: readonly T[]): T[] {
+  const seen = new Set<string>()
+  const out: T[] = []
+  for (const row of rows) {
+    if (!row?.articleId || seen.has(row.articleId)) continue
+    seen.add(row.articleId)
+    out.push(row)
+  }
+  return out
+}
+
 Page({
   data: {
     copy: COPY.pages.meParticipations,
@@ -87,6 +99,8 @@ Page({
     rows: [] as MyCardRow[],
     /** 已加载的卡数（= 当前 swiper 的总数） */
     total: 0,
+    /** 当前卡在全部记录中的绝对序号（1 起；滑动窗口裁剪后仍保持正确） */
+    position: 0,
     /** 正在拉下一批（防重入） */
     loadingMore: false,
     /** 当前这张卡的 index（从 0 开始） */
@@ -119,6 +133,8 @@ Page({
   wordSpeak: { key: '', token: 0, endTimer: null as ReturnType<typeof setTimeout> | null },
   /** 当前用户自己的展示资料（一页内复用，避免每次续页重算头像地址） */
   profile: null as { nickname: string; avatarSrc: string } | null,
+  /** 当前窗口第一张卡在全部记录中的 offset（向前加载 / 窗口裁剪后更新） */
+  windowOffset: 0,
 
   onLoad() {
     this.setData({ navTop: navPadTop() })
@@ -170,6 +186,7 @@ Page({
       const prevId = this.data.rows[this.data.current]?.articleId ?? ''
       const found = rows.findIndex((r) => r.articleId === prevId)
       const current = found >= 0 ? found : 0
+      this.windowOffset = 0
       this.wordDetailCache.clear()
       this.likedLoaded.clear()
       this.likeInFlight.clear()
@@ -180,6 +197,7 @@ Page({
         total: Number(res.total) || rows.length,
         loadingMore: false,
         current,
+        position: current + 1,
         myText: rows[current]?.myText ?? '',
         'wordScore.visible': false,
       })
@@ -199,7 +217,7 @@ Page({
   /** 滑动接近已加载末尾时续下一页；只追加新卡，不重排已有卡 */
   async loadMore() {
     if (this.data.loadingMore) return
-    const offset = this.data.rows.length
+    const offset = this.windowOffset + this.data.rows.length
     if (offset >= this.data.total) return
     const generation = this.listGeneration
     const profile = this.profile
@@ -209,10 +227,15 @@ Page({
       const res = await fetchParticipations({ limit: PAGE_SIZE, offset })
       if (generation !== this.listGeneration) return
       me.applyParticipations(res.items.map((r) => ({ articleId: r.articleId, record: r })))
-      const seen = new Set(this.data.rows.map((r) => r.articleId))
-      const added = rowsOf(res.items, profile).filter((r) => !seen.has(r.articleId))
+      const added = rowsOf(res.items, profile)
+      const merged = dedupeRows(this.data.rows.concat(added))
+      const win = trimParticipationWindow(merged, this.data.current)
+      this.windowOffset += win.dropFront
       this.setData({
-        rows: this.data.rows.concat(added),
+        rows: win.rows,
+        current: win.current,
+        position: this.windowOffset + win.current + 1,
+        myText: win.rows[win.current]?.myText ?? this.data.myText,
         total: Number(res.total) || this.data.total,
       })
     } catch (err) {
@@ -222,40 +245,86 @@ Page({
     }
   },
 
+  /** 滑回窗口头部且前面还有记录：按 offset 取回上一页并接在前面；超上限时裁掉远端 */
+  async loadPrev() {
+    if (this.data.loadingMore) return
+    const start = this.windowOffset
+    if (start <= 0) return
+    const generation = this.listGeneration
+    const profile = this.profile
+    if (!profile) return
+    const offset = Math.max(0, start - PAGE_SIZE)
+    const limit = start - offset
+    this.setData({ loadingMore: true })
+    try {
+      const res = await fetchParticipations({ limit, offset })
+      if (generation !== this.listGeneration) return
+      me.applyParticipations(res.items.map((r) => ({ articleId: r.articleId, record: r })))
+      const added = rowsOf(res.items, profile)
+      const merged = dedupeRows(added.concat(this.data.rows))
+      const currentBefore = this.data.current + added.length
+      const win = trimParticipationWindow(merged, currentBefore)
+      this.windowOffset = offset + win.dropFront
+      this.setData({
+        rows: win.rows,
+        current: win.current,
+        position: this.windowOffset + win.current + 1,
+        myText: win.rows[win.current]?.myText ?? this.data.myText,
+        total: Number(res.total) || this.data.total,
+      })
+    } catch (err) {
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.loadFailed, icon: 'none' })
+    } finally {
+      if (generation === this.listGeneration) this.setData({ loadingMore: false })
+    }
+  },
+
+  /** 统一移动当前卡；位置按滑动窗口的绝对 offset 计算 */
+  moveTo(current: number) {
+    const row = this.data.rows[current]
+    if (!row) return
+    this.cancelWordSpeak()
+    this.setData({
+      current,
+      position: this.windowOffset + current + 1,
+      myText: row.myText,
+    })
+    void this.syncCurrentLike(row)
+  },
+
   /** swiper 翻到下一张（swiper 自己的滑动 + 顶部箭头都走同一条 current） */
   onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current?: number }>) {
     const current = Number(e.detail?.current) || 0
     if (current !== this.data.current) {
-      this.cancelWordSpeak()
       const row = this.data.rows[current]
-      this.setData({ current, myText: row?.myText ?? '' })
-      void this.syncCurrentLike(row)
+      if (row) this.moveTo(current)
     }
     /** 滑到离已加载末尾 3 张以内就拉下一批 —— 用户感觉不到「页」的存在 */
     if (current >= this.data.rows.length - 3) void this.loadMore()
+    /** 滑回窗口头部且前面还有历史记录时补回上一页 */
+    if (current <= 2 && this.windowOffset > 0) void this.loadPrev()
   },
 
-  onPrevTap() {
-    if (this.data.current > 0) {
-      this.cancelWordSpeak()
-      const current = this.data.current - 1
-      const row = this.data.rows[current]
-      this.setData({ current, myText: row?.myText ?? '' })
-      void this.syncCurrentLike(row)
+  async onPrevTap() {
+    const absolute = this.windowOffset + this.data.current
+    if (absolute <= 0) return
+    const target = absolute - 1
+    if (target < this.windowOffset) {
+      await this.loadPrev()
+      if (target < this.windowOffset) return
     }
+    this.moveTo(target - this.windowOffset)
   },
 
   async onNextTap() {
-    const target = this.data.current + 1
+    const absolute = this.windowOffset + this.data.current
+    const target = absolute + 1
     if (target >= this.data.total) return
-    if (target >= this.data.rows.length) {
+    if (target >= this.windowOffset + this.data.rows.length) {
       await this.loadMore()
-      if (target >= this.data.rows.length) return
+      if (target >= this.windowOffset + this.data.rows.length) return
     }
-    this.cancelWordSpeak()
-    const row = this.data.rows[target]
-    this.setData({ current: target, myText: row?.myText ?? '' })
-    void this.syncCurrentLike(row)
+    this.moveTo(target - this.windowOffset)
   },
 
   /** 当前卡点赞状态按需懒拉（与排行榜同口径：liked 只来自鉴权接口） */

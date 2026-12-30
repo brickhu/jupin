@@ -29,11 +29,11 @@
     <!-- 顶部：当前序号 / 总数（左右箭头翻一张） -->
     <view wx:if="{{total > 0}}" class="flex-none flex items-center gap-1 text-xs leading-tight">
       <view class="p-1" bindtap="onPrevTap">
-        <ui-icon class="text-xs {{current <= 0 ? 'opacity-30' : ''}}" name="mdi:chevron-left" />
+        <ui-icon class="text-xs {{position <= 1 ? 'opacity-30' : ''}}" name="mdi:chevron-left" />
       </view>
-      <text class="tabular-nums">{{current + 1}}<text class="text-page-on/50">/{{total}}</text></text>
+      <text class="tabular-nums">{{position}}<text class="text-page-on/50">/{{total}}</text></text>
       <view class="p-1" bindtap="onNextTap">
-        <ui-icon class="text-xs {{current >= total - 1 ? 'opacity-30' : ''}}" name="mdi:chevron-right" />
+        <ui-icon class="text-xs {{position >= total ? 'opacity-30' : ''}}" name="mdi:chevron-right" />
       </view>
     </view>
 
