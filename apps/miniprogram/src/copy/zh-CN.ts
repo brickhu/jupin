@@ -14,6 +14,8 @@
  *    packages/shared 的领域常量 / 计算文案（品牌定位、知识点标签、能量包到期文案等）仍是各自单点来源；
  *    GLSL 着色器源码里的中文注释不是界面文案（守卫里显式豁免）。
  */
+import { BRAND } from '@jushuo/shared'
+
 /**
  * ⭐ 领域术语表（prd §12）—— **术语字面量只写在这里**；其余文案用 `${TERMS.xxx}` 引用。
  *
@@ -929,7 +931,7 @@ export const COPY = {
       },
       // lib/share-thumb.ts
       shareThumb: {
-        buildShareThumb: `${TERMS.goldQuote}听读，${TERMS.challenge}上榜 →`,
+        buildShareThumb: `${BRAND.shareTagline} →`,
         fail: '分享缩略图写入失败',
       },
       // lib/streak-nudge.ts

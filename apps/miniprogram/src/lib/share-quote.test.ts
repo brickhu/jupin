@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { quoteCardModelOf, shareTimeTextOf } from './share-quote'
 
 describe('quoteCardModelOf —— 句子 ⇒ 金句卡模型', () => {
-  it('⭐ 三行底注走唯一来源，正文折叠空白', () => {
+  it('⭐ 两行底注走唯一来源，正文折叠空白', () => {
     const model = quoteCardModelOf({
       articleId: '0123456789abcdef',
       text: '  A pessimist\n sees  difficulty\tin every opportunity. ',
@@ -12,6 +12,7 @@ describe('quoteCardModelOf —— 句子 ⇒ 金句卡模型', () => {
       coverUrl: '',
     })
     expect(model.footer).toEqual([...BRAND.shareCardFooter])
+    expect(model.footer).toEqual(['句拼 JUPIN', '英文金句，跟读上榜'])
     expect(model.text).toBe('A pessimist sees difficulty in every opportunity.')
     expect(model.translation).toBe('悲观的人 在每一个机会里看到困难。')
     expect(model.articleId).toBe('0123456789abcdef')

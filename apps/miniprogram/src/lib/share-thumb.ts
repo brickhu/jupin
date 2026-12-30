@@ -164,7 +164,8 @@ export async function buildShareThumb(text: string, key = '', coverUrl = ''): Pr
   }
 
   /**
-   * ⭐ 底部：左边「金句听读，挑战上榜 →」，右边麦克风，水平中线对齐。
+   * ⭐ 底部：左边「英文金句，跟读上榜 →」（唯一来源 `BRAND.shareTagline`），
+   *    右边麦克风，水平中线对齐。
    *    不再画头像堆栈 / N人跟读。
    */
   const bottom = 64

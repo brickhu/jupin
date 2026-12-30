@@ -21,7 +21,7 @@ export interface QuoteCardModel {
   fg: string
   /** 句子封面地址（已解析成 canvas 可加载的地址）；空 = 不叠加 */
   coverUrl: string
-  /** 底部三行文案（唯一来源 `BRAND.shareCardFooter`） */
+  /** 底部两行文案（唯一来源 `BRAND.shareCardFooter`） */
   footer: string[]
   articleId: string
 }

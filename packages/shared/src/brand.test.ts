@@ -35,4 +35,9 @@ describe('BRAND', () => {
     for (const s of v) expect(s.length).toBeGreaterThan(0)
     expect(new Set(v).size).toBe(3)
   })
+
+  it('分享卡底部与转发缩略图共用同一条定位短句', () => {
+    expect(BRAND.shareTagline).toBe('英文金句，跟读上榜')
+    expect(BRAND.shareCardFooter).toEqual(['句拼 JUPIN', BRAND.shareTagline])
+  })
 })

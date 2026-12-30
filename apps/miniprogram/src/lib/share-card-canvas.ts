@@ -45,7 +45,12 @@ const BEST_TRANS_FONT = 20
 /** 战绩卡译文行高 = 字号 × 1.1（用户 2026-12-17）；金句卡仍用 TRANS_LH 34 */
 const BEST_TRANS_LH = Math.round(BEST_TRANS_FONT * 1.1)
 const FOOTER_FONT = 20
-const FOOTER_LH = 28
+/** 金句卡底部两行：品牌行 26px / 定位行 20px，行间距固定 12px（用户 2026-12-30 定） */
+const QUOTE_FOOTER_BRAND_FONT = 26
+const QUOTE_FOOTER_BRAND_LH = Math.round(QUOTE_FOOTER_BRAND_FONT * 1.3)
+const QUOTE_FOOTER_TAGLINE_FONT = 20
+const QUOTE_FOOTER_TAGLINE_LH = Math.round(QUOTE_FOOTER_TAGLINE_FONT * 1.3)
+const QUOTE_FOOTER_GAP = 12
 /** 金句卡码位（历史尺寸，保持不动） */
 const QR_SIZE = 128
 /** 战绩卡：用户 2026-12-17 定 104 */
@@ -714,7 +719,7 @@ export function drawShareCard(
  * 那是"评分"的视觉语言，金句卡没有分。
  *
  * 版面：顶部**分享时间**（左）+ 麦克风图标（右）→ 原文 → 译文 →
- *       底部三行文案 + 右下小程序码。
+ *       底部两行文案（`句拼 JUPIN` 26px / `英文金句，跟读上榜` 20px，行间距 12px）+ 右下小程序码。
  */
 export function drawQuoteCard(
   ctx: ShareCanvasContext,
@@ -802,21 +807,26 @@ export function drawQuoteCard(
     ctx.globalAlpha = 1
   }
 
-  /** 底部：透明底小程序码在右，三行文案在左，与码**横向中线对齐** */
+  /** 底部：透明底小程序码在右，两行文案在左，与码**横向中线对齐** */
   drawQr(ctx, model.fg, images.qr, qrX, qrY, QR_SIZE)
   const qrCenterY = qrY + QR_SIZE / 2
-  const footerH = FOOTER_LH * 3
-  const footerTop = qrCenterY - footerH / 2
-  setFont(ctx, FOOTER_FONT, FONT_FAMILY)
+  const footer = Array.isArray(model.footer) ? model.footer : []
+  const footerRows = [
+    { text: footer[0] ?? '', size: QUOTE_FOOTER_BRAND_FONT, lh: QUOTE_FOOTER_BRAND_LH },
+    { text: footer[1] ?? '', size: QUOTE_FOOTER_TAGLINE_FONT, lh: QUOTE_FOOTER_TAGLINE_LH },
+  ].filter((row) => row.text.length > 0)
+  const footerH =
+    footerRows.reduce((sum, row) => sum + row.lh, 0) +
+    QUOTE_FOOTER_GAP * Math.max(0, footerRows.length - 1)
+  let footerTop = qrCenterY - footerH / 2
   ctx.fillStyle = model.fg
   ctx.globalAlpha = 0.5
   ctx.textAlign = 'left'
   ctx.textBaseline = 'top'
-  const footer = Array.isArray(model.footer) ? model.footer : []
-  for (let i = 0; i < 3; i++) {
-    const line = footer[i]
-    if (!line) continue
-    ctx.fillText(line, PAD, footerTop + i * FOOTER_LH)
+  for (const row of footerRows) {
+    setFont(ctx, row.size, FONT_FAMILY)
+    ctx.fillText(row.text, PAD, footerTop)
+    footerTop += row.lh + QUOTE_FOOTER_GAP
   }
   ctx.globalAlpha = 1
 }
