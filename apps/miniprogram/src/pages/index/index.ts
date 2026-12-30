@@ -441,14 +441,14 @@ Page({
     }
     /** ⭐ confirm 大按钮 ⇒ 唯一真正的结算（写接口 / 失败处理都在控制器里） */
     if (d.kind === 'confirm') {
+      /**
+       * ⭐ 必须在用户点击的同步调用栈里发起订阅授权（不能先做别的异步动作）：
+       *    每天第一次确认先请求订阅消息授权（一次授权一条），弹窗结束后再确认战绩。
+       */
+      const subscription = requestCheckinSubscribe()
       /** 离开 confirm：这一轮词音 / 提示条一起收掉 */
       this.cancelWordSpeak()
-      /**
-       * ⭐ 每天第一次确认：先在用户手势里请求订阅消息授权（一次授权一条），
-       *    弹窗结束后（同意 / 拒绝都继续）再确认战绩。
-       *    `requestCheckinSubscribe` 内部按自然日一天只问一次。
-       */
-      void requestCheckinSubscribe().then(() => {
+      void subscription.then(() => {
         this.data.scratch.controller?.confirmCheck()
       })
       return

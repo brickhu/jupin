@@ -47,14 +47,24 @@ describe('打卡提醒订阅授权（每天第一次确认时问一次）', () =
     expect(mod.shouldAskCheckinSubscribe('2099-01-01')).toBe(true)
   })
 
-  it('用户拒绝 / 接口报错都不 reject：确认流程不被订阅授权卡住', async () => {
+  it('⭐ 接口失败不 reject、也不记今天已问过（下一次确认可重试）', async () => {
     mode = 'fail'
     await expect(mod.requestCheckinSubscribe()).resolves.toBeUndefined()
     expect(calls).toHaveLength(1)
+    expect(mod.shouldAskCheckinSubscribe()).toBe(true)
+    await mod.requestCheckinSubscribe()
+    expect(calls).toHaveLength(2)
+
     mode = 'throw'
     vi.resetModules()
     memory.clear()
     mod = await import('./checkin-subscribe')
+    await expect(mod.requestCheckinSubscribe()).resolves.toBeUndefined()
+    expect(mod.shouldAskCheckinSubscribe()).toBe(true)
+  })
+
+  it('成功完成授权选择后才记今天已问过（同意 / 拒绝都算问过）', async () => {
+    mode = 'success'
     await expect(mod.requestCheckinSubscribe()).resolves.toBeUndefined()
     expect(mod.shouldAskCheckinSubscribe()).toBe(false)
   })

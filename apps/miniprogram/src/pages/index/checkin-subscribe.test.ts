@@ -16,8 +16,12 @@ describe('首页 · 成绩确认按钮上的订阅授权', () => {
       PAGE.indexOf("if (d.kind === 'board')"),
     )
     expect(confirmBlock).toContain('this.cancelWordSpeak()')
-    expect(confirmBlock).toContain('void requestCheckinSubscribe().then(() => {')
+    expect(confirmBlock).toContain('const subscription = requestCheckinSubscribe()')
+    expect(confirmBlock).toContain('void subscription.then(() => {')
     expect(confirmBlock).toContain('this.data.scratch.controller?.confirmCheck()')
+    expect(confirmBlock.indexOf('requestCheckinSubscribe')).toBeLessThan(
+      confirmBlock.indexOf('this.cancelWordSpeak()'),
+    )
     expect(confirmBlock.indexOf('requestCheckinSubscribe')).toBeLessThan(
       confirmBlock.indexOf('confirmCheck()'),
     )
