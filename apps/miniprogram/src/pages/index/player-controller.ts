@@ -872,7 +872,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       if (destroyed || !articleId) return
       markArticleSeen(articleId)
       pendingViews.push(articleId)
-      if (pendingViews.length >= 8) void flushViews()
+      /**
+       * ⭐ 停留满 700ms 立刻上报曝光（用户 2026-12-30）：
+       *    不攒到 8 条才发，避免用户只看首屏就关小程序时曝光没落地、下次还被推荐置顶。
+       */
+      void flushViews()
     }, 700)
   }
 

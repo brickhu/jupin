@@ -52,4 +52,13 @@ describe('首页推荐权重加成', () => {
     expect(source).toContain('.sort((a, b) => b.weight - a.weight || byFitThenTie(a, b))')
     expect(source).not.toContain('const head: Candidate[] = []')
   })
+
+  it('⭐ 加成句在首屏下发时就记曝光回收，避免下次打开仍是它', () => {
+    const source = readFileSync(new URL('./playlist.ts', import.meta.url), 'utf-8')
+    expect(source).toContain("import { recordArticleViews } from './article-views'")
+    expect(source).toContain('if (offset === 0 && q.userId > 0)')
+    expect(source).toContain('const consumed = slice')
+    expect(source).toContain('.filter((c) => effectiveWeightBoostOf(Number(weightBoosts[c.articleId]) || 0, c) > 0)')
+    expect(source).toContain('await recordArticleViews(q.userId, consumed.map((articleId) => ({ articleId })))')
+  })
 })

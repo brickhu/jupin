@@ -60,6 +60,7 @@ import { audioRefOf } from './standard-audio'
 import { audiosOf, pickAudio } from './article-audio'
 import { DEFAULT_LEVEL } from './user-level'
 import { activeWeightBoostsOf, effectiveWeightBoostOf } from './playlist-weights'
+import { recordArticleViews } from './article-views'
 
 /** 每路召回的上限 */
 const RECALL_LIMIT = 100
@@ -621,6 +622,24 @@ export async function buildPlaylist(q: PlaylistQuery): Promise<PlaylistResult> {
 
   const slice = ordered.slice(offset, offset + limit)
   const nextOffset = offset + slice.length
+  /**
+   * ⭐ 带权重加成的句子**下发即回收**（用户 2026-12-30 定）：
+   *    第一页返回给用户就记一条曝光，下一次打开加成归零；
+   *    不再依赖客户端在消失 / 关小程序时把曝光请求送完。
+   *    （仅登录用户；记失败不阻塞推荐返回。）
+   */
+  if (offset === 0 && q.userId > 0) {
+    const consumed = slice
+      .filter((c) => effectiveWeightBoostOf(Number(weightBoosts[c.articleId]) || 0, c) > 0)
+      .map((c) => c.articleId)
+    if (consumed.length > 0) {
+      try {
+        await recordArticleViews(q.userId, consumed.map((articleId) => ({ articleId })))
+      } catch {
+        /* 曝光回收失败不阻塞本次推荐；客户端仍会补报 */
+      }
+    }
+  }
   const items: ArticleCard[] = []
   for (const c of slice) {
     const content = await loadArticleContent(c.articleId)
