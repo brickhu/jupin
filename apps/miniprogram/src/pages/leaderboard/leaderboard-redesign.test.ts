@@ -54,8 +54,13 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(WXML).not.toContain('h-[985rpx]')
     expect(CARD_NO_COMMENT).toContain('h-full min-h-0')
     expect(CARD_NO_COMMENT).not.toContain('h-[985rpx]')
-    // 句子区缩到不够高时在卡内滚动，不把卡片的底部区块挤出可视区
-    expect(CARD_NO_COMMENT).toContain('<scroll-view scroll-y class="mt-[31rpx] min-h-0 flex-1 w-full">')
+    // 句子区按实测宽高自适应字号，整句放下、不再出现滚动条
+    expect(CARD_NO_COMMENT).not.toContain('<scroll-view')
+    expect(CARD_NO_COMMENT).toContain('id="lb-sentence"')
+    expect(CARD_NO_COMMENT).toContain('fontRpx="{{fontRpx}}"')
+    expect(CARD_NO_COMMENT).toContain('lineHeight="{{lineHeight}}"')
+    expect(CARD_TS).toContain('fitSentenceFontRpx(')
+    expect(CARD_TS).toContain('boundingClientRect(')
   })
 
   it('⭐ 用户战绩卡底色是 page-2（排行榜与分享回流弹窗同组件共用）', () => {

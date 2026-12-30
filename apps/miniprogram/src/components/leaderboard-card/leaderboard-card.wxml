@@ -19,14 +19,14 @@
     </view>
   </view>
 
-  <!-- 句子区吃掉卡片的剩余高度：屏矮时卡片随之变矮，句子在卡内滚动，不把底部的分数 / 状态 / 按钮挤出屏幕 -->
-  <scroll-view scroll-y class="mt-[31rpx] min-h-0 flex-1 w-full">
+  <!-- 句子区吃掉卡片的剩余高度：按实测宽高自适应字号，整句完整放下，不再出现滚动条 -->
+  <view id="lb-sentence" class="mt-[31rpx] min-h-0 flex-1 w-full overflow-hidden">
     <view class="flex flex-wrap items-end gap-[1px]">
-      <sentence parts="{{parts}}" variants="{{variants}}" fontRpx="{{46}}" lineHeight="62rpx"
+      <sentence parts="{{parts}}" variants="{{variants}}" fontRpx="{{fontRpx}}" lineHeight="{{lineHeight}}"
                 tappable="{{true}}" longpressable="{{true}}"
                 bind:itemtap="onWordTap" bind:itemlongpress="onWordLongPress" />
     </view>
-  </scroll-view>
+  </view>
 
   <!-- 分值区块 ↔ 底部名次 / 点赞行：16px = gap-4（32rpx） -->
   <view class="mt-auto flex flex-col gap-4">

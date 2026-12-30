@@ -9,6 +9,23 @@
  * ⚠️ 录音走 `participationId`（公开的参与点听接口）——别改回 `submissionId`：
  *    那条接口只放行本人（别人点了会 403，卡片上就听不到）。
  */
+import {
+  fitSentenceFontRpx,
+  leaderboardSentenceLineHeightRpx,
+  type FitPart,
+} from '../../lib/leaderboard-card-fit'
+
+interface FitInternals {
+  fitTimer: ReturnType<typeof setTimeout> | null
+  fitRetries: number
+}
+
+const fitPriv = (ctx: unknown): FitInternals => {
+  const p = ctx as FitInternals
+  if (p.fitTimer === undefined) p.fitTimer = null
+  if (p.fitRetries === undefined) p.fitRetries = 0
+  return p
+}
 
 /** 点赞按钮：抛 `like`（页面带上它自己的 index 调用数据） */
 Component({
@@ -43,9 +60,93 @@ Component({
   data: {
     /** 长按触发的时刻：微信随后补的 tap 不再当成"单击词块" */
     suppressTapAt: 0,
+    /** 句子区由卡片实测宽高算出的字号 / 行高（rpx） */
+    fontRpx: 46,
+    lineHeight: '62rpx',
+  },
+
+  lifetimes: {
+    ready() {
+      this.scheduleFit()
+    },
+    detached() {
+      const p = fitPriv(this)
+      if (p.fitTimer !== null) clearTimeout(p.fitTimer)
+      p.fitTimer = null
+    },
+  },
+
+  pageLifetimes: {
+    resize() {
+      this.scheduleFit()
+    },
+  },
+
+  observers: {
+    'parts, dims'() {
+      this.scheduleFit()
+    },
   },
 
   methods: {
+    /** 等当前渲染 / 布局落定后再量句子区尺寸，避免量到旧的占位高度 */
+    scheduleFit() {
+      const p = fitPriv(this)
+      if (p.fitTimer !== null) clearTimeout(p.fitTimer)
+      p.fitTimer = setTimeout(() => {
+        p.fitTimer = null
+        this.fitSentence()
+      }, 0)
+    },
+
+    /** 实测句子区的可用宽高 → 算能完整放下整句的最大字号 */
+    fitSentence() {
+      const parts = Array.isArray(this.data.parts) ? (this.data.parts as FitPart[]) : []
+      if (parts.length === 0) return
+      const query =
+        typeof this.createSelectorQuery === 'function'
+          ? this.createSelectorQuery()
+          : wx.createSelectorQuery().in(this as unknown as WechatMiniprogram.Component.TrivialInstance)
+      query
+        .select('#lb-sentence')
+        .boundingClientRect((rect) => {
+          const box = rect as WechatMiniprogram.BoundingClientRectCallbackResult | null
+          if (!box || !(box.width > 0) || !(box.height > 0)) {
+            const p = fitPriv(this)
+            if (p.fitRetries < 2) {
+              p.fitRetries += 1
+              this.scheduleFit()
+            }
+            return
+          }
+          const p = fitPriv(this)
+          p.fitRetries = 0
+          let windowWidth = 375
+          try {
+            const w = wx as unknown as {
+              getWindowInfo?: () => { windowWidth?: number }
+              getSystemInfoSync?: () => { windowWidth?: number }
+            }
+            const info = typeof w.getWindowInfo === 'function' ? w.getWindowInfo() : w.getSystemInfoSync?.()
+            windowWidth = Number(info?.windowWidth) || 375
+          } catch {
+            /* 拿不到窗口宽度时用 375 兜底换算 */
+          }
+          const rpxPerPx = 750 / Math.max(1, windowWidth)
+          const next = fitSentenceFontRpx(
+            parts,
+            box.width * rpxPerPx,
+            box.height * rpxPerPx,
+            rpxPerPx,
+          )
+          const lineHeight = leaderboardSentenceLineHeightRpx(next) + 'rpx'
+          if (next !== this.data.fontRpx || lineHeight !== this.data.lineHeight) {
+            this.setData({ fontRpx: next, lineHeight })
+          }
+        })
+        .exec()
+    },
+
     onLikeTap() {
       this.triggerEvent('like', { participationId: this.data.participationId })
     },
