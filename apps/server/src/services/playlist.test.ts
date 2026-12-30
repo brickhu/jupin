@@ -27,6 +27,7 @@ const mk = (
     followeeCount?: number
     followeeNewestAt?: number
     seen?: number
+    weight?: number
   } = {},
 ) => ({
   articleId: id,
@@ -46,6 +47,7 @@ const mk = (
   followeeCount: opts.followeeCount ?? 0,
   followeeNewestAt: opts.followeeNewestAt ?? 0,
   seen: opts.seen ?? 0,
+  weight: opts.weight ?? opts.participants ?? 0,
 })
 
 describe('levelFromSamples —— 能力等级由成绩推，不让用户选', () => {
@@ -124,34 +126,21 @@ describe('orderPlaylist —— 排序与确定性', () => {
   })
 })
 
-describe('置顶推荐 —— 全局 / 某天，只对没刷到过且没参与的人生效，只在默认范围生效', () => {
-  it('未刷到过的置顶句即使参与人数更少也排第一', () => {
+describe('推荐权重 —— 权重加成并入统一主权重，参与人数相同时按权重排', () => {
+  it('权重加成拉满的句子即使参与人数更少也排第一', () => {
     const hot = mk('hot', ['X'], { participants: 100 })
-    const pin = mk('60748a1fa8a9fcc1', ['X'], { participants: 1 })
-    const out = orderPlaylist([hot, pin], 7, 'seed', undefined, undefined, Date.now(), [pin.articleId])
-    expect(out.map((c) => c.articleId)).toEqual([pin.articleId, 'hot'])
+    const boosted = mk('60748a1fa8a9fcc1', ['X'], { participants: 1, weight: 1_000_001 })
+    const out = orderPlaylist([hot, boosted], 7, 'seed')
+    expect(out.map((c) => c.articleId)).toEqual([boosted.articleId, 'hot'])
   })
 
-  it('已经刷到过 / 已参与的用户不再被强制置顶', () => {
-    const hot = mk('hot', ['X'], { participants: 100 })
-    const seenPin = mk('seenPin', ['X'], { participants: 1, seen: 1 })
-    expect(orderPlaylist([hot, seenPin], 7, 'seed', undefined, undefined, Date.now(), ['seenPin']).map((c) => c.articleId))
-      .toEqual(['hot', 'seenPin'])
-    const joinedPin = mk('joinedPin', ['X'], { participants: 1, participated: 1, lastParticipatedAt: 1 })
-    expect(orderPlaylist([hot, joinedPin], 7, 'seed', undefined, undefined, Date.now(), ['joinedPin']).map((c) => c.articleId))
-      .toEqual(['hot', 'joinedPin'])
-  })
-
-  it('有分类范围时不置顶；多个置顶按传入顺序排在最前', () => {
-    const a = mk('a', ['X'], { participants: 100 })
-    const pin = mk('pin', ['X'], { participants: 1 })
-    expect(orderPlaylist([a, pin], 7, 'seed', 'X', undefined, Date.now(), ['pin']).map((c) => c.articleId))
-      .toEqual(['a', 'pin'])
-
-    const d = mk('daily', ['X'], { participants: 1 })
-    const g = mk('global', ['X'], { participants: 1 })
-    const out = orderPlaylist([a, g, d], 7, 'seed', undefined, undefined, Date.now(), ['daily', 'global'])
-    expect(out.slice(0, 2).map((c) => c.articleId)).toEqual(['daily', 'global'])
+  it('同权重仍按参与人数 / 个人适配度 / seed 细排；参与过的仍走老句强化规则', () => {
+    const a = mk('a', ['X'], { participants: 10 })
+    const b = mk('b', ['X'], { participants: 10 })
+    const joined = mk('joined', ['X'], { participants: 999, participated: 1, lastParticipatedAt: 1 })
+    const out = orderPlaylist([joined, a, b], 7, 'seed').map((c) => c.articleId)
+    expect(new Set(out.slice(0, 2))).toEqual(new Set(['a', 'b']))
+    expect(out[out.length - 1]).toBe('joined')
   })
 })
 

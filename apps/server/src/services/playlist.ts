@@ -31,9 +31,10 @@
  * 分类是**召回层的硬过滤**（不放宽、不混入别的分类），见 `tag` 参数。
  * 主标签（`tags[0]`）命中时给一点点软加权（只在并列时起作用）—— 不是过滤器。
  *
- * ## 置顶
- * `playlist-pins.ts` 配置全局 / 当天置顶；只在**默认无范围**推荐流里，把
- * 「我还没刷到过且没参与」的置顶句强制定到队首。当天置顶优先于全局置顶。
+ * ## 推荐权重加成
+ * `playlist-weights.ts` 配置全局 / 当天权重加成；只在**默认无范围**推荐流里，
+ * 把加成并进统一主权重（`参与人数 + 加成`）；「还没刷到过且没参与」才吃加成。
+ * 不再另做「置顶后挪到队首」的特殊排序规则。
  */
 import { and, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
 
@@ -58,7 +59,7 @@ import { loadArticleContent } from './content'
 import { audioRefOf } from './standard-audio'
 import { audiosOf, pickAudio } from './article-audio'
 import { DEFAULT_LEVEL } from './user-level'
-import { activePinIdsOf } from './playlist-pins'
+import { activeWeightBoostsOf, effectiveWeightBoostOf } from './playlist-weights'
 
 /** 每路召回的上限 */
 const RECALL_LIMIT = 100
@@ -140,6 +141,8 @@ interface Candidate {
   followeeNewestAt: number
   /** 1 = 我已经刷到过这句（article_views 有曝光行）；0 = 没刷到过 */
   seen?: number
+  /** 统一主排序权重 = 参与人数 + 生效的推荐权重加成 */
+  weight: number
 }
 
 /** 推荐的个人画像：英语水平 + 历史完播率 */
@@ -246,8 +249,8 @@ export async function recallCandidates(q: {
   userId: number
   tag?: string
   cutoff: number
-  /** 需要保证进入候选池的置顶句（即使不在四路召回的 top 100 里） */
-  pinIds?: readonly string[]
+  /** 需要保证进入候选池的权重加成句（即使不在四路召回的 top 100 里） */
+  weightBoosts?: Readonly<Record<string, number>>
 }): Promise<Candidate[]> {
   const cutoffDate = new Date(q.cutoff)
   /**
@@ -398,6 +401,7 @@ export async function recallCandidates(q: {
       followeeCount: 0,
       followeeNewestAt: 0,
       seen: v ? 1 : 0,
+      weight: 0,
     })
   }
 
@@ -411,7 +415,7 @@ export async function recallCandidates(q: {
     ...new Set([
       ...dueRows.map((r) => r.articleId),
       ...followeeRecentRows.map((r) => r.articleId),
-      ...(q.pinIds ?? []),
+      ...Object.keys(q.weightBoosts ?? {}),
     ]),
   ]
   const extraRows =
@@ -479,6 +483,10 @@ export async function recallCandidates(q: {
       if (c) c.overtaken = wasOvertaken(p.lastRank, rankById.get(p.articleId)) ? 1 : 0
     }
   }
+  /** 统一主排序权重：基础参与人数 + 未被刷到 / 未参与才生效的推荐权重加成 */
+  for (const c of merged.values()) {
+    c.weight = c.participants + effectiveWeightBoostOf(Number(q.weightBoosts?.[c.articleId]) || 0, c)
+  }
   return Array.from(merged.values())
 }
 
@@ -514,7 +522,6 @@ export function orderPlaylist(
   tag?: string,
   profile: PlaylistProfile = DEFAULT_PROFILE,
   now: number = Date.now(),
-  pinIds: readonly string[] = [],
 ): Candidate[] {
   const fit = new Map<string, number>()
   const tie = new Map<string, number>()
@@ -527,7 +534,7 @@ export function orderPlaylist(
 
   const notJoined = cands
     .filter((c) => c.participated === 0)
-    .sort((a, b) => b.participants - a.participants || byFitThenTie(a, b))
+    .sort((a, b) => b.weight - a.weight || byFitThenTie(a, b))
   const joined = cands
     .filter((c) => c.participated === 1)
     .sort(
@@ -545,22 +552,6 @@ export function orderPlaylist(
     if ((i + 1) % REREAD_EVERY === 0 && r < joined.length) out.push(joined[r++]!)
   }
   while (r < joined.length) out.push(joined[r++]!)
-  /**
-   * ⭐ 置顶（用户 2026-12-30 定）：只在**无范围限制**（没有 tag）时生效；
-   *    只置顶「我还没刷到过且还没参与」的句子（见 playlist-pins.ts）。
-   *    当天置顶 / 全局置顶的顺序由传入的 pinIds 决定。
-   */
-  if (!tag && pinIds.length > 0) {
-    const head: Candidate[] = []
-    const rest = out.slice()
-    for (const id of pinIds) {
-      const idx = rest.findIndex(
-        (c) => c.articleId === id && c.participated === 0 && (c.seen ?? 0) === 0,
-      )
-      if (idx >= 0) head.push(rest.splice(idx, 1)[0]!)
-    }
-    return head.length > 0 ? head.concat(rest) : out
-  }
   return out
 }
 
@@ -616,11 +607,11 @@ export async function loadPlaylistProfile(userId: number, cutoff: number): Promi
 export async function buildPlaylist(q: PlaylistQuery): Promise<PlaylistResult> {
   const limit = Math.min(30, Math.max(1, q.limit ?? PLAYLIST_BATCH))
   const { offset, cutoff } = decodeCursor(q.cursor)
-  /** 无范围限制的默认推荐流才读取置顶（分类等限定范围不插队） */
-  const pinIds = q.tag ? [] : activePinIdsOf(new Date(cutoff))
-  const cands = await recallCandidates({ userId: q.userId, tag: q.tag, cutoff, pinIds })
+  /** 无范围限制的默认推荐流才读取权重加成（分类等限定范围不加成） */
+  const weightBoosts = q.tag ? {} : activeWeightBoostsOf(new Date(cutoff))
+  const cands = await recallCandidates({ userId: q.userId, tag: q.tag, cutoff, weightBoosts })
   const profile = await loadPlaylistProfile(q.userId, cutoff)
-  const ordered = orderPlaylist(cands, q.userId, q.seed, q.tag, profile, cutoff, pinIds)
+  const ordered = orderPlaylist(cands, q.userId, q.seed, q.tag, profile, cutoff)
 
   /** 指定句：置顶且不移位（用户点进来就是要看这首） */
   if (q.lockId) {
