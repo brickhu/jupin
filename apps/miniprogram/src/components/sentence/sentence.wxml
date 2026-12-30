@@ -3,26 +3,26 @@
   ⚠️ 状态不在这里：variant / dim / pop 都由父级算好传进来。
   ⚠️ virtualHost：去掉宿主节点，每组 view 直接成为父级 flex-wrap 容器的子项。
 -->
-<block wx:for="{{viewParts}}" wx:key="index">
-  <view class="inline-flex items-baseline relative transition-transform duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{index === popWord ? 'scale-105' : 'scale-100'}}" style="font-size:{{fontRpx}}rpx;line-height:{{lineHeight}}">
+<block wx:for="{{viewParts}}" wx:key="key">
+  <view class="inline-flex items-baseline relative transition-transform duration-[260ms] ease-[cubic-bezier(0.22,0.61,0.36,1)] {{item.index === popWord ? 'scale-105' : 'scale-100'}}" style="font-size:{{fontRpx}}rpx;line-height:{{lineHeight}}">
     <sentence-item wx:if="{{item.lead}}" type="punct" text="{{item.lead}}" />
     <sentence-item
       wx:if="{{item.word}}"
       type="text"
       text="{{item.word}}"
-      index="{{index}}"
+      index="{{item.index}}"
      
       syllables="{{item.syllables}}"
-      variant="{{recording ? 'underline' : (variants[index] || 'plain')}}"
-      dim="{{activeWord >= 0 && index > activeWord}}"
-      stress="{{recording ? (wordStress[index] || 0) : 0}}"
-      after="{{recording ? (wordAfter[index] || '') : ''}}"
+      variant="{{recording ? 'underline' : (variants[item.index] || 'plain')}}"
+      dim="{{activeWord >= 0 && item.index > activeWord}}"
+      stress="{{recording ? (wordStress[item.index] || 0) : 0}}"
+      after="{{recording ? (wordAfter[item.index] || '') : ''}}"
       tappable="{{tappable}}"
       longpressable="{{longpressable}}"
       bind:tap="onItemTap"
       bind:longpress="onItemLong" />
     <sentence-item wx:if="{{item.trail}}" type="punct" text="{{item.trail}}" />
-    <sentence-item type="link" show="{{!!links[index]}}" />
-    <sentence-item type="pause" show="{{recording && !!wordPauseAfter[index]}}" />
+    <sentence-item type="link" show="{{item.markAfter && !!links[item.index]}}" />
+    <sentence-item type="pause" show="{{recording && item.markAfter && !!wordPauseAfter[item.index]}}" />
   </view>
 </block>

@@ -9,7 +9,7 @@
  *    QR 直接落在卡片 theme 背景色上。
  * ⚠️ 这个文件只画，不取数、不碰 wx：图片由调用方先加载好再传进来。
  */
-import { splitWordBlock } from '@jushuo/shared'
+import { splitWordBlocks } from '@jushuo/shared'
 
 import type { ShareCardModel, ShareCardToken } from './share-card'
 import type { QuoteCardModel } from './share-quote'
@@ -253,19 +253,20 @@ function wrapWordBlocks(
   let line: WordBlockItem[] = []
   let used = 0
   for (const token of tokens) {
-    const { lead, word, trail } = splitWordBlock(token.text)
-    const leadW = lead ? ctx.measureText(lead).width : 0
-    const wordW = word ? ctx.measureText(word).width : 0
-    const trailW = trail ? ctx.measureText(trail).width : 0
-    const punctOnly = !/[A-Za-z0-9]/.test(word)
-    const boxW = leadW + wordW + trailW + (punctOnly ? 0 : padX * 2)
-    if (line.length > 0 && used + gap + boxW > maxWidth) {
-      lines.push(line)
-      line = []
-      used = 0
+    for (const { lead, word, trail } of splitWordBlocks(token.text)) {
+      const leadW = lead ? ctx.measureText(lead).width : 0
+      const wordW = word ? ctx.measureText(word).width : 0
+      const trailW = trail ? ctx.measureText(trail).width : 0
+      const punctOnly = !/[A-Za-z0-9]/.test(word)
+      const boxW = leadW + wordW + trailW + (punctOnly ? 0 : padX * 2)
+      if (line.length > 0 && used + gap + boxW > maxWidth) {
+        lines.push(line)
+        line = []
+        used = 0
+      }
+      used += (line.length > 0 ? gap : 0) + boxW
+      line.push({ token, lead, word, trail, leadW, wordW, trailW, punctOnly, boxW })
     }
-    used += (line.length > 0 ? gap : 0) + boxW
-    line.push({ token, lead, word, trail, leadW, wordW, trailW, punctOnly, boxW })
   }
   if (line.length > 0) lines.push(line)
   return lines

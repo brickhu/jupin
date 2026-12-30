@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { plainWordsOf, splitWordBlock, splitWordPunctuation, wordCountOf } from './tokenize'
+import { plainWordsOf, splitWordBlock, splitWordBlocks, splitWordPunctuation, wordCountOf } from './tokenize'
 
 /**
  * ⚠️ 这条测试守的是**下标契约**，不是「切词好不好看」：
@@ -68,6 +68,26 @@ describe('splitWordBlock —— 词块展示拆分的唯一入口（sentence / �
 
   it('纯标点 token ⇒ 整段进 lead，word 为空（无背景 + 50% 透明的标点容器）', () => {
     expect(splitWordBlock('—')).toEqual({ lead: '—', word: '', trail: '' })
+  })
+})
+
+describe('splitWordBlocks —— 词内 dash 的展示兜底拆分', () => {
+  it('gracefully—and / gracefully-and 都拆成两个可点词块', () => {
+    expect(splitWordBlocks('gracefully—and')).toEqual([
+      { lead: '', word: 'gracefully', trail: '' },
+      { lead: '', word: 'and', trail: '' },
+    ])
+    expect(splitWordBlocks('"gracefully-and,"')).toEqual([
+      { lead: '"', word: 'gracefully', trail: '' },
+      { lead: '', word: 'and', trail: ',"' },
+    ])
+  })
+
+  it('没有词内 dash 时与 splitWordBlock 一致', () => {
+    expect(splitWordBlocks('grateful.')).toEqual([splitWordBlock('grateful.')])
+    expect(splitWordBlocks({ lead: '"', word: 'Hello.', trail: '!' })).toEqual([
+      splitWordBlock({ lead: '"', word: 'Hello.', trail: '!' }),
+    ])
   })
 })
 

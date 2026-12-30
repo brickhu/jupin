@@ -148,6 +148,16 @@ describe('50 词硬上限与超限压缩', () => {
     expect(mocks.chatJson).toHaveBeenCalledTimes(1)
     expect(out[0]!.difficulty).toBe('B1')
   })
+
+  it('正文词内 dash 在定稿前规范成空格（LLM 拿到的是拆好的文本）', async () => {
+    mocks.chatJsonWithTools.mockImplementation(async (messages: Array<{ content: string }>) => {
+      expect(messages[1]!.content).toContain('gracefully and')
+      expect(messages[1]!.content).not.toContain('gracefully—and')
+      return { articles: [graded(1, 'gracefully and')] }
+    })
+    const out = await gradeArticles('gracefully—and')
+    expect(out[0]!.text).toBe('gracefully and')
+  })
 })
 
 describe('长度与摘录的纯函数', () => {

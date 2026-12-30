@@ -100,6 +100,25 @@ describe('浏览态短按单词 ⇒ wordplay（只听发音，不弹面板）', 
     ])
   })
 
+  it('前端兜底拆分词块：点/长按用子词查词，但下标仍是原 token；子词不播整 token 原声段', async () => {
+    await import('./player')
+    const p = make('idle')
+    p.data.scratch.item.words = ['gracefully—and']
+    p.data.scratch.item.wordStartMs = [100]
+    p.data.scratch.item.wordEndMs = [900]
+
+    p.onWordTap({ detail: { index: 0, text: 'gracefully' } })
+    expect(events).toEqual([
+      { name: 'wordplay', detail: { articleId: 'a1', word: 'gracefully', index: 0 } },
+    ])
+
+    events = []
+    p.onWordLongPress({ detail: { index: 0, text: 'and' } })
+    expect(events).toEqual([
+      { name: 'wordtap', detail: { articleId: 'a1', word: 'and', index: 0 } },
+    ])
+  })
+
   it('confirm 长按仍发 wordtap（打开词级评分明细）', async () => {
     await import('./player')
     const p = make('confirm')

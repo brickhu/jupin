@@ -70,6 +70,7 @@ export {
   samplesFromByteTimeDomain,
   sniffAudioContainer,
   splitWordBlock,
+  splitWordBlocks,
   themeFromHash,
   today,
   wordCountOf,

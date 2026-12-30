@@ -48,6 +48,7 @@ import {
   parseDifficultyBasis,
   type DifficultyFeatures,
 } from './difficulty-guard'
+import { normalizeInlineDashes } from './text-normalize'
 import { buildWordInfo } from './word-info'
 import { DICT_TOOL } from './ecdict'
 import { chatJson, chatJsonWithTools } from './llm'
@@ -325,7 +326,9 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
    *    · 必须在 LLM 之前做 —— 让模型只看正文、不去"纠错"或重写人名。
    *    没匹配上就是 `author: null`，绝不猜。
    */
-  const parts = paragraphs.map((p) => splitAttribution(p))
+  const parts = paragraphs
+    .map((p) => splitAttribution(p))
+    .map((p) => ({ ...p, text: normalizeInlineDashes(p.text) }))
   const condensed = await condenseLongEnglish(parts)
   const working = parts.map((p, i) => ({ ...p, text: condensed.get(i)?.text ?? p.text }))
   /**
@@ -403,7 +406,8 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
     const corrected = text === '' ? part.text : text
     /** 模型若又把署名写回正文，这里同样拆出来（作者优先用送 LLM 前解析到的） */
     const final = splitAttribution(corrected)
-    const finalText = final.text || corrected
+    let finalText = final.text || corrected
+    finalText = normalizeInlineDashes(finalText)
     const finalWords = plainWordsOf(finalText).length
     if (finalWords > MAX_ARTICLE_WORDS) {
       throw new Error(

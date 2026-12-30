@@ -2141,7 +2141,7 @@ Component({
      * ⚠️ 词块用 `catchtap` 拦住冒泡：点词不会走 `.sl` 的 `onSlideTap`（暂停 / 继续）；
      *    长按后微信补的 tap 由 `suppressTapAt` 吞掉。
      */
-    onWordTap(e: WechatMiniprogram.CustomEvent<{ index?: number }>): void {
+    onWordTap(e: WechatMiniprogram.CustomEvent<{ index?: number; text?: string }>): void {
       /** ⚠️ 长按之后微信还会补一个 tap：那是"看详情"的尾巴，不能再算一次点击 */
       if (Date.now() - this.data.scratch.suppressTapAt < 600) {
         this.data.scratch.suppressTapAt = 0
@@ -2154,6 +2154,11 @@ Component({
         const wi = Number(e.detail?.index)
         const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
         if (!raw) return
+        /** 前端兜底把词内 dash 拆成多块时，用被点的那一块子词查词/发音；下标仍用原 token */
+        const rawCore = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
+        const tapped = String(e.detail?.text ?? '').trim()
+        const clean = (tapped || rawCore).replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || tapped || rawCore
+        const split = tapped !== '' && clean !== rawCore
         /** 双击的判定仍覆盖词块（第二下只收藏，不再重新发音） */
         if (this.noteTap()) {
           this.toggleFavByDoubleTap()
@@ -2161,7 +2166,6 @@ Component({
         }
         /** 单击词块：把上一处空白单击排队的"等双击"取消 —— 这一次只发单词音 */
         this.clearPendingTap()
-        const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
         /** ⭐ 有逐词起止就交给页面播标准音里的原声段；没有（老内容）页面回退词典发音 */
         const startMs = Number(info.wordStartMs?.[wi])
         const endMs = Number(info.wordEndMs?.[wi])
@@ -2169,7 +2173,8 @@ Component({
           articleId: info.articleId,
           word: clean,
           index: wi,
-          ...(Number.isFinite(startMs) && Number.isFinite(endMs) && startMs >= 0 && endMs > startMs
+          /** 子块只是兜底拆分、原音频是整 token 的区间：别把整段糊给其中一个词，交给词典单词语音 */
+          ...(!split && Number.isFinite(startMs) && Number.isFinite(endMs) && startMs >= 0 && endMs > startMs
             ? { startMs, endMs }
             : {}),
         })
@@ -2182,7 +2187,9 @@ Component({
       if (!raw) return
       /** 点词会听单词发音：先让出分音效让路 */
       this.stopScoreSound()
-      const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
+      const rawCore = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
+      const tapped = String(e.detail?.text ?? '').trim()
+      const clean = (tapped || rawCore).replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || tapped || rawCore
       this.triggerEvent('wordscoreplay', { articleId: info.articleId, word: clean, index: wi })
     },
 
@@ -2193,14 +2200,16 @@ Component({
      * ⚠️ 长按后微信仍会补一个 tap ⇒ 用 `suppressTapAt` 让后续的 `onWordTap` /
      *    `onSlideTap` 忽略它，否则「看释义」的同时会发音或把播放暂停。
      */
-    onWordLongPress(e: WechatMiniprogram.CustomEvent<{ index?: number }>): void {
+    onWordLongPress(e: WechatMiniprogram.CustomEvent<{ index?: number; text?: string }>): void {
       const info = this.data.scratch.item
       if (!info) return
       this.data.scratch.suppressTapAt = Date.now()
       const wi = Number(e.detail?.index)
       const raw = (info.words.length > 0 ? info.words : plainWordsOf(info.text))[wi] ?? ''
       if (!raw) return
-      const clean = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
+      const rawCore = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
+      const tapped = String(e.detail?.text ?? '').trim()
+      const clean = (tapped || rawCore).replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || tapped || rawCore
       /**
        * ⭐ 长按的触感反馈：轻震一下再弹词卡。
        * ⚠️ 模拟器 / 不支持震动的设备会失败，静默即可，不能影响弹词卡。

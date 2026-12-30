@@ -152,7 +152,7 @@ describe('sentence-item', () => {
   })
 
   it('⭐ pop 的 scale 放在词块 view 上（Skyline 下 text transform 不可靠）', () => {
-    expect(SENTENCE_WXML).toContain("index === popWord ? 'scale-105' : 'scale-100'")
+    expect(SENTENCE_WXML).toContain("item.index === popWord ? 'scale-105' : 'scale-100'")
     expect(ITEM_WXML).not.toContain('scale-105')
   })
 
@@ -173,15 +173,19 @@ describe('sentence-item', () => {
     expect(existsSync(DIR + 'sentence-item/sentence-item.wxss')).toBe(false)
   })
 
-  it('⭐ 标点类容器：punct 分支无背景 + 50% 透明；sentence 组件自己拆词块（shared splitWordBlock）', () => {
+  it('⭐ 标点类容器：punct 分支无背景 + 50% 透明；sentence 组件自己拆词块（shared splitWordBlocks）', () => {
     const punctBranch = /<block wx:elif="\{\{type === 'punct'\}\}">([\s\S]*?)<\/block>/.exec(ITEM_WXML)?.[1] ?? ''
     expect(punctBranch).toContain('opacity-50')
     expect(punctBranch).not.toContain('bg-score')
     // 拆词块在组件里统一做：WXML 只认组件归一化后的 viewParts
-    expect(SENTENCE_TS).toContain('splitWordBlock')
+    expect(SENTENCE_TS).toContain('splitWordBlocks')
     expect(SENTENCE_TS).toContain('viewParts')
     expect(SENTENCE_TS).toContain('observers:')
-    expect(SENTENCE_WXML).toContain('wx:for="{{viewParts}}"')
+    expect(SENTENCE_WXML).toContain('wx:for="{{viewParts}}" wx:key="key"')
+    expect(SENTENCE_WXML).toContain('index="{{item.index}}"')
+    expect(SENTENCE_WXML).toContain('variants[item.index]')
+    expect(SENTENCE_WXML).toContain('item.markAfter')
+    expect(SENTENCE_TS).toContain('markAfter')
     // player 因 syllables 需要无标点词形，仍用同一个 shared 函数；最佳战绩只喂原始 word
     expect(PLAYER_TS).toContain('splitWordBlock(w)')
     const BEST_TS = read('../pages/personal-best/index.ts')

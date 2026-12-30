@@ -27,6 +27,11 @@
 
 ## 在做
 
+- [ ] **B530** **清理词内 dash：skill 生产规范 + 前端兜底拆分 + 校正 prod 错句**
+  · 用户 2026-12-30：`gracefully—and` / `gracefully-and` 被当成一个词，前端点词播放、长按查词典都按整块查；要求拆词不把标点算进单词、前端兜底拆两词，并校正 prod 全部此类句子。
+  · pipeline 定稿前 `normalizeInlineDashes`：em/en dash 变空格；ASCII hyphen 仅 ECDICT/CMU 认识的合法复合词保留，否则变空格；`plainWordsOf` 不改。前端 shared 加 `splitWordBlocks`，sentence 展示层拆子块共用原 token index（点词/长按用子词，原声段不乱播），player 取 `e.detail.text`；share-card 同步拆块。prod 仅 `c9664905ee1212e9` 有 2 个错 token；重建新 id `4a29e82344fac46c`（新音频/时间戳/原封面），验证后移除旧句。
+  **做完的标志**：单测全过；skill 重新构建安装；prod 新句 active、旧句已下架/删除、prod 所有 active 句无词内 dash token。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。

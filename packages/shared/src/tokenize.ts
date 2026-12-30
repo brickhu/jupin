@@ -68,6 +68,24 @@ export function splitWordBlock(part: string | WordBlockSource): WordPunctuationP
 }
 
 /**
+ * ⭐ 前端兜底：一个词块里若还粘着**词内破折号/连字符**（gracefully—and / gracefully-and），
+ *    展示层拆成多个词块。它只用于展示 / 点词查词，不改变 plainWordsOf 与词下标。
+ *    ⚠️ 调用方必须让这些子块共用原来的 token index（时长 / 评分 / 朗读推进仍按原 token）。
+ *    正常内容应由内容生产层先把这种连接符规范成空格；这里只兜历史坏数据。
+ */
+export function splitWordBlocks(part: string | WordBlockSource): WordPunctuationParts[] {
+  const base = splitWordBlock(part)
+  if (!base.word || !/[—–-]/.test(base.word)) return [base]
+  const chunks = base.word.split(/[—–-]+/).filter(Boolean)
+  if (chunks.length <= 1) return [base]
+  return chunks.map((word, i) => ({
+    lead: i === 0 ? base.lead : '',
+    word,
+    trail: i === chunks.length - 1 ? base.trail : '',
+  }))
+}
+
+/**
  * ⭐ **正文有多少个单词** —— 评分里「参考词数」的兜底（`scoring.ts`：没有词表快照时用它）。
  * ⚠️ 2026-12-27 起**不再参与饼干金额**（用户：饼干按句子难度等级，不按单词数）。
  *
