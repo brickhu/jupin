@@ -1,108 +1,72 @@
-import { formatScore } from '@jushuo/shared'
 import type { ParticipationRecord } from '@jushuo/shared'
 
-import { fetchParticipations } from '../../../lib/api/client'
-import { renderParts } from '../../../lib/score-parts'
-import { renderWordColors } from '../../../lib/word-colors'
-import { navPadTop, notifyNavScroll } from '../../../lib/nav'
-import { backToHome } from '../../../lib/route'
+import {
+  fetchMyParticipationLikes,
+  fetchParticipationAudio,
+  fetchParticipationDetail,
+  fetchParticipations,
+  setParticipationLike,
+} from '../../../lib/api/client'
+import { AUTH_RETRY_HINT, ensureAuthed } from '../../../lib/auth'
+import { resolveAvatarSrc } from '../../../lib/avatar'
+import { navPadTop } from '../../../lib/nav'
+import { playAudioUrl, stopAudio } from '../../../lib/playback'
+import { refinedWordSegmentOf } from '../../../lib/audio/word-segment'
+import { ROUTES, backToHome, go } from '../../../lib/route'
 import * as me from '../../../lib/store'
+import { recordTextOf } from '../../../lib/share-card'
+import { wordScoreDetailsOf, type WordScoreDetail } from '../../../lib/word-score-detail'
+import {
+  leaderboardCardOf,
+  leaderboardSentenceOf,
+  myStandingOf,
+  type LeaderboardCardView,
+} from '../../../lib/leaderboard-view'
 import { COPY } from '../../../copy/zh-CN'
 
 /**
- * ⭐ 「参与场次」—— 我在哪些句子上参与过，最近参与的排前面。
+ * ⭐ **我的跟读（参与场次）** —— 我在哪些句子上参与过，最近参与的排前面。
  *
- * ⚠️⚠️ 一条 = **一句**（= 一个竞技场 = 一场），不是一次提交：
- *    同一句读十次也只有一张卡，「挑战几次 / 最高 / 最低」是卡里的数字。
- *    想看每一次的明细，去「我的挑战」—— 那一页才是提交粒度。
- *
- * ⚠️ 点卡片**直接进朗读页**（用户 2026-09 定）：这一页是"我读过哪些句子"的清单，
- *    点进去的自然动作是**再读一遍这一句**（卡片上的数字是"我在这一句上的战绩"）。
- *    ⚠️ 原来点的是竞技场（看那一场的榜单）—— 想看榜从那句的挑战页/朗读页都能到，
- *      而"再读一遍"在竞技场里还要多点一次。
+ * 版式复刻听读排行榜（2026-12-30 用户定）：整屏固定高度 + 顶部序号 / 左右箭头 +
+ * 横向 swiper 的 `leaderboard-card` 参与卡 + 底部最佳战绩状态与「重读一次，再次冲榜」。
+ * 每一张卡 = 我在一句上的最佳参与；句子 / 分数 / 维度 / 录音 / 点赞全部由参与记录映射，
+ * 点卡片上的词块、长按词块、点赞、点听与排行榜共用同一套组件与事件。
+ */
 
-/** 列表里一行（显示形态与接口字段分开：WXML 里没法算） */
-/** rich-text 的节点形状（见页面 wxml 的 rich-text 说明） */
-interface RichNode {
-  name: string
-  attrs?: { style?: string }
-  children?: { type: 'text'; text: string }[]
-}
+const WORD_SPEAK_MAX_MS = 5000
 
-interface Row {
+type MyCardRow = LeaderboardCardView & {
   articleId: string
-  /** 逐词着色后的整句（rich-text 节点） */
-  rich: RichNode[]
-  /** 最高分（score-card 自己拆整数/小数） */
-  scoreText: string
-  /** 四根维度条（score-card 的入参形状：{ label, pct }，pct = 0–100） */
-  dims: { label: string; pct: number }[]
-  /** 被采纳那份提交 id（user-voice 按它取音） */
-  submissionId: string
-  /** 有没有可播的录音（没有就不画播放钮） */
-  hasAudio: boolean
-  /** 录音时长（ms），给 user-voice 显示 00:23 */
-  audioMs: number
-  /** '2 / 34' */
-  rankText: string
+  /** 「你的最佳得分 X，位列第 N」—— 当前卡对应的战绩状态行 */
+  myText: string
 }
 
-function toRow(r: ParticipationRecord): Row {
-  const scoreText = formatScore(r.bestScore)
-  /**
-   * ⭐ 分项用**我们自己的五项**（与最终分同一定义，用户 2026-12-02 定）；
-   *    老成绩没有 scoreParts 时退回讯飞四维（历史数据不重算）。
-   */
-  const pctOf = (v: number): number => {
-    const n = Number(v)
-    if (!Number.isFinite(n)) return 0
-    const p = n <= 1 ? n * 100 : n
-    return Math.round(Math.max(0, Math.min(100, p)))
-  }
-  const partsView = renderParts(r.scoreParts ?? null)
-  const d = r.dimensions
-  const dims: { label: string; pct: number }[] =
-    partsView.length > 0
-      ? partsView.map((v) => ({ label: v.label, pct: Math.round(v.pct) }))
-      : d
-        ? [
-            { label: COPY.messages.pages.meParticipations.toRowLabel, pct: pctOf(d.accuracy) },
-            { label: COPY.messages.pages.meParticipations.toRowLabel2, pct: pctOf(d.fluency) },
-            { label: COPY.messages.pages.meParticipations.toRowLabel3, pct: pctOf(d.standard) },
-            { label: COPY.messages.pages.meParticipations.toRowLabel4, pct: pctOf(d.integrity) },
-          ]
-        : []
-  const text = r.text ?? r.words.map((w) => w.text).join(' ')
-  /**
-   * ⭐ 逐词下划线复用 `renderWordColors`（与结果弹窗、排行榜同一套 0–90 十档色阶与对齐）。
-   * ⚠️ 没有逐词分（老数据 / 未采纳）时全部 color 为空 ⇒ 继承当前色，不猜。
-   */
-  /**
-   * ⚠️⚠️ 用 **rich-text 节点**而不是「一堆内联 <text>」：
-   *    内联元素之间没有空白字符时**不产生换行机会**，整句会溢出卡片（真机实测）。
-   *    这里每个词带上尾随空格 ⇒ 正常换行；颜色用内联 style（rich-text 支持）。
-   */
-  /** 分值色只画下划线，不再给字上色（rich-text 用 border-bottom 模拟）；颜色来自词分所在刻度 */
-  const rich: RichNode[] = renderWordColors(text, r.wordScores ?? []).map((w) => ({
-    name: 'span',
-    attrs: { style: w.color ? 'line-height:1;border-bottom:2px dotted ' + w.color : '' },
-    children: [{ type: 'text', text: w.text + ' ' }],
-  }))
-  return {
-    articleId: r.articleId,
-    rich,
-    scoreText,
-    dims,
-    submissionId: r.bestSubmissionId,
-    /**
-     * ⚠️ 不能拿 `r.audio` 判：本地存储只写 `audio_key`（audio.url 恒 null），
-     *    但录音其实存在、`user-voice` 可以按 submissionId 取到。
-     *    ⇒ 只要被采纳的那份提交在，就画播放钮；取不到音由组件抛 error。
-     */
-    hasAudio: !!r.bestSubmissionId,
-    audioMs: Number(r.bestDurationMs ?? 0),
-    rankText: r.rank + '/' + r.participantCount,
-  }
+/** 一条参与记录 → 排行榜同形卡片（复用同一份纯映射，页面不另拼一套） */
+function cardOf(r: ParticipationRecord, profile: { nickname: string; avatarSrc: string }): LeaderboardCardView {
+  const text = recordTextOf(r)
+  const wordScores = (r.wordScores ?? []).map((w) => ({ word: String(w.word ?? ''), score: Number(w.score) }))
+  const sentence = leaderboardSentenceOf(text, wordScores)
+  return leaderboardCardOf(
+    {
+      rank: r.rank,
+      participationId: r.id,
+      userId: r.userId,
+      nickname: profile.nickname,
+      avatarUrl: null,
+      avatarSrc: profile.avatarSrc,
+      attempts: r.attempts,
+      bestScore: r.bestScore,
+      lastAt: r.lastAt,
+      reachedAt: r.reachedAt,
+      scoreParts: r.scoreParts,
+      wordScores,
+      bestSubmissionId: r.bestSubmissionId,
+      bestDurationMs: r.bestDurationMs,
+      likeCount: r.likeCount,
+    },
+    sentence,
+    { wordScores, liked: false },
+  )
 }
 
 Page({
@@ -111,9 +75,37 @@ Page({
     navTop: 0,
     loading: true,
     error: '',
-    rows: [] as Row[],
-    empty: false,
+    rows: [] as MyCardRow[],
+    /** 已加载的卡数（= 当前 swiper 的总数） */
+    total: 0,
+    /** 当前这张卡的 index（从 0 开始） */
+    current: 0,
+    /** 当前卡对应的「你的最佳得分 X，位列第 N」 */
+    myText: '',
+    ctaText: COPY.messages.lib.leaderboardView.myStandingOfCtaText,
+    /** 词级评分面板（长按词块打开；统一的 word-score-sheet 组件） */
+    wordScore: {
+      visible: false,
+      detail: null as WordScoreDetail | null,
+      participationId: '',
+      canListen: true,
+    },
+    /** 长按词块后取该词的完整明细（页面级 spinner，不用 wx.showLoading toast） */
+    wordDetailLoading: false,
+    /** 单击词块：该词录音的提示条（与排行榜同一套） */
+    wordSpeakToast: { visible: false, word: '', playing: false, score: '', tone: '' },
   },
+
+  /** 列表代数：重新 load 后旧的异步回包 / 词音请求作废 */
+  listGeneration: 0,
+  /** 已问过点赞状态的参与 id（按当前卡懒加载，避免 N 次请求） */
+  likedLoaded: new Set<string>(),
+  /** 正在请求的点赞（同一条不重入） */
+  likeInFlight: new Set<string>(),
+  /** 参与 id → 按词下标对齐的完整逐词明细（点开词面板时才拉；同一张卡只拉一次） */
+  wordDetailCache: new Map<string, WordScoreDetail[]>(),
+  /** 单击词块播这个词的录音（只给状态机用，不进渲染） */
+  wordSpeak: { key: '', token: 0, endTimer: null as ReturnType<typeof setTimeout> | null },
 
   onLoad() {
     this.setData({ navTop: navPadTop() })
@@ -125,59 +117,347 @@ Page({
     if (!this.data.loading) void this.load()
   },
 
-  onPullDownRefresh() {
-    void this.load().finally(() => wx.stopPullDownRefresh())
+  onHide() {
+    this.cancelWordSpeak()
   },
 
-  onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
-    notifyNavScroll(this, e.scrollTop)
-  },
-
-  async load() {
-    this.setData({ error: '', loading: this.data.rows.length === 0 })
-    try {
-      const res = await fetchParticipations()
-      /**
-       * ⭐⭐ **顺手把这一批参与记录回填进全局 store** —— 这一页拿到的 `items`
-       *    本身就是 `ParticipationRecord`（与 `/api/user/participation/{id}` 同形），
-       *    所以它是"所有句子列表都进 store"这条口径里**唯一不需要再逐句请求**的一页：
-       *    一份数据，两处用（本页渲染 + 全站参与状态），不重复打接口。
-       */
-      me.applyParticipations(res.items.map((r) => ({ articleId: r.articleId, record: r })))
-      const rows = res.items.map(toRow)
-      this.setData({ loading: false, rows, empty: rows.length === 0 })
-    } catch (err) {
-      // ⚠️ 失败时保留已有列表 —— 拉不到新的不该把已经看到的内容也清掉
-      this.setData({ loading: false, error: (err as Error).message || COPY.messages.common.loadFailed })
-    }
+  onUnload() {
+    this.cancelWordSpeak()
   },
 
   onRetry() {
     void this.load()
   },
 
-  /** 录音取不到 / 播放失败 —— 组件只抛事实，怎么说是这一页的事 */
-  onAudioError(e: WechatMiniprogram.CustomEvent<{ message?: string }>) {
-    wx.showToast({ title: e.detail?.message || COPY.messages.common.playFailed, icon: 'none' })
+  currentRow(): MyCardRow | null {
+    return this.data.rows[this.data.current] ?? null
+  },
+
+  async load() {
+    const generation = ++this.listGeneration
+    this.setData({ error: '', loading: this.data.rows.length === 0 })
+    try {
+      const res = await fetchParticipations()
+      /**
+       * ⭐ 顺手把这一批参与记录回填进全局 store：一份数据，两处用
+       *    （本页渲染 + 全站参与状态），不重复打接口。
+       */
+      me.applyParticipations(res.items.map((r) => ({ articleId: r.articleId, record: r })))
+      if (generation !== this.listGeneration) return
+
+      const info = me.getState().userInfo
+      const uid = info?.id ?? res.items[0]?.userId ?? 0
+      const nickname = String(info?.nickname ?? '').trim() || COPY.messages.common.noNickname
+      const avatarSrc = res.items.length > 0 ? await resolveAvatarSrc(info?.avatarUrl, uid) : ''
+      if (generation !== this.listGeneration) return
+
+      const rows: MyCardRow[] = res.items.map((r) => {
+        const card = cardOf(r, { nickname, avatarSrc })
+        return { ...card, articleId: r.articleId, myText: myStandingOf(r).text }
+      })
+      const prevId = this.data.rows[this.data.current]?.articleId ?? ''
+      const found = rows.findIndex((r) => r.articleId === prevId)
+      const current = found >= 0 ? found : 0
+      this.wordDetailCache.clear()
+      this.likedLoaded.clear()
+      this.likeInFlight.clear()
+      this.setData({
+        loading: false,
+        error: '',
+        rows,
+        total: rows.length,
+        current,
+        myText: rows[current]?.myText ?? '',
+        'wordScore.visible': false,
+      })
+      void this.syncCurrentLike(rows[current])
+    } catch (err) {
+      if (generation !== this.listGeneration) return
+      const msg = (err as Error).message || COPY.messages.common.loadFailed
+      if (this.data.rows.length > 0) {
+        this.setData({ loading: false })
+        wx.showToast({ title: msg, icon: 'none' })
+        return
+      }
+      this.setData({ loading: false, error: msg })
+    }
+  },
+
+  /** swiper 翻到下一张（swiper 自己的滑动 + 顶部箭头都走同一条 current） */
+  onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current?: number }>) {
+    const current = Number(e.detail?.current) || 0
+    if (current !== this.data.current) {
+      this.cancelWordSpeak()
+      const row = this.data.rows[current]
+      this.setData({ current, myText: row?.myText ?? '' })
+      void this.syncCurrentLike(row)
+    }
+  },
+
+  onPrevTap() {
+    if (this.data.current > 0) {
+      this.cancelWordSpeak()
+      const current = this.data.current - 1
+      const row = this.data.rows[current]
+      this.setData({ current, myText: row?.myText ?? '' })
+      void this.syncCurrentLike(row)
+    }
+  },
+
+  onNextTap() {
+    if (this.data.current < this.data.total - 1) {
+      this.cancelWordSpeak()
+      const current = this.data.current + 1
+      const row = this.data.rows[current]
+      this.setData({ current, myText: row?.myText ?? '' })
+      void this.syncCurrentLike(row)
+    }
+  },
+
+  /** 当前卡点赞状态按需懒拉（与排行榜同口径：liked 只来自鉴权接口） */
+  async syncCurrentLike(row: MyCardRow | undefined) {
+    if (!row || this.likedLoaded.has(row.participationId)) return
+    this.likedLoaded.add(row.participationId)
+    try {
+      const res = await fetchMyParticipationLikes(row.articleId)
+      const at = this.data.rows.findIndex((r) => r.participationId === row.participationId)
+      if (at >= 0) this.setData({ [`rows[${at}].liked`]: res.ids.includes(row.participationId) })
+    } catch {
+      this.likedLoaded.delete(row.participationId)
+    }
+  },
+
+  /** 状态行：已参与 → 最佳战绩页 */
+  onStatusTap() {
+    const row = this.currentRow()
+    if (!row?.articleId) return
+    void go(ROUTES.personalBest.url + '?articleId=' + encodeURIComponent(row.articleId))
+  },
+
+  /** 主按钮：回首页并锁到当前这一句 */
+  onChallengeTap() {
+    const row = this.currentRow()
+    if (!row?.articleId) return
+    backToHome(row.articleId)
+  },
+
+  onUserTap(e: WechatMiniprogram.CustomEvent<{ userId?: number }>) {
+    const userId = Number(e.detail?.userId) || 0
+    if (!userId) return
+    void go(ROUTES.profileHome.url + '?u=' + userId)
+  },
+
+  onVoiceError(e: WechatMiniprogram.CustomEvent<{ message?: string }>) {
+    const msg = String(e.detail?.message || '')
+    if (msg) wx.showToast({ title: msg, icon: 'none' })
+  },
+
+  onListenDenied() {
+    wx.showModal({
+      title: COPY.messages.common.cannotListenRecording,
+      content: COPY.messages.common.participantsOnlyAudio,
+      showCancel: false,
+      confirmText: COPY.messages.common.iGotIt,
+    })
+  },
+
+  /** 按参与 id 取按词下标对齐的完整逐词明细（按参与 id 缓存；请求失败向上抛） */
+  async ensureWordDetails(participationId: string): Promise<WordScoreDetail[] | null> {
+    const cached = this.wordDetailCache.get(participationId)
+    if (cached) return cached
+    const rec = await fetchParticipationDetail(participationId)
+    if (!rec) return null
+    const details = wordScoreDetailsOf(
+      recordTextOf(rec),
+      rec.wordScores ?? [],
+      rec.words?.length ? rec.words : null,
+    )
+    this.wordDetailCache.set(participationId, details)
+    return details
+  },
+
+  /** 单击词块：播放自己录音里该词的片段 + 同款提示条 */
+  async onWordPlay(e: WechatMiniprogram.CustomEvent<{ index?: number; participationId?: string }>) {
+    const index = Number(e.detail?.index)
+    const participationId = String(e.detail?.participationId || '')
+    if (!Number.isFinite(index) || index < 0 || !participationId) return
+    const row = this.data.rows.find((r) => r.participationId === participationId)
+    if (!row) return
+
+    const piece = row.parts?.[index]
+    const rawWord = String(piece?.word || '')
+    const word = rawWord.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || rawWord
+    if (!word) return
+    const point = row.wordPoints?.[index]
+    const key = participationId + '#' + index
+    const s = this.wordSpeak
+    if (s.key === key) return
+
+    this.cancelWordSpeak()
+    const token = ++s.token
+    s.key = key
+    const isLive = () => s.token === token && s.key === key
+    this.setData({
+      wordSpeakToast: {
+        visible: true,
+        word,
+        playing: false,
+        score: point?.scoreText ?? '—',
+        tone: point?.tone ?? '',
+      },
+    })
+
+    const generation = this.listGeneration
+    try {
+      const [details, audio] = await Promise.all([
+        this.ensureWordDetails(participationId),
+        fetchParticipationAudio(participationId),
+      ])
+      if (!isLive() || generation !== this.listGeneration) return
+      if (!details) throw new Error(COPY.messages.common.recordGone)
+      const detail = details[index]
+      if (!detail) throw new Error(COPY.messages.common.noScoreDetail)
+      if (!(detail.endMs > detail.startMs)) throw new Error(COPY.messages.common.noSegmentedRecording)
+
+      const src = audio.audio?.src
+      if (!src) throw new Error(COPY.messages.common.recordingGone)
+
+      stopAudio()
+      const segment = await refinedWordSegmentOf(src, { startMs: detail.startMs, endMs: detail.endMs })
+      if (!isLive()) return
+      await playAudioUrl(src, COPY.messages.common.myPronunciation, () => this.finishWordSpeak(token), segment)
+      if (!isLive()) return
+      this.setData({ 'wordSpeakToast.playing': true })
+      if (s.endTimer !== null) clearTimeout(s.endTimer)
+      s.endTimer = setTimeout(() => {
+        s.endTimer = null
+        this.finishWordSpeak(token)
+      }, WORD_SPEAK_MAX_MS)
+    } catch (err) {
+      if (!isLive()) return
+      this.finishWordSpeak(token)
+      wx.showToast({
+        title: (err as Error).message || COPY.messages.common.recordingCannotPlay,
+        icon: 'none',
+      })
+    }
+  },
+
+  finishWordSpeak(token: number) {
+    const s = this.wordSpeak
+    if (s.token !== token) return
+    s.key = ''
+    this.hideWordSpeakToast()
+  },
+
+  hideWordSpeakToast() {
+    const s = this.wordSpeak
+    if (s.endTimer !== null) {
+      clearTimeout(s.endTimer)
+      s.endTimer = null
+    }
+    if (this.data.wordSpeakToast.visible) {
+      this.setData({ wordSpeakToast: { visible: false, word: '', playing: false, score: '', tone: '' } })
+    }
+  },
+
+  cancelWordSpeak() {
+    const s = this.wordSpeak
+    s.token += 1
+    s.key = ''
+    this.hideWordSpeakToast()
+    stopAudio()
+  },
+
+  /** 长按词块 → 打开统一的词级评分明细面板（word-score-sheet） */
+  async onWordLongPress(e: WechatMiniprogram.CustomEvent<{ index?: number; participationId?: string }>) {
+    const index = Number(e.detail?.index)
+    const participationId = String(e.detail?.participationId || '')
+    if (!Number.isFinite(index) || index < 0 || !participationId) return
+    if (this.data.wordDetailLoading) return
+    this.cancelWordSpeak()
+    const generation = this.listGeneration
+    try {
+      let details: WordScoreDetail[] | null
+      this.setData({ wordDetailLoading: true })
+      try {
+        details = await this.ensureWordDetails(participationId)
+      } finally {
+        this.setData({ wordDetailLoading: false })
+      }
+      if (generation !== this.listGeneration) return
+      if (!details) {
+        wx.showToast({ title: COPY.messages.common.recordGone, icon: 'none' })
+        return
+      }
+      const detail = details[index]
+      if (!detail) return
+      this.setData({
+        wordScore: {
+          visible: true,
+          detail,
+          participationId,
+          canListen: true,
+        },
+      })
+    } catch (err) {
+      wx.showToast({ title: (err as Error).message || COPY.messages.common.loadFailed, icon: 'none' })
+    }
+  },
+
+  onWordScoreClose() {
+    this.setData({ 'wordScore.visible': false })
   },
 
   /**
-   * ⭐ 点一张卡 → **直接进朗读页**（用户 2026-09 定）。
-   *
-   * ⚠️⚠️ **不带 `date`**（2026-09 删）：以前这里要把服务端的 `lastScheduleDate` 传过去，
-   *    让"再次挑战"归到那一天。现在**归哪一天由服务端受理时取它的今天**，
-   *    端侧不传、也不拿本地时钟算 —— 所以这条链接只剩 `?id=`。
-   * ⚠️ 朗读页是**受保护页**（要花能量、成绩要有归属）⇒ 走带守卫的 go，不是 goPublic。
+   * 点赞 / 取消：与排行榜同一条路径（auth 门禁 → 乐观更新 → 以服务端 likeCount 为准）。
    */
-  onOpen(e: WechatMiniprogram.BaseEvent) {
-    const i = Number((e.currentTarget.dataset as { i?: number }).i)
-    const row = this.data.rows[i]
-    if (!row) return
+  async onLike(e: WechatMiniprogram.CustomEvent<{ participationId?: string }>) {
+    const participationId = String(e.detail?.participationId || '')
+    if (!participationId || this.likeInFlight.has(participationId)) return
 
-    /**
-     * ⭐ **回首页并锁到那一句**（用户 2026-12 定）—— 不再压一层竞技场页。
-     *    用户在「我读过的」里点一条，想看的是"这一句在首页那张卡上长什么样"。
-     */
-    backToHome(row.articleId)
+    const at = this.data.rows.findIndex((r) => r.participationId === participationId)
+    if (at < 0) return
+    const before = this.data.rows[at]!
+    this.likeInFlight.add(participationId)
+    try {
+      const auth = await ensureAuthed()
+      if (auth !== 'joined') {
+        if (auth === 'unknown') wx.showToast({ title: AUTH_RETRY_HINT, icon: 'none' })
+        return
+      }
+
+      const i = this.data.rows.findIndex((r) => r.participationId === participationId)
+      if (i < 0) return
+      const row = this.data.rows[i]!
+      const nextLiked = !row.liked
+      const optimisticCount = Math.max(0, row.likeCount + (nextLiked ? 1 : -1))
+      this.setData({
+        [`rows[${i}].liked`]: nextLiked,
+        [`rows[${i}].likeCount`]: optimisticCount,
+      })
+
+      try {
+        const res = await setParticipationLike(participationId, nextLiked)
+        const j = this.data.rows.findIndex((r) => r.participationId === participationId)
+        if (j >= 0) {
+          this.setData({
+            [`rows[${j}].liked`]: res.liked,
+            [`rows[${j}].likeCount`]: res.likeCount,
+          })
+        }
+      } catch (err) {
+        const j = this.data.rows.findIndex((r) => r.participationId === participationId)
+        if (j >= 0) {
+          this.setData({
+            [`rows[${j}].liked`]: before.liked,
+            [`rows[${j}].likeCount`]: before.likeCount,
+          })
+        }
+        wx.showToast({ title: (err as Error).message || COPY.messages.common.likeFailed, icon: 'none' })
+      }
+    } finally {
+      this.likeInFlight.delete(participationId)
+    }
   },
 })

@@ -1,18 +1,10 @@
 <!--
-  ⭐ 「参与场次」—— 我在哪些句子上参与过，最近参与的排前面。
+  ⭐ 我的跟读（2026-12-30 改版）—— 复刻听读排行榜的横向 swiper 参与卡版式。
 
-  ⚠️ 一张卡 = **一句**（= 一个竞技场 = 一场），不是一次提交。
-  ⚠️ 卡上只有五样东西：句子 / 挑战几次 / 最高得分 / 位列 / 最低得分。
-     不摆日期、不摆词数 —— 排序已经说明「最近的在前」，多一行字只是干扰。
-  ⚠️ 整张卡可点 → **朗读页**（用户 2026-09 定）：这一页是"我读过哪些句子"的清单，
-     点进去的自然动作是**再读一遍这一句**（卡片上的数字就是"我在这一句上的战绩"）。
-     ⚠️ 原来点的是竞技场 —— 想看榜，从那句的朗读页/挑战页都能到；
-        "再读一遍"在竞技场里还要多点一次。
-     ⚠️ 跳转只带 ?id=（2026-09 起）：以前还要带上"上次挑战算哪天"，
-        但日期现在一律由服务端在受理提交时决定，端侧不传日期。
+  ⚠️ 一张卡 = 我在一句上的最佳参与（数据由页面按参与记录映射成 leaderboard-card 的入参）。
+  ⚠️ 卡片内的点词 / 长按 / 点赞 / 录音都复用排行榜同一批组件与事件，跳转与请求归页面。
 -->
-<view class="px-3 pb-[60rpx] min-h-[100vh] box-border" style="padding-top:{{navTop}}px">
-
+<view class="h-screen overflow-hidden box-border flex flex-col pb-[calc(40rpx_+_env(safe-area-inset-bottom))]" style="padding-top:{{navTop}}px">
   <!-- ⭐ 启动遮罩：身份解析完成前整页盖住（见 components/boot-overlay） -->
   <boot-overlay />
   <nav-bar id="nav" title="{{copy.readSentences}}" />
@@ -20,50 +12,78 @@
   <!-- ── 加载中 ────────────────────────────────────────────── -->
   <page-loading wx:if="{{loading}}" />
 
+  <!-- 长按词块取完整明细：与排行榜同一颗整页 spinner -->
+  <page-loading wx:if="{{wordDetailLoading}}" />
+
   <!-- ── 连不上（且一条都还没有）───────────────────────────── -->
-  <view class="card p-5" wx:elif="{{error && rows.length === 0}}">
-    <text class="text-sm text-error block leading-[1.6]">{{error}}</text>
-    <view class="mt-3">
-      <ui-button variant="fill" color="accent" size="md" roundness="full" width="full"
-                 bind:press="onRetry">{{copy.retry}}</ui-button>
-    </view>
+  <view wx:elif="{{error}}" class="flex-1 flex flex-col items-center justify-center gap-3 px-5">
+    <text class="text-sm text-page-on/50 text-center">{{error}}</text>
+    <view class="py-2 px-6 rounded-full border-2 border-solid border-current text-sm" bindtap="onRetry">{{copy.retry}}</view>
   </view>
 
-  <!-- ── 一场都没参与过 ────────────────────────────────────── -->
-  <view class="card px-5 py-10 text-center" wx:elif="{{empty}}">
-    <text class="text-56rpx block">🎯</text>
-    <text class="text-30rpx text-page-on font-medium block mt-3">{{copy.noParticipations}}</text>
-  </view>
-
-  <block wx:else>
-    <!-- ⚠️ 有内容、但这次刷新失败：一行细提示 + 重试，保留已有记录 -->
-    <view class="bg-red-50 border-l-[6rpx] border-solid border-error rounded-xs p-[20rpx] mb-[20rpx]" wx:if="{{error}}">
-      <text class="text-xs text-error leading-[1.6]">{{error}}</text>
-      <text class="text-xs text-accent ml-2" bindtap="onRetry">{{copy.retry}}</text>
-    </view>
-
-    <!-- ⭐ 一张卡 = 一句（设计稿 pages/readed/index）：分数 + 四维条 + 句子 + 时长/名次 -->
-    <view class="bg-page-1 rounded-2.5 p-4 mb-3" wx:for="{{rows}}" wx:key="articleId"
-          data-i="{{index}}" bindtap="onOpen">
-
-      <!-- ⭐ 分数 + 四维：复用 score-card（只有这里去掉它自带的底色/内边距） -->
-      <score-card bare score="{{item.scoreText}}" dims="{{item.dims}}" />
-
-      <rich-text class="block my-2 text-30rpx leading-[1.5] text-page-on"
-                 style="font-size:30rpx;line-height:1.5;color:var(--colors-page-on,#111111)"
-                 nodes="{{item.rich}}" />
-
-      <view class="flex items-center justify-between pt-2 border-t-2 border-t-solid border-t-page-2">
-        <view class="flex items-center gap-1">
-          <!-- ⭐ 用户声音播放 = 统一组件 user-voice（icon.json 的波形图标 + 时长） -->
-          <user-voice wx:if="{{item.hasAudio}}" showDuration durationMs="{{item.audioMs}}"
-                      submissionId="{{item.submissionId}}" bind:error="onAudioError" />
-        </view>
-        <view class="flex items-center gap-1">
-          <text class="text-26rpx text-page-on">{{item.rankText}}</text>
-          <ui-icon class="text-26rpx opacity-50" name="mdi:chevron-right" />
-        </view>
+  <view wx:else class="flex-1 min-h-0 w-full flex flex-col items-center">
+    <!-- 顶部：当前序号 / 总数（左右箭头翻一张） -->
+    <view wx:if="{{total > 0}}" class="flex-none flex items-center gap-1 text-xs leading-tight">
+      <view class="p-1" bindtap="onPrevTap">
+        <ui-icon class="text-xs {{current <= 0 ? 'opacity-30' : ''}}" name="mdi:chevron-left" />
+      </view>
+      <text class="tabular-nums">{{current + 1}}<text class="text-page-on/50">/{{total}}</text></text>
+      <view class="p-1" bindtap="onNextTap">
+        <ui-icon class="text-xs {{current >= total - 1 ? 'opacity-30' : ''}}" name="mdi:chevron-right" />
       </view>
     </view>
-  </block>
+
+    <!-- 横向滑动的我的跟读参与卡 -->
+    <view wx:if="{{rows.length}}" class="w-full mt-[30rpx] flex-1 min-h-0">
+      <swiper class="h-full" current="{{current}}" duration="300" bindchange="onSwiperChange">
+        <swiper-item wx:for="{{rows}}" wx:key="participationId">
+          <view class="h-full box-border px-5">
+            <leaderboard-card rank="{{item.rank}}" userId="{{item.userId}}" nickname="{{item.nickname}}"
+                              avatar="{{item.avatar}}" scoreInt="{{item.scoreInt}}" scoreDec="{{item.scoreDec}}"
+                              dims="{{item.dims}}" parts="{{item.parts}}" variants="{{item.variants}}"
+                              durationMs="{{item.durationMs}}" participationId="{{item.participationId}}"
+                              timeText="{{item.timeText}}" likeCount="{{item.likeCount}}" liked="{{item.liked}}"
+                              canListen="{{true}}"
+                              bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError"
+                              bind:listendenied="onListenDenied"
+                              bind:wordtap="onWordPlay" bind:wordlongpress="onWordLongPress" />
+          </view>
+        </swiper-item>
+      </swiper>
+    </view>
+
+    <!-- 一场都没参与过：不摆一张假卡 -->
+    <view wx:else class="w-full mt-[46rpx] px-5 box-border">
+      <view class="h-[360rpx] rounded-lg bg-page-1 flex flex-col items-center justify-center gap-3">
+        <text class="text-56rpx block">🎯</text>
+        <text class="text-30rpx text-page-on font-medium block">{{copy.noParticipations}}</text>
+      </view>
+    </view>
+
+    <!-- 我的参与状态：已参与 → 最佳战绩 -->
+    <view wx:if="{{total > 0}}" class="flex-none mt-[46rpx] px-5 flex items-center justify-center" bindtap="onStatusTap">
+      <view class="flex items-center gap-[18rpx] text-xs leading-tight text-page-on/50">
+        <ui-icon class="text-md text-page-on" name="local:checked" />
+        <text>{{myText}}</text>
+        <ui-icon class="text-xs text-page-on/50" name="mdi:chevron-right" />
+      </view>
+    </view>
+
+    <!-- 重读一次 → 回首页并锁定这一句 -->
+    <view wx:if="{{total > 0}}" class="flex-none self-stretch mx-5 mt-[46rpx] h-[92rpx] rounded-full bg-primary text-primary-on flex items-center justify-center gap-2"
+          bindtap="onChallengeTap" hover-class="active__opacity-60">
+      <ui-icon class="text-xl" name="local:mic" />
+      <text class="text-sm leading-[40rpx]">{{ctaText}}</text>
+    </view>
+  </view>
+
+  <!-- 点词块：统一的词级评分明细面板（与排行榜 / 确认页共用 word-score-sheet） -->
+  <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}"
+                    participation-id="{{wordScore.participationId}}" can-listen="{{wordScore.canListen}}"
+                    bind:close="onWordScoreClose" bind:listendenied="onListenDenied" />
+
+  <!-- ⭐ 单击词块：这一句自己录音里该词的片段提示条（同排行榜样式） -->
+  <word-speak-toast show="{{wordSpeakToast.visible}}" word="{{wordSpeakToast.word}}"
+                    playing="{{wordSpeakToast.playing}}" score="{{wordSpeakToast.score}}"
+                    tone="{{wordSpeakToast.tone}}" />
 </view>

@@ -27,6 +27,17 @@
 
 ## 在做
 
+- [ ] **B534** **我的跟读列表改成听读排行榜同款横向 swiper 参与卡**
+  （用户 2026-12-30：复刻听读排行榜的组件和排版结构，做成横向滑动）
+  · `pages/me/participations/participations.wxml` 改为整屏固定高度 + 顶部当前序号 / 左右箭头 +
+    横向 `swiper` + `leaderboard-card` 参与卡 + 底部最佳战绩状态 / 重读按钮；
+    不再用原来的纵向列表和 `score-card`。
+  · `participations.ts` 用 `leaderboardCardOf` / `leaderboardSentenceOf` / `myStandingOf`
+    把参与记录映射成排行榜同形卡片；复用 word-score-sheet / word-speak-toast 的点词与点赞交互；
+    当前句由 `backToHome` 回首页锁定，状态行进最佳战绩页。
+  **做完的标志**：我的跟读页与排行榜同款横向滑动卡片、组件复用和跳转交互正常；
+  typecheck / test / build / check:docs 通过；commit 带 `plan B534`。
+
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
