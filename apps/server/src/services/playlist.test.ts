@@ -26,6 +26,7 @@ const mk = (
     due?: number
     followeeCount?: number
     followeeNewestAt?: number
+    seen?: number
   } = {},
 ) => ({
   articleId: id,
@@ -44,6 +45,7 @@ const mk = (
   due: opts.due ?? 0,
   followeeCount: opts.followeeCount ?? 0,
   followeeNewestAt: opts.followeeNewestAt ?? 0,
+  seen: opts.seen ?? 0,
 })
 
 describe('levelFromSamples —— 能力等级由成绩推，不让用户选', () => {
@@ -119,6 +121,37 @@ describe('orderPlaylist —— 排序与确定性', () => {
   it('条目一个不丢', () => {
     const cands = Array.from({ length: 17 }, (_, i) => mk('a' + i, [i % 2 === 0 ? 'X' : 'Y']))
     expect(orderPlaylist(cands, 7, 's').length).toBe(17)
+  })
+})
+
+describe('置顶推荐 —— 全局 / 某天，只对没刷到过且没参与的人生效，只在默认范围生效', () => {
+  it('未刷到过的置顶句即使参与人数更少也排第一', () => {
+    const hot = mk('hot', ['X'], { participants: 100 })
+    const pin = mk('60748a1fa8a9fcc1', ['X'], { participants: 1 })
+    const out = orderPlaylist([hot, pin], 7, 'seed', undefined, undefined, Date.now(), [pin.articleId])
+    expect(out.map((c) => c.articleId)).toEqual([pin.articleId, 'hot'])
+  })
+
+  it('已经刷到过 / 已参与的用户不再被强制置顶', () => {
+    const hot = mk('hot', ['X'], { participants: 100 })
+    const seenPin = mk('seenPin', ['X'], { participants: 1, seen: 1 })
+    expect(orderPlaylist([hot, seenPin], 7, 'seed', undefined, undefined, Date.now(), ['seenPin']).map((c) => c.articleId))
+      .toEqual(['hot', 'seenPin'])
+    const joinedPin = mk('joinedPin', ['X'], { participants: 1, participated: 1, lastParticipatedAt: 1 })
+    expect(orderPlaylist([hot, joinedPin], 7, 'seed', undefined, undefined, Date.now(), ['joinedPin']).map((c) => c.articleId))
+      .toEqual(['hot', 'joinedPin'])
+  })
+
+  it('有分类范围时不置顶；多个置顶按传入顺序排在最前', () => {
+    const a = mk('a', ['X'], { participants: 100 })
+    const pin = mk('pin', ['X'], { participants: 1 })
+    expect(orderPlaylist([a, pin], 7, 'seed', 'X', undefined, Date.now(), ['pin']).map((c) => c.articleId))
+      .toEqual(['a', 'pin'])
+
+    const d = mk('daily', ['X'], { participants: 1 })
+    const g = mk('global', ['X'], { participants: 1 })
+    const out = orderPlaylist([a, g, d], 7, 'seed', undefined, undefined, Date.now(), ['daily', 'global'])
+    expect(out.slice(0, 2).map((c) => c.articleId)).toEqual(['daily', 'global'])
   })
 })
 
