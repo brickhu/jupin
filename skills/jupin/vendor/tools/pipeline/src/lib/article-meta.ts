@@ -2,18 +2,19 @@
  * ⭐ 一段英文或中文（可多段）→ **1–N 条朗读单元**（超 50 词先摘录/改写，再纠错 / 翻译 + 译文 + **一个难度标签** + tags）
  *    —— **流水线步骤 ③ + ⑤ 的实现**，也是管理台「批量入库」的第一步。
  *
- * ⚠️⚠️ **难度由模型直接给一个 CEFR 标签**（A1..C2，2026-12-08 用户定）：
- *    不再有"三个判据分 + 代码加权"那一层（`scores` 字段已删）。
- *    提示词里给的是**判断思路**（词汇 / 句法 / 长度 / 抽象度），不做算术。
+ * ⚠️⚠️ **难度 = 硬特征区间 + 模型区间内判断**（2026-12-30 方案 A）：
+ *    代码先用 ECDICT 词频/Oxford/考试 tag + CMU 发音 + 句法长度算硬特征和允许区间；
+ *    模型只能在区间内结合抽象度/修辞选一档，并给出可校验的 difficultyBasis；
+ *    越界或引用了正文没有的词 → 复核一次，仍不合规直接报错。用户仍只看到一个 CEFR 标签。
+ *    ⚠️ 不把硬特征/判据分写回数据（scores 已删）；不能退回「取 ECDICT 最高 tag 直接定档」
+ *    （2026-09 实测更不准）。
  *
  * ⚠️ **知识点不在这里生成**：正文确认之后，才由 `study.ts` 三步生成
  *    （定 reading 读法 → 写 pronunciation / grammar / lexis → 审校）。候选阶段的
  *    `tips` 留空串；否则「确认之后才生成」会破。
  *
- * ⚠️ 词表数据（ECDICT）**作为工具**给模型（dict_lookup），不在代码里预先算 ——
- *    见 ecdict.ts 里那段「为什么是工具而不是先算好」。
- *
- * ⚠️ 判据**只由 LLM 给** —— 「脚本先算特征再交给模型」那条路已废弃（2026-09）。
+ * ⚠️ 词表数据（ECDICT）随 skill 打包（`.cache/ecdict.json`）：难度硬特征直接读它；
+ *    dict_lookup 仍是给模型纠错/查词的工具。
  *    ⚠️ **锚点样本是必须的，别省**：实测踩过 —— 只给四档文字描述时，8 句重判有 7 句上移、
  *    5 句挤在「B2」（天花板效应）；加上每档一句参照样本才散开。
  *
@@ -40,6 +41,13 @@ import {
   unknownTagsOf,
 } from '@jushuo/shared'
 import type { ArticleLevel, ArticleTips, ArticleWordItem } from '@jushuo/shared'
+import {
+  analyzeDifficulty,
+  difficultyFactsText,
+  difficultyInRange,
+  parseDifficultyBasis,
+  type DifficultyFeatures,
+} from './difficulty-guard'
 import { buildWordInfo } from './word-info'
 import { DICT_TOOL } from './ecdict'
 import { chatJson, chatJsonWithTools } from './llm'
@@ -117,15 +125,20 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
 
 【第二件事：定难度】直接给**一个 CEFR 标签**：A1 / A2 / B1 / B2 / C1 / C2。
 ⚠️ 不要再给"三个分"（scores 字段已取消）—— 只给标签。
+⚠️⚠️ 英文段段号后都有代码算出的「硬特征 / 允许区间」；你**只能在允许区间内**选一个档位，不能越界。
+  · 硬特征来自 ECDICT 词频/Oxford/考试 tag + CMU 发音 + 词数/句法/标点，是客观事实；
+  · 区间内有多档时，再用下面四条做取舍（只用来判断，不要写成分数）：
+    ① **词汇** ② **句法** ③ **长度与停顿** ④ **抽象度与修辞**；
+  · **每段独立判断**，不要为了同批一致把不同句子拉齐，也不要让这批最难的句子决定别的句子；
+  · 更抽象、隐喻反讽、文学腔可以在区间内取较高档；直白陈述取较低档，但不能越过硬区间；
+  · 中文输入翻译出的英文正文也会由代码重算硬特征并校验；越界会被打回重判。
 
-判断时按四条想（只用来定档，不要写进 JSON）：
-  ① **词汇**：日常高频 / 大学四级 / 六级·考研 / 学术低频 / 文学古语；
-  ② **句法**：单句 / 并列 / 多层从句 / 倒装、省略、插入语；
-  ③ **长度与停顿**：一口气念得下来吗？断句点多不多？（段号后面给了字符数和词数，那是事实）
-  ④ **抽象度与修辞**：直白陈述 / 隐喻反讽 / 文学腔。
-  ⇒ 综合给一个标签；同批要**相对一致**（这批里最难的句子决定上限，别一半 A1 一半 C2 抖）。
+【难度证据】每条都必须输出 difficultyBasis：{ "words": ["..."], "syntax": "..." }。
+  · words 给 0–3 个支撑你选档的英文词/短语，**必须逐字来自你输出的 text**（大小写可不同）；没有就 []；
+  · syntax 一句话写句法/修辞依据（可空字符串）；
+  · 代码会校验 words 是否真的在正文里，引用不存在的词会被打回。
 
-参考锚点（判完回头比一眼，别当模板套）：
+参考锚点（只在允许区间内做相对比较，别当模板套；超限时以硬区间为准）：
   A1  "I like coffee." / "Don't count the days, make the days count."
   A2  "The best way to predict the future is to invent it."
   B1  日常词 + 一层从句（reliable sources / critical thinking 这种）
@@ -134,7 +147,7 @@ const SYSTEM = `你是「句拼」的英语朗读内容编辑。用户给你 N �
   C2  文学/古语/生僻词密集，或莎剧式句法（现代英语极少到这一档）
 
 ⚠️ 两个容易看走眼的方向：
-  · **词简单但极难念**（绕口令）：朗读难度可以到 B2/C1，别只看词；
+  · **词简单但极难念**（绕口令）：朗读难度可以更高，但只能在代码给的允许区间内；
   · **长词多但念起来顺**：别凭长相冲到 C2。
 
 ${tagsPromptSection()}
@@ -159,6 +172,7 @@ ${tagsPromptSection()}
   "articles": [
     { "index": 1, "text": "The only thing we have to fear is fear itself.", "translation": "我们唯一该怕的，只有恐惧本身。",
       "difficulty": "B2", "tags": ["通透"], "reject": false, "reason": "",
+      "difficultyBasis": { "words": ["fear"], "syntax": "简单句，无从句" },
       "instruction": "Calm and solemn, slight pause before 'fear itself', stress 'only'.",
       "words": [ { "w": "fear", "m": "害怕（此处作名词）" } ] }
   ]
@@ -293,6 +307,15 @@ async function condenseLongEnglish(
   return done
 }
 
+/** 主调用给的标签越界或证据不实时的复核调用：只能从硬区间里选，仍要引用原文词。 */
+const DIFFICULTY_RETRY_SYSTEM = `你是「句拼」的英语朗读内容编辑，只负责按代码算好的硬特征复核一句英文的 CEFR 朗读难度。
+规则：
+1. 只能选「允许区间」内的一个档位（A1 / A2 / B1 / B2 / C1 / C2），不得越界。
+2. 区间内再结合抽象度、修辞和朗读节奏取舍；每句独立判断，不要按批次拉齐。
+3. 只输出 JSON，不要解释：{"difficulty":"B1","difficultyBasis":{"words":["..."],"syntax":"..."}}
+4. difficultyBasis.words 必须是正文里逐字出现的 0–3 个英文词/短语（大小写可不同）；没有就 []。
+5. difficultyBasis.syntax 写主要句法/修辞依据，可空字符串。`
+
 export async function gradeArticles(input: string): Promise<ArticleCandidate[]> {
   const paragraphs = splitParagraphs(input)
   if (paragraphs.length === 0) return []
@@ -305,21 +328,29 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
   const parts = paragraphs.map((p) => splitAttribution(p))
   const condensed = await condenseLongEnglish(parts)
   const working = parts.map((p, i) => ({ ...p, text: condensed.get(i)?.text ?? p.text }))
+  /**
+   * 英文正文在送 LLM 前先算硬特征（ECDICT 缺失会在这里直接报错，不让模型无据可依）。
+   * 中文输入要等翻译后的英文 finalText 才具备硬特征，届时在下方重算并校验。
+   */
+  const featuresByIndex = new Map<number, DifficultyFeatures>()
+  for (let i = 0; i < working.length; i++) {
+    const text = working[i]!.text
+    if (!/[\u3400-\u9fff]/.test(text)) featuresByIndex.set(i, analyzeDifficulty(text))
+  }
 
   // 带上段号再交给模型 —— 回来的 index 是「对回哪一段」的唯一依据
   /**
-   * ⚠️ 段号后只附**字符数**（`text.length`，可数的事实）—— **不附档位**。
-   *    三个判据（词汇 / 发音 / 长度）**全部由模型判**；长度这一维把字符数喂进去、
-   *    由模型照提示词里的表落 L1–L6。代码只做加权算术（`difficultyFromScores`），
-   *    **不替模型定任何一维的档**。
+   * ⚠️ 段号后附字符数/词数与代码算出的硬特征摘要（含允许区间）；
+   *    模型拿这些事实在区间内判断，最终标签还要过下方的区间与证据校验。
    */
   const numbered = working
     .map((p, i) => {
       const n = p.text.length
       const words = plainWordsOf(p.text).length
+      const features = featuresByIndex.get(i)
       const meta = /[\u3400-\u9fff]/.test(p.text)
-        ? '长度 ' + n + ' 字符'
-        : '长度 ' + n + ' 字符 / ' + words + ' 词'
+        ? '长度 ' + n + ' 字符；中文输入，翻译后校验硬特征'
+        : '长度 ' + n + ' 字符 / ' + words + ' 词；' + difficultyFactsText(features!)
       return '【第 ' + (i + 1) + ' 段】（' + meta + '）' + p.text
     })
     .join('\n\n')
@@ -368,9 +399,6 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
     }
     const sourceText = p.text === p.text.replace(/[\u3400-\u9fff]/g, '') ? null : p.text
     const text = String(a.text ?? '').trim()
-    // ⭐ 判据分 → 档位：**代码算的说了算**（模型自己算加权总有几个错的）。
-    //    scores 认不出时才退回模型报的 difficulty —— 那说明这次判据没给全，
-    //    留一个「有档位没判据」的记录，总比整条丢掉强（正文校验会盯住这种）。
     // ⚠️ 生成后的 text 为空（模型抽风）就退回输入 —— 宁可缺英文，也不能丢这一条
     const corrected = text === '' ? part.text : text
     /** 模型若又把署名写回正文，这里同样拆出来（作者优先用送 LLM 前解析到的） */
@@ -383,6 +411,52 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       )
     }
     const author = p.author ?? final.author
+    /**
+     * ⭐ 难度：代码算硬特征区间；模型只能在区间内选。
+     *    · 主调用已带了区间（英文）；中文输入在主调用后才知道 finalText，所以这里统一重算；
+     *    · 标签越界、缺证据、或证据引用原文里没有的词 ⇒ 再复核一次，仍不合规就报错；
+     *    · 绝不让模型无约束的自由标签落进候选。
+     */
+    const features = featuresByIndex.get(i) ?? analyzeDifficulty(finalText)
+    const initialLabel = normalizeLevel(a.difficulty)
+    const initialBasis = parseDifficultyBasis(a.difficultyBasis, finalText)
+    const initialProblem = !initialLabel
+      ? '缺少合法难度标签'
+      : !difficultyInRange(initialLabel, features)
+        ? '标签 ' + initialLabel + ' 不在允许区间 ' + features.minLabel + '–' + features.maxLabel + ' 内'
+        : initialBasis.ok
+          ? ''
+          : initialBasis.problem || '难度证据不合规'
+    let difficulty = initialLabel
+    if (initialProblem !== '') {
+      const retry = await chatJson<{ difficulty?: unknown; difficultyBasis?: unknown }>([
+        { role: 'system', content: DIFFICULTY_RETRY_SYSTEM },
+        {
+          role: 'user',
+          content:
+            '【硬特征】' + difficultyFactsText(features) +
+            '\n【允许区间】' + features.minLabel + '–' + features.maxLabel +
+            '\n【正文】' + finalText +
+            '\n上一次结果不合规：' + initialProblem + '。请只返回 JSON。',
+        },
+      ])
+      const retryLabel = normalizeLevel(retry.difficulty)
+      const retryBasis = parseDifficultyBasis(retry.difficultyBasis, finalText)
+      const retryProblem = !retryLabel
+        ? '缺少合法难度标签'
+        : !difficultyInRange(retryLabel, features)
+          ? '标签 ' + retryLabel + ' 不在允许区间 ' + features.minLabel + '–' + features.maxLabel + ' 内'
+          : retryBasis.ok
+            ? ''
+            : retryBasis.problem || '难度证据不合规'
+      if (retryProblem !== '' || !retryLabel) {
+        throw new Error(
+          '第 ' + (i + 1) + ' 段难度判定不合规：' + (retryProblem || '无合法标签') +
+            '（' + difficultyFactsText(features) + '）',
+        )
+      }
+      difficulty = retryLabel
+    }
     /**
      * ⭐ 词表按**纠错之后**的正文算 —— 它必须和最终写进 JSON 的 text 是同一个字符串，
      *    否则下标会和评分引擎的逐词分数错位（"点这个词、看那个词的诊断"）。
@@ -420,7 +494,7 @@ export async function gradeArticles(input: string): Promise<ArticleCandidate[]> 
       condenseMode,
       // 中文输入的原句就是这条内容的权威中文译文；不允许模型二次翻译/改写。
       translation: sourceText ?? String(a.translation ?? '').trim(),
-      difficulty: normalizeLevel(a.difficulty),
+      difficulty,
       tips: '',
       words: info.words,
       links: info.links,

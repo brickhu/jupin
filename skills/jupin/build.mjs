@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = resolve(HERE, '../..')
 const DIST = join(HERE, 'dist')
+const ECDICT_SRC = join(REPO, '.cache/ecdict.json')
 const INSTALL = process.argv.includes('--install')
 const SKILL_DIR = process.env.JUPIN_SKILL_DIR
   ? resolve(process.env.JUPIN_SKILL_DIR)
@@ -33,6 +34,9 @@ async function loadEsbuild() {
 }
 
 async function buildDist() {
+  if (!existsSync(ECDICT_SRC)) {
+    throw new Error('缺少 ECDICT 索引：先在仓库根执行 pnpm content:ecdict（难度硬特征与 dict_lookup 需要）')
+  }
   rmSync(DIST, { recursive: true, force: true })
   mkdirSync(join(DIST, 'scripts/engine'), { recursive: true })
   const esbuild = await loadEsbuild()
@@ -63,6 +67,8 @@ async function buildDist() {
   cpSync(join(HERE, 'prompts'), join(DIST, 'prompts'), { recursive: true })
   cpSync(join(HERE, 'skill/scripts'), join(DIST, 'scripts'), { recursive: true })
   cpSync(join(HERE, 'assets'), join(DIST, 'scripts/assets'), { recursive: true })
+  mkdirSync(join(DIST, '.cache'), { recursive: true })
+  cpSync(ECDICT_SRC, join(DIST, '.cache/ecdict.json'))
   for (const f of ['common.sh', 'prepare.sh', 'build.sh', 'preview.sh', 'push.sh']) {
     chmodSync(join(DIST, 'scripts', f), 0o755)
   }
@@ -109,6 +115,9 @@ async function install() {
       chmodSync(dst, 0o600)
     }
   }
+  // 难度硬特征与 dict_lookup 的离线词典索引：必须随 skill 一起装进去
+  mkdirSync(join(SKILL_DIR, '.cache'), { recursive: true })
+  cpSync(join(DIST, '.cache/ecdict.json'), join(SKILL_DIR, '.cache/ecdict.json'))
   // 强制对齐兜底环境（存在才复制；首次会占约 2GB，之后沿用）
   const alignSrc = join(REPO, '.venv-align')
   const alignDst = join(SKILL_DIR, 'scripts/runtime/align-venv')

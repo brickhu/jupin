@@ -7,10 +7,18 @@ const mocks = vi.hoisted(() => ({
   chatJsonWithTools: vi.fn(),
 }))
 
+const guard = vi.hoisted(() => ({
+  analyzeDifficulty: vi.fn(),
+  difficultyFactsText: vi.fn(),
+  difficultyInRange: vi.fn(),
+  parseDifficultyBasis: vi.fn(),
+}))
+
 vi.mock('./llm', () => ({
   chatJson: mocks.chatJson,
   chatJsonWithTools: mocks.chatJsonWithTools,
 }))
+vi.mock('./difficulty-guard', () => guard)
 
 import { gradeArticles, isOverWordLimit, isVerbatimExcerpt } from './article-meta'
 
@@ -23,6 +31,7 @@ function graded(index: number, text: string) {
     text,
     translation: '译文',
     difficulty: 'B1',
+    difficultyBasis: { words: [], syntax: '' },
     tags: ['成长'],
     reject: false,
     reason: '',
@@ -36,6 +45,14 @@ describe('50 词硬上限与超限压缩', () => {
   beforeEach(() => {
     mocks.chatJson.mockReset()
     mocks.chatJsonWithTools.mockReset()
+    guard.analyzeDifficulty.mockReset()
+    guard.difficultyFactsText.mockReset()
+    guard.difficultyInRange.mockReset()
+    guard.parseDifficultyBasis.mockReset()
+    guard.analyzeDifficulty.mockReturnValue({ minLevel: 0, maxLevel: 5, minLabel: 'A1', maxLabel: 'C2' })
+    guard.difficultyFactsText.mockReturnValue('硬特征：测试')
+    guard.difficultyInRange.mockReturnValue(true)
+    guard.parseDifficultyBasis.mockReturnValue({ ok: true, basis: { words: [], syntax: '' } })
   })
 
   it('≤50 词的英文只纠错，不调用压缩模型', async () => {
@@ -60,6 +77,8 @@ describe('50 词硬上限与超限压缩', () => {
     const gradeCall = mocks.chatJsonWithTools.mock.calls[0]![0] as Array<{ content: string }>
     expect(gradeCall[1]!.content).toContain(EXCERPT)
     expect(gradeCall[1]!.content).not.toContain('This extra explanation')
+    expect(gradeCall[1]!.content).toContain('硬特征：测试')
+    expect(gradeCall[0]!.content).toContain('difficultyBasis')
 
     expect(out[0]!.text).toBe(EXCERPT)
     expect(plainWordsOf(out[0]!.text).length).toBeLessThanOrEqual(MAX_ARTICLE_WORDS)
@@ -93,6 +112,41 @@ describe('50 词硬上限与超限压缩', () => {
     const tooLong = 'word '.repeat(MAX_ARTICLE_WORDS + 1).trim()
     mocks.chatJsonWithTools.mockResolvedValue({ articles: [graded(1, tooLong)] })
     await expect(gradeArticles('Short input.')).rejects.toThrow(/50 词上限/)
+  })
+
+  it('难度标签越界会复核；复核仍不合规直接报错', async () => {
+    mocks.chatJsonWithTools.mockResolvedValue({ articles: [graded(1, 'Short and sweet.')] })
+    guard.difficultyInRange.mockReturnValueOnce(false).mockReturnValueOnce(true)
+    mocks.chatJson.mockResolvedValue({
+      difficulty: 'B1',
+      difficultyBasis: { words: [], syntax: '' },
+    })
+    const out = await gradeArticles('Short and sweet.')
+    expect(mocks.chatJson).toHaveBeenCalledTimes(1)
+    expect(out[0]!.difficulty).toBe('B1')
+
+    guard.difficultyInRange.mockReturnValue(false)
+    mocks.chatJson.mockResolvedValue({
+      difficulty: 'C2',
+      difficultyBasis: { words: [], syntax: '' },
+    })
+    await expect(gradeArticles('Short and sweet.')).rejects.toThrow(/难度判定不合规/)
+  })
+
+  it('难度证据引用了不存在的词也会触发复核', async () => {
+    mocks.chatJsonWithTools.mockResolvedValue({ articles: [graded(1, 'Short and sweet.')] })
+    guard.parseDifficultyBasis.mockReturnValueOnce({
+      ok: false,
+      basis: { words: [], syntax: '' },
+      problem: '引用了正文里不存在的词：assumption',
+    })
+    mocks.chatJson.mockResolvedValue({
+      difficulty: 'B1',
+      difficultyBasis: { words: [], syntax: '' },
+    })
+    const out = await gradeArticles('Short and sweet.')
+    expect(mocks.chatJson).toHaveBeenCalledTimes(1)
+    expect(out[0]!.difficulty).toBe('B1')
   })
 })
 

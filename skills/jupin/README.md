@@ -19,6 +19,12 @@ skills/jupin/
 
 ## 构建 / 安装
 
+构建前先在仓库根生成 ECDICT 索引（难度硬特征与 `dict_lookup` 都用它）：
+
+```bash
+pnpm content:ecdict
+```
+
 ```bash
 cd skills/jupin
 node build.mjs              # 只构建到 skills/jupin/dist/
@@ -29,6 +35,7 @@ node build.mjs --install    # 构建并安装到 ~/.agents/skills/jupin/
 
 - 把 `vendor/` 中的管线、shared 和 npm 依赖打包为 `scripts/engine/jupin.mjs`（单文件 ESM，无仓库 import）。
 - 复制脚本、`assets/`、`prompts/` 和 `SKILL.md`。
+- 把仓库根的 `.cache/ecdict.json` 复制进 `dist/.cache/` 与安装后的 `.cache/ecdict.json`（缺失时构建直接失败）。
 - 把仓库四份 `.env*` 复制到 `env/`（权限 600）。
 - 复制强制对齐环境与模型到 `scripts/runtime/`（首次，约 2GB；已存在则沿用）。
 
