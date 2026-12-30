@@ -27,7 +27,7 @@ describe('分类浏览 · 3 列网格', () => {
   it('⭐⭐ 点分类直接在首页刷新该分类推荐，不再跳标签浏览二级页', () => {
     expect(PAGE).not.toContain('ROUTES.tag')
     expect(PAGE).not.toContain('onTagPick')
-    expect(PAGE).toMatch(/categorySheetVisible: false,\s*category: tag,\s*navTitle: tag \|\| BRAND\.name/)
+    expect(PAGE).toContain('this.setData({ categorySheetVisible: false })')
     expect(PAGE).toContain('this.data.scratch.controller?.setCategory(tag)')
   })
 
@@ -39,6 +39,7 @@ describe('分类浏览 · 3 列网格', () => {
     expect(body).toContain('tag = next')
     expect(body).toContain('resetFeed()')
     expect(body).toContain('void fetchFirstPage()')
+    expect(body).toContain('setProps({ category: next, navTitle: titleOf()')
     expect(CONTROLLER).toContain('...(tag ? { tag } : {})')
   })
 })

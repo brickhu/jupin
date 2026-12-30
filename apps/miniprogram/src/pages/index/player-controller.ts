@@ -295,6 +295,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let tag = ''
   let lockedId = ''
   let latestId = ''
+  /** 首屏请求序号：切分类 / 空分类回退 / 重试时，只认最后一次请求的回包 */
+  let firstPageSeq = 0
   /**
    * ⭐ **这一轮列表的第 1 条**（用户 2026-12-08：双击顶栏要回到"本次刷屏开始的那一句"）。
    * ⚠️ 不是 `latestId`（那是"最近上线的句子"）—— 两者在翻页/换列表后会完全不同。
@@ -550,6 +552,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     cardsLoaded = false
     skipFails = 0
     loadSeq++
+    firstPageSeq++
     loading = false
   }
 
@@ -585,6 +588,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
 
   /** 第一次真正拉播放列表（用当前 seed） */
   async function fetchFirstPage(): Promise<void> {
+    const seq = ++firstPageSeq
     try {
       const page = await fetchPlaylist({
         seed,
@@ -592,6 +596,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         ...(tag ? { tag } : {}),
         ...(lockedId ? { lockId: lockedId } : {}),
       })
+      if (destroyed || seq !== firstPageSeq) return
       cursor = page.cursor
       nextCursor = page.nextCursor
       poolTotal = page.total
@@ -599,6 +604,16 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       const batch = appendCards(page.items, { force: true })
       if (!latestId) latestId = batch.firstId || cards[0]?.articleId || ''
       if (cards.length === 0) {
+        /**
+         * ⭐ 分类没有句子（用户 2026-12-30 定）：不画空页，直接清掉分类回「全部」推荐，
+         *    并提示「<分类>这个类别没有句子」。
+         */
+        if (tag) {
+          const emptyTag = tag
+          host.toast(emptyTag + COPY.messages.pages.indexPlayerController.emptyCategorySuffix)
+          setCategory('')
+          return
+        }
         setProps({ feedError: COPY.messages.common.noSentencesYet, feedDetail: '' })
         return
       }
@@ -608,6 +623,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
       /** ⭐ 首屏后先补一页，让用户第一次往下滑时下一屏已经就绪 */
       prefetchFirst()
     } catch (err) {
+      if (destroyed || seq !== firstPageSeq) return
       setProps({
         feedError: COPY.messages.pages.indexPlayerController.fetchFirstPageFeedError,
         feedDetail: (err as Error).message || COPY.messages.common.serverDisconnected,
@@ -1861,7 +1877,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     lockedId = ''
     seed = newSeed()
     resetFeed()
-    setProps({ feedError: '', feedDetail: '' })
+    setProps({ category: next, navTitle: titleOf(), feedError: '', feedDetail: '' })
     setState('loading')
     void fetchFirstPage()
   }

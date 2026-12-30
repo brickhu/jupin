@@ -1027,6 +1027,7 @@ export const COPY = {
         bounceEndFeedDetail: '等运营上几句，或者先去句库看看',
         confirmCheck: '没有可确认的成绩',
         confirmCheck2: '更新战绩失败',
+        emptyCategorySuffix: '这个类别没有句子',
         feed: '这一句加载失败',
         feed2: '句子加载失败',
         feedFeedDetail: '网络不太好，点重试再拉一次',

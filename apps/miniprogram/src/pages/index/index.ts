@@ -994,11 +994,7 @@ Page({
    */
   onPickCategory(e: WechatMiniprogram.CustomEvent<{ tag?: string }>) {
     const tag = String(e.detail?.tag ?? '')
-    this.setData({
-      categorySheetVisible: false,
-      category: tag,
-      navTitle: tag || BRAND.name,
-    })
+    this.setData({ categorySheetVisible: false })
     this.data.scratch.controller?.setCategory(tag)
   },
 
