@@ -1857,7 +1857,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   // ── 分类 / 锁定 / 回最新 / 分享 ────────────────────────────
   function setCategory(nextTag: string): void {
     const next = String(nextTag || '')
-    if (next === tag && !lockedId) return
     tag = next
     lockedId = ''
     seed = newSeed()

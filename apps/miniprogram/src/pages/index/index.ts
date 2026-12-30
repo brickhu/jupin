@@ -986,57 +986,20 @@ Page({
   },
 
   /**
-   * ⭐⭐ 分类面板：**点一个标签 = 打开标签浏览的二级页**（用户 2026-12-07 定）。
+   * ⭐⭐ 分类面板：**点一个标签 = 关面板并原地把首页队列重置为该分类的推荐流**
+   *（用户 2026-12-30 定）。
    *
-   * ⚠️ 不再在原地切换首页 feed：首页的 feed 是"刷句子"的主流程，
-   *    切分类会把它清空重来；而"看看这个标签下有哪些句子"是一次离开再回来的浏览。
-   * ⇒ 点标签只做两件事：关面板、`navigateTo(pages/tag?tag=…)`。
-   *
-   * ⚠️ 打开它**不能用 go()**：选中的句子要经 EventChannel 回传（pick），
-   *    go() 没有 `events` 这层入口（与口语测评结果页同一条理由）。
-   *
-   * ⚠️「全部」不是标签（没有可浏览的二级页）⇒ 仍然是"回推荐流"：
-   *    把首页 feed 恢复成不限标签的那一版。
+   * ⚠️ 不再跳标签浏览二级页：推荐排序与未筛选时完全一致，只是候选限在该分类。
+   * ⚠️「全部」= 空标签：把首页 feed 恢复成不限标签的推荐流。
    */
   onPickCategory(e: WechatMiniprogram.CustomEvent<{ tag?: string }>) {
     const tag = String(e.detail?.tag ?? '')
-    this.setData({ categorySheetVisible: false })
-    if (!tag) {
-      if (this.data.category === '') return
-      this.setData({ category: '', navTitle: BRAND.name })
-      this.data.scratch.controller?.setCategory('')
-      return
-    }
-    wx.navigateTo({
-      url: ROUTES.tag.url + '?tag=' + encodeURIComponent(tag),
-      /**
-       * ⭐ 通道 ①：把 tag 递给二级页（URL 已经带了，这里是"官方通道"的兜底/权威来源）。
-       * ⚠️ 二级页在 onLoad 里注册 `tag` 监听，而 success 回调晚于它 —— 不会漏。
-       */
-      success: (res) => {
-        res.eventChannel.emit('tag', { tag })
-      },
-      /** ⭐ 通道 ②：二级页点了一条句子 ⇒ 首页定位到那一句（并限定后续列表在这个标签） */
-      events: {
-        pick: (data: unknown) => {
-          const articleId = String((data as { articleId?: string } | undefined)?.articleId ?? '')
-          if (articleId) this.onTagPick(tag, articleId)
-        },
-      },
-      fail: () => wx.showToast({ title: COPY.messages.pages.index.failTitle, icon: 'none' }),
+    this.setData({
+      categorySheetVisible: false,
+      category: tag,
+      navTitle: tag || BRAND.name,
     })
-  },
-
-  /**
-   * ⭐ 从标签浏览页选中一句 ⇒ 返回首页并**定位到这一句**（用户 2026-12-07）。
-   *
-   * ⚠️⚠️ 首页的列表**永远是通用的动态 playlist**（每次生成/追加），
-   *    与标签无关 —— 这里**只做定位**，不把分类锁到该 tag。
-   *    两种情况只是同一个播放列表流："带句子 id 进入"（首屏停在该句）与
-   *    "不带句子 id 进入"（从列表开头开始），区别仅此而已。
-   */
-  onTagPick(_tag: string, articleId: string) {
-    this.data.scratch.controller?.locate(articleId)
+    this.data.scratch.controller?.setCategory(tag)
   },
 
   // ── 能量环动画 ──────────────────────────────────────────────

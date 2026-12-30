@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const WXML = readFileSync(new URL('../../components/category-sheet/category-sheet.wxml', import.meta.url), 'utf-8')
+const PAGE = readFileSync(new URL('./index.ts', import.meta.url), 'utf-8')
+const CONTROLLER = readFileSync(new URL('./player-controller.ts', import.meta.url), 'utf-8')
 
 describe('分类浏览 · 3 列网格', () => {
   it('⭐ flex 三列，不靠手算固定宽度', () => {
@@ -20,5 +22,23 @@ describe('分类浏览 · 3 列网格', () => {
   it('⭐ 分类格子与搜索框底色都是 page-2', () => {
     expect(WXML).toMatch(/class="[^"]*\bbg-page-2\b[^"]*"[^>]*data-tag=/)
     expect(WXML).toMatch(/class="[^"]*bg-page-2[^"]*"[^>]*bindtap="onSearch"/)
+  })
+
+  it('⭐⭐ 点分类直接在首页刷新该分类推荐，不再跳标签浏览二级页', () => {
+    expect(PAGE).not.toContain('ROUTES.tag')
+    expect(PAGE).not.toContain('onTagPick')
+    expect(PAGE).toMatch(/categorySheetVisible: false,\s*category: tag,\s*navTitle: tag \|\| BRAND\.name/)
+    expect(PAGE).toContain('this.data.scratch.controller?.setCategory(tag)')
+  })
+
+  it('⭐⭐ 切换分类会清空队列并按 tag 重新拉推荐，排序仍由服务端同一套管线决定', () => {
+    const body = CONTROLLER.slice(
+      CONTROLLER.indexOf('function setCategory('),
+      CONTROLLER.indexOf('async function loadLocked('),
+    )
+    expect(body).toContain('tag = next')
+    expect(body).toContain('resetFeed()')
+    expect(body).toContain('void fetchFirstPage()')
+    expect(CONTROLLER).toContain('...(tag ? { tag } : {})')
   })
 })
