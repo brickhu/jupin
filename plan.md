@@ -27,13 +27,6 @@
 
 ## 在做
 
-- [ ] **B548** **微信同声传译插件从 0.3.5 升级到 0.3.10**
-  （用户 2026-12-30：开发版提示 WechatSI 有新版本，要求确认并更新）
-  · `apps/miniprogram/src/app.json` 的 `plugins.WechatSI.version` 改为官方最新 `0.3.10`
-    （2026-08-20 发布，修复网络耗时过久问题；provider 不变 `wx069ba97219f66d99`）。
-  **做完的标志**：app.json 与构建产物均为 0.3.10；typecheck / test / build 通过；
-  commit 带 `plan B548`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4339,6 +4332,13 @@
   · `sentenceIndex.studyAdvice` 文案改为「知识点」，清理不再使用的 vocabulary / stress 摘要素文案。
   **做完的标志**：金句详情无词汇表入口与内容；新句知识点标题显示「知识点」；旧句兼容内容仍在；
   单测 / typecheck / build / check:docs 通过；commit 带 `plan B547`。
+
+- [x] **B548** **微信同声传译插件从 0.3.5 升级到 0.3.10**
+  （用户 2026-12-30：开发版提示 WechatSI 有新版本，要求确认并更新）
+  · `apps/miniprogram/src/app.json` 的 `plugins.WechatSI.version` 改为官方最新 `0.3.10`
+    （2026-08-20 发布，修复网络耗时过久问题；provider 不变 `wx069ba97219f66d99`）。
+  **做完的标志**：app.json 与构建产物均为 0.3.10；typecheck / test / build 通过；
+  commit 带 `plan B548`。
 
 - [x] **B548** **tips 编号建议逐条换行**
   · 用户 2026-12-30：生成句子 `tips` 时，`1.`、`2.` 这些编号建议之间增加换行符。
