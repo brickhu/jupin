@@ -1646,7 +1646,7 @@ export const NotificationLinkSchema = z
   })
   .openapi('NotificationLink')
 
-/** 通知中心的一条：所有 kind（like / follow / read / energy）共用这一种形状 */
+/** 通知中心的一条：所有 kind（like / follow / read / overtake / energy）共用这一种形状 */
 export const NotificationItemSchema = z
   .object({
     id: z.number().int(),

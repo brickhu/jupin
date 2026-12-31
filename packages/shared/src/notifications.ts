@@ -12,6 +12,8 @@
  *    （只是不再写新通知，已经写下的历史仍照常展示）。
  * ⚠️ `target` 是端侧认识的目标**类型**，`profile` 永远指通知的 actor；`article` / `leaderboard`
  *    由关联的 articleId 定位。`quote` 决定列表是否下发 `articleText`（不改变落库的 articleId）。
+ * ⚠️ `actionText` 可带 `{rank}` 占位：写入时把事件发生那一刻的收件人名次
+ *    （`rank_snapshot`）快照进来，列表接口按快照渲染；普通文案不受影响。
  * ⚠️ `dedupe` 决定唯一键里的 `target_key`：none → ''（按 actor 去重）；article → articleId；
  *    participation → participationId；custom → 调用方传入的业务 key（如补发能量的 requestId）。
  *    它和 `enabled` 一样只在这里配置，服务端不再按 kind 写分支。
@@ -30,7 +32,7 @@ export type NotificationDedupe = 'none' | 'article' | 'participation' | 'custom'
 export interface NotificationTypeDefinition {
   /** 稳定 kind（落库，接口的 `kind` 字段） */
   readonly kind: string
-  /** 端侧主文案后缀：接在昵称后面（保留前导空格：`小A 赞了你的朗读`） */
+  /** 端侧主文案后缀：接在昵称后面（保留前导空格：`小A 赞了你的朗读`）；可含 `{rank}` 占位 */
   readonly actionText: string
   /** 点击去哪：`profile` = 发出者主页；`article` = 句子详情；`leaderboard` = 本句排行榜；`home` = 首页并锁定到本句 */
   readonly target: NotificationTargetType
@@ -45,10 +47,11 @@ export interface NotificationTypeDefinition {
 }
 
 /**
- * ⭐ **唯一配置源**。当前三类的行为：
+ * ⭐ **唯一配置源**。当前各类的行为：
  *   · like   别人赞了你的参与 → 句子排行榜；展示原文；按参与记录去重
  *   · follow 别人关注了你     → 对方主页；不展示原文；按 actor 去重
  *   · read   关注的人读完新句 → 首页并锁定到该句；展示原文；按句子去重
+ *   · overtake 确认成绩顶掉某名次 → 该句详情；展示原文；按导致反超的提交去重；文案带名次快照
  *   · energy 看广告补发到账   → 能量页；系统通知（无头像 / 昵称）；按 requestId 去重
  */
 export const NOTIFICATION_TYPES = [
@@ -76,6 +79,15 @@ export const NOTIFICATION_TYPES = [
     target: 'home',
     quote: true,
     dedupe: 'article',
+    enabled: true,
+    system: false,
+  },
+  {
+    kind: 'overtake',
+    actionText: ' 超越了你的朗读，你目前位列第{rank}名',
+    target: 'article',
+    quote: true,
+    dedupe: 'custom',
     enabled: true,
     system: false,
   },
@@ -109,4 +121,19 @@ const BY_KIND: ReadonlyMap<string, NotificationType> = new Map(
 /** 按 kind 取配置；不认识的 kind（旧数据 / 拼错）返回 undefined */
 export function notificationTypeOf(kind: string): NotificationType | undefined {
   return BY_KIND.get(kind)
+}
+
+/** 文案里可被事件快照替换的名次占位符（例如 `你目前位列第{rank}名`） */
+export const NOTIFICATION_RANK_PLACEHOLDER = '{rank}'
+
+/**
+ * 按目录解析一条通知的主文案。
+ * `rank` 只在目录文案含 `{rank}` 时使用；其余类型的模板原样返回。
+ */
+export function notificationActionTextOf(
+  def: NotificationTypeDefinition,
+  rank?: number | null,
+): string {
+  if (!def.actionText.includes(NOTIFICATION_RANK_PLACEHOLDER)) return def.actionText
+  return def.actionText.replace(NOTIFICATION_RANK_PLACEHOLDER, String(rank ?? ''))
 }

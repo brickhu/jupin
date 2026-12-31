@@ -11,12 +11,14 @@ const INDEX = read('../index.ts')
 const LIKES = read('../services/participation-likes.ts')
 const FOLLOWS = read('../services/follows.ts')
 const VIEWS = read('../services/article-views.ts')
+const CONFIRM = read('../services/confirm.ts')
+const LEADERBOARD = read('../services/leaderboard.ts')
 const OPENAPI_SCHEMAS = read('../openapi/schemas.ts')
 
 /**
  * ⭐ 站内通知（prd §7.13，2026-12-27）：
  *   点赞 → 参与记录主人；新关注 → 被关注者；首次读完 → 当时的粉丝。
- *   三种通知幂等去重、排除自己、只给收件人自己看。
+ *   每类通知幂等去重、排除自己、只给收件人自己看。
  *
  * ⭐ 可扩展 / 可配置（B457）：类型（文案 / 去向 / 是否带原文 / 去重 / 开关）只在 shared 的
  *   NOTIFICATION_TYPES 目录里；服务端只有统一写入口 dispatchNotification，列表按目录解析展示元数据。
@@ -53,7 +55,7 @@ describe('通知中心 API', () => {
 describe('通知表与幂等去重', () => {
   it('notifications 表：通用定位列 + read_at + created_at（加类型不迁表）', () => {
     expect(SCHEMA).toContain("mysqlTable('notifications'")
-    for (const col of ['recipientId', 'actorId', 'kind', 'targetKey', 'articleId', 'participationId', 'readAt', 'createdAt']) {
+    for (const col of ['recipientId', 'actorId', 'kind', 'targetKey', 'articleId', 'participationId', 'rankSnapshot', 'readAt', 'createdAt']) {
       expect(SCHEMA).toContain(col + ':')
     }
     expect(MIGRATION).toContain('CREATE TABLE `notifications`')
@@ -127,7 +129,7 @@ describe('统一写入口 dispatchNotification（可扩展的核心）', () => {
 
   it('列表的文案 / 去向 / 原文完全按目录解析，不按 kind 分支', () => {
     expect(SERVICE).toContain('const def = notificationTypeOf(r.kind)')
-    expect(SERVICE).toContain('actionText: def.actionText,')
+    expect(SERVICE).toContain('actionText: notificationActionTextOf(def, r.rankSnapshot),')
     expect(SERVICE).toContain('type: def.target,')
     expect(SERVICE).toContain('articleText: def.quote ? (r.articleText ?? null) : null,')
     expect(SERVICE).not.toContain("' 赞了你的朗读'")
@@ -149,7 +151,7 @@ describe('接口契约跟随目录', () => {
   })
 })
 
-describe('三类触发点（只传受众和上下文，不再各自拼文案 / 去重）', () => {
+describe('触发点（只传受众和上下文，不再各自拼文案 / 去重）', () => {
   it('点赞 → 参与记录主人；点赞行与通知同一事务', () => {
     expect(LIKES).toContain("import { dispatchNotification } from './notifications'")
     expect(LIKES).toContain('userId: participations.userId, articleId: participations.articleId')
@@ -181,5 +183,30 @@ describe('三类触发点（只传受众和上下文，不再各自拼文案 / �
     /** 粉丝从关注关系表现查，不落缓存 */
     expect(SERVICE).toContain('from(userFollows)')
     expect(SERVICE).toContain('eq(userFollows.followeeId, userId)')
+  })
+
+  it('反超通知：确认让本人名次变好时，取新名次后一位（被顶掉者）发 overtake', () => {
+    expect(CONFIRM).toContain("import { dispatchNotification } from './notifications'")
+    expect(CONFIRM).toContain("from './leaderboard'")
+    expect(CONFIRM).toContain('getParticipationAtRank')
+    /** 名次快照：确认前后各取一次，新名次比旧名次好才算反超（首次上榜按 0 处理） */
+    expect(CONFIRM).toContain('const rankBefore = await getRank(row.articleId, userId, tx)')
+    expect(CONFIRM).toContain('const rankAfter = await getRank(row.articleId, userId, tx)')
+    expect(CONFIRM).toContain(
+      'const improved = rankAfter.rank > 0 && (rankBefore.rank === 0 || rankAfter.rank < rankBefore.rank)',
+    )
+    /** 只通知新名次 +1 的那一位，不群发所有被越过的人 */
+    expect(CONFIRM).toContain('getParticipationAtRank(row.articleId, rankAfter.rank + 1, tx)')
+    expect(CONFIRM).toContain("kind: 'overtake'")
+    expect(CONFIRM).toContain('recipientIds: [overtaken.userId]')
+    expect(CONFIRM).toContain('targetKey: submissionId')
+    expect(CONFIRM).toContain('rank: rankAfter.rank + 1')
+    expect(CONFIRM).toContain('tx,')
+    /** 名次读取与榜单排序同一三键全序 */
+    expect(LEADERBOARD).toContain('export async function getParticipationAtRank(')
+    expect(LEADERBOARD).toContain('desc(participations.bestScore)')
+    expect(LEADERBOARD).toContain('asc(participations.reachedAt)')
+    expect(LEADERBOARD).toContain('asc(participations.userId)')
+    expect(LEADERBOARD).toContain('.offset(rank - 1)')
   })
 })

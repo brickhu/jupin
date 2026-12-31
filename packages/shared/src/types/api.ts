@@ -1663,7 +1663,7 @@ export interface NotificationActor {
 /**
  * 通知的点击去向 —— 端侧只按 `type` 拼路由，不按 `kind` 写分支。
  * `profile` 去通知发出者的主页（用户就是 actor）；`article` 去句子详情；
- * `leaderboard` 去本句排行榜；`home` 回首页并锁定到该句。
+ * `leaderboard` 去本句排行榜；`home` 回首页并锁定到该句；`energy` 去能量页。
  * `articleId` 只有 article / leaderboard / home 有。
  */
 export interface NotificationLink {
@@ -1674,11 +1674,12 @@ export interface NotificationLink {
 /** ⭐ 通知中心的一条（`GET /api/user/notifications`） */
 export interface NotificationItem {
   id: number
-  /** 类型 key，来自 shared 的 `NOTIFICATION_TYPES` 目录（当前 like / follow / read） */
+  /** 类型 key，来自 shared 的 `NOTIFICATION_TYPES` 目录（当前 like / follow / read / overtake / energy） */
   kind: NotificationKind
   /**
    * 主文案后缀（服务端按目录解析，端侧只拼在昵称后）。
    * 端侧**不自带**一份文案映射：新增类型不用发版，只要用通用字段渲染。
+   * 含动态名次的类型（如 `overtake`）已由服务端按事件时快照填好。
    */
   actionText: string
   /** 点击去向（服务端按目录解析） */

@@ -277,7 +277,7 @@ export const COPY = {
       markAllRead: '全部已读',
       noNotifications: '还没有通知',
       notifications: '通知',
-      notificationsEmptyHint: '别人给你点赞或关注你、你关注的人读了新句子时，会出现在这里',
+      notificationsEmptyHint: `别人给你点赞或关注你、你关注的人读了新句子、你的${TERMS.readAloud}被超越时，会出现在这里`,
       processing: '处理中…',
       retry: '重试',
       unreadSuffix: '条未读',

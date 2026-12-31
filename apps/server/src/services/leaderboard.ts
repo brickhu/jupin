@@ -191,6 +191,31 @@ export async function getRank(
 }
 
 /**
+ * 取某一句话第 `rank` 名（1 起）的参与者 —— 与上面的全序逐列一致。
+ * ⚠️ 只看已确认的参与（`confirmedParticipation`）；名次越界返回 null。
+ * 反超通知用它取「被顶掉新名次的那个人」（新名次 + 1）。
+ */
+export async function getParticipationAtRank(
+  articleId: string,
+  rank: number,
+  database: Executor = db,
+): Promise<{ userId: number } | null> {
+  if (!Number.isInteger(rank) || rank < 1) return null
+  const [row] = await database
+    .select({ userId: participations.userId })
+    .from(participations)
+    .where(and(confirmedParticipation, eq(participations.articleId, articleId)))
+    .orderBy(
+      desc(participations.bestScore),
+      asc(participations.reachedAt),
+      asc(participations.userId),
+    )
+    .limit(1)
+    .offset(rank - 1)
+  return row ?? null
+}
+
+/**
  * ⭐ 榜单行的形状**只定义在 shared/types/api.ts 一处**（它是接口契约，客户端也用它）。
  * ⚠️ 这里原来另抄了一份 interface —— 加一个字段就得改两处，而漏掉的那份
  *    会让 TS 在路由赋值时报错（这次加头像就是这么发现的）。改成复用。

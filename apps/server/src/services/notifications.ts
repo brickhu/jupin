@@ -25,6 +25,8 @@ import { and, count, desc, eq, inArray, isNull, lt } from 'drizzle-orm'
 
 import {
   NOTIFICATION_KINDS,
+  NOTIFICATION_RANK_PLACEHOLDER,
+  notificationActionTextOf,
   notificationTypeOf,
   type NotificationItem,
   type NotificationKind,
@@ -55,6 +57,8 @@ export interface DispatchNotificationInput {
   participationId?: string | null
   /** dedupe=custom 时必填：调用方给的业务去重 key（如能量补发的 requestId） */
   targetKey?: string | null
+  /** 目录 actionText 含 `{rank}` 时必填：事件发生那一刻**收件人**的名次快照 */
+  rank?: number | null
   /** 和业务写入放同一个事务时传入（默认用 db） */
   tx?: Executor
 }
@@ -109,6 +113,10 @@ export async function dispatchNotification(input: DispatchNotificationInput): Pr
   if (def.dedupe === 'custom' && !customKey) {
     throw new Error(`通知 ${def.kind} 缺 targetKey（dedupe=custom）`)
   }
+  const needsRank = def.actionText.includes(NOTIFICATION_RANK_PLACEHOLDER)
+  if (needsRank && (!Number.isInteger(input.rank) || (input.rank ?? 0) <= 0)) {
+    throw new Error(`通知 ${def.kind} 缺 rank（actionText 含 ${NOTIFICATION_RANK_PLACEHOLDER}）`)
+  }
 
   const targetKey =
     def.dedupe === 'article'
@@ -130,6 +138,7 @@ export async function dispatchNotification(input: DispatchNotificationInput): Pr
     targetKey,
     articleId,
     participationId,
+    rankSnapshot: needsRank ? input.rank! : null,
   }))
   for (let i = 0; i < rows.length; i += NOTIFY_BATCH) {
     await tx.insert(notifications).ignore().values(rows.slice(i, i + NOTIFY_BATCH))
@@ -191,7 +200,8 @@ export async function countUnreadNotificationsOf(
  *   · 同时带回未读数（页面头部与用户面板入口共用这一份权威值）。
  *
  * ⚠️ 列表的展示元数据全部按**目录**解析：
- *    `actionText` = 目录的文案；`link` = 目录的 target；`articleText` 只有 quote=true 才下发。
+ *    `actionText` = 目录的文案（`{rank}` 用该行名次快照填充）；`link` = 目录的 target；
+ *    `articleText` 只有 quote=true 才下发。
  *    端侧不按 kind 写文案 / 跳转 ⇒ 以后加类型不用改列表接口或端侧视图。
  * ⚠️ actor 用 INNER JOIN：通知的发出者总有 users 行（FK）；句子用 LEFT JOIN：
  *    句子被删 / 下架不能让通知从列表里消失（原文仍在 articles.text）。
@@ -218,6 +228,7 @@ export async function listNotifications(
       articleId: notifications.articleId,
       articleText: articles.text,
       participationId: notifications.participationId,
+      rankSnapshot: notifications.rankSnapshot,
       createdAt: notifications.createdAt,
       readAt: notifications.readAt,
     })
@@ -238,7 +249,7 @@ export async function listNotifications(
     items.push({
       id: r.id,
       kind: def.kind,
-      actionText: def.actionText,
+      actionText: notificationActionTextOf(def, r.rankSnapshot),
       link: {
         type: def.target,
         articleId: def.target === 'profile' ? null : (r.articleId ?? null),

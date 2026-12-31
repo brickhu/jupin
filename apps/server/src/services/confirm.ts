@@ -5,7 +5,8 @@ import { db } from '../db'
 import { participations, submissions, users } from '../db/schema'
 import { claimCookiesIn, readCookies } from './cookies'
 import { applyConfirmation, recordConfirmationStats, syncParticipation } from './participations'
-import { getBestExcluding, getRank } from './leaderboard'
+import { getBestExcluding, getParticipationAtRank, getRank } from './leaderboard'
+import { dispatchNotification } from './notifications'
 import { readPoints } from './points'
 import { countedAsRecord } from './record-rule'
 import { settleIn } from './settle'
@@ -206,6 +207,7 @@ export async function confirmSubmission(
       }
 
       // 参与记录的派生列（唯一写入方）；它在同一事务里读取刚写入的 confirmed_at。
+      const rankBefore = await getRank(row.articleId, userId, tx)
       await syncParticipation(userId, row.articleId, tx)
 
       await applyConfirmation(
@@ -228,6 +230,30 @@ export async function confirmSubmission(
       })
 
       await refreshUserLevel(userId, tx)
+
+      /**
+       * ⭐ 反超通知（prd §7.13 `overtake`）：本次确认让本人名次变好时，
+       *    通知被顶掉新名次的那一个人（他此刻正好排在新名次的后面一位）。
+       * ⚠️ 只发给新名次 + 1 的那一位，不群发所有被越过的人；分数更低 / 名次不变不发。
+       * ⚠️ `targetKey = submissionId`：每次新的反超（新的确认提交）都能再通知；
+       *    同一提交的重复确认 / 恢复被唯一键幂等挡住。
+       */
+      const rankAfter = await getRank(row.articleId, userId, tx)
+      const improved = rankAfter.rank > 0 && (rankBefore.rank === 0 || rankAfter.rank < rankBefore.rank)
+      if (improved) {
+        const overtaken = await getParticipationAtRank(row.articleId, rankAfter.rank + 1, tx)
+        if (overtaken && overtaken.userId !== userId) {
+          await dispatchNotification({
+            kind: 'overtake',
+            actorId: userId,
+            recipientIds: [overtaken.userId],
+            articleId: row.articleId,
+            targetKey: submissionId,
+            rank: rankAfter.rank + 1,
+            tx,
+          })
+        }
+      }
     }
 
     // ⑨ 返回事务内读到的权威结果（提交后再写回响应）

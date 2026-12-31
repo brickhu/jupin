@@ -1,0 +1,1 @@
+ALTER TABLE `notifications` ADD `rank_snapshot` int;

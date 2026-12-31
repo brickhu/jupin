@@ -67,6 +67,23 @@ describe('通知行视图', () => {
     expect(row.homeArticleId).toBe('abc123')
   })
 
+  it('被反超：服务端已填好名次文案 + 原文 → 该句详情', () => {
+    const row = notificationRowOf(
+      itemOf({
+        kind: 'overtake',
+        actionText: ' 超越了你的朗读，你目前位列第3名',
+        link: { type: 'article', articleId: 'abc123' },
+        participationId: null,
+      }),
+    )
+    expect(row.actorName).toBe('小A')
+    expect(row.actionText).toBe(' 超越了你的朗读，你目前位列第3名')
+    expect(row.quoteText).toBe('The world is like a mirror.')
+    expect(row.url).toBe('/pages/sentence/index?articleId=abc123')
+    expect(row.homeArticleId).toBe('')
+    expect(row.read).toBe(false)
+  })
+
   it('⭐ 不按 kind 硬编码：换文案 / 换 link 类型后行视图跟着服务端元数据走', () => {
     /** 用现有 kind 验证视图不读 ACTION_TEXT；新增类型（用既有 target）无需改这里 */
     const custom = notificationRowOf(

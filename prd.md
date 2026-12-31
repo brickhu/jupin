@@ -1476,6 +1476,10 @@ difficulty 为空或无法识别时按 A1=0.55
   - **被赞 `like`**：别人给你的**已确认参与**点了赞 → 点击去这一句的排行榜；
   - **新关注 `follow`**：别人关注了你 → 点击去对方的主页；
   - **关注的人的朗读动态 `read`**：你关注的人第一次读完一句新句子 → 点击回首页并锁定到这一句；
+  - **被反超 `overtake`**：某人确认成绩后名次变好（新名次 N），向被顶掉第 N 名的原持有者（现位列第 N+1 名）下发
+    「{昵称} 超越了你的朗读，你目前位列第 N+1 名」+ 句子原文 → 点击去该句详情页；
+    只通知被顶掉该名次的那一位（不群发所有被越过的人）；每次新的反超都发一条（按导致反超的提交去重），
+    名次取通知产生时的快照；
   - **能量补发到账 `energy`**（系统通知）：看完广告后未即时到账、服务端自动补发成功 → 点击去能量页；主文案「能量已到账 +N%」，每笔补发只通知一次（按 `requestId` 去重）。
 - 接口都在 `/api/user/notifications` 下（鉴权）：
   `GET /`（列表 + `unreadCount` + 游标）、`GET /unread-count`（只要未读数）、
@@ -1489,21 +1493,25 @@ difficulty 为空或无法识别时按 A1=0.55
   不是刷到 / 曝光；未出分 / 失败的提交不算，反复重读同一句也不算。
 - 朗读动态只发给**这一刻已经在关注他的人**（关注是订阅，不补发历史）；取关后不再收到新动态；
   没有关注者时什么也不写。
+- **反超通知**只在**确认**让本人名次变好时产生（分数更低 / 持平但名次没变都不发）；
+  取新名次的后一位（被顶掉该名次的人）作为唯一收件人；同一句上反复互相反超，每次新的反超都通知；
+  文案中的名次是通知产生那一刻收件人的名次快照，之后榜单再变化不改写历史通知。
 - 通知只有收件人自己能看到（`/api/user/*` 鉴权）；公开接口不暴露任何人的通知或未读数。
 - 通知里的句子原文取自 `articles.text`（句子不可修改）；句子被下架后通知仍显示原文，点开由首页锁定该句时的错误态处理。
 - **这张表只做站内通知**：不写微信订阅消息；打卡提醒另走订阅消息通道（§7.8.1），不进通知中心；未加入用户没有通知入口。
 
 **扩展与配置**（2026-12-27 二次定）：
 - 通知类型只有一张**配置目录** `packages/shared/src/notifications.ts` 的 `NOTIFICATION_TYPES`：
-  每条声明 `kind / actionText / target / quote / dedupe / enabled`。现有 like / follow / read 就是目录里的普通条目，
+  每条声明 `kind / actionText / target / quote / dedupe / enabled`；`actionText` 可用 `{rank}` 占位，
+  由写入时的名次快照（`rank_snapshot`）填充。现有 like / follow / read / overtake / energy 都是目录里的普通条目，
   没有各自专属的分支。
 - 服务端写通知只走 `dispatchNotification(...)`：查目录（未知类型或 `enabled: false` 不写）、
-  过滤自己和无效收件人、按 `dedupe`（`none` / `article` / `participation`）生成去重 `targetKey`、批量幂等写；
+  过滤自己和无效收件人、按 `dedupe`（`none` / `article` / `participation` / `custom`）生成去重 `targetKey`、批量幂等写；
   与业务写入在同一个事务里。
 - 列表响应自带 `actionText` 与 `link { type, articleId }`（服务端按目录解析）；端侧只认 `link.type`
   （`profile` / `article` / `leaderboard` / `home`）拼路由，不按 `kind` 写文案或跳转；其中 `home` 是回首页并锁定关联句子；OpenAPI 的 `kind` 枚举也从目录生成。
 - **新增一种通知** ＝ 目录加一条 ＋ 在事件源调一次
-  `dispatchNotification({ kind, actorId, recipientIds, articleId?, participationId?, tx })`；
+  `dispatchNotification({ kind, actorId, recipientIds, articleId?, participationId?, targetKey?, rank?, tx })`；
   不改列表 / 未读数 / 标已读接口，也不改端侧模板或视图。只有需要全新的业务字段
   （例如评论 id）或全新的点击目标类型时，才按需扩列 / 扩 `link` 并迁移。
 - `enabled: false` 只停新通知的写入，已经写下的历史照常展示；改 `actionText` / `target` / `quote` 即改该类通知的展示与去向。

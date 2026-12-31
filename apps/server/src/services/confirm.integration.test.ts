@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
 import {
   participationIdOf,
@@ -13,9 +13,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
  *
  * 运行：`RUN_DB_INTEGRATION=1 pnpm --filter @jushuo/server exec vitest run src/services/confirm.integration.test.ts`
  *
- * 只使用带 `zb488it-` 前缀的专用测试用户，结束只删除这些用户及其精确产生的行；
- * 不清库、不改表结构、不能指向生产库。自然触发失败的用例通过 INT 溢出制造
- * 指定步骤的错误，验证整个确认事务回滚，再清除故障条件重试。
+ * 只使用带 `zb488it-` 前缀的专用测试用户 + 一条随机句子，结束只删除这些用户、
+ * 测试句及其精确产生的行；不清库、不改表结构、不能指向生产库。
+ * 自然触发失败的用例通过 INT 溢出制造指定步骤的错误，验证整个确认事务回滚，
+ * 再清除故障条件重试。
  */
 const RUN = process.env.RUN_DB_INTEGRATION === '1'
 
@@ -29,8 +30,10 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
   let challengeStats: typeof import('./submission').challengeStats
   let getTotalConquered: typeof import('./conquest').getTotalConquered
   let listUsers: typeof import('./user-list').listUsers
+  let listNotifications: typeof import('./notifications').listNotifications
   let rebuildParticipations: typeof import('./participations').rebuildParticipations
   let article: any
+  const articleIds: string[] = []
   const userIds: number[] = []
   let tokenCount = 0
   let tokenKeys: string[] = []
@@ -38,13 +41,15 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
   async function cleanupUser(uid: number) {
     const {
       cookieLedger, energyLedger, participations, pointLedger,
-      submissions, userWordStats, users,
+      notifications, submissions, userWordStats, users,
     } = schema
     await db.update(participations).set({ bestSubmissionId: null, pendingSubmissionId: null }).where(eq(participations.userId, uid))
     await db.delete(userWordStats).where(eq(userWordStats.userId, uid))
     await db.delete(cookieLedger).where(eq(cookieLedger.userId, uid))
     await db.delete(pointLedger).where(eq(pointLedger.userId, uid))
     await db.delete(energyLedger).where(eq(energyLedger.userId, uid))
+    await db.delete(notifications).where(eq(notifications.recipientId, uid))
+    await db.delete(notifications).where(eq(notifications.actorId, uid))
     await db.delete(submissions).where(eq(submissions.userId, uid))
     await db.delete(participations).where(eq(participations.userId, uid))
     await db.delete(users).where(eq(users.id, uid))
@@ -60,6 +65,17 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
     const uid = inserted!.id
     userIds.push(uid)
     return uid
+  }
+
+  async function makeArticle(): Promise<any> {
+    /** ⭐ 每个测试场景可建独立句子，避免真实句子 / 前序用例的参与记录干扰名次 */
+    const text = `Integration check ${randomBytes(6).toString('hex')} for confirm flows.`
+    const id = createHash('sha256').update(text).digest('hex').slice(0, 16)
+    await db.insert(schema.articles).values({ id, text, difficulty: 'C2' })
+    const [a] = await db.select().from(schema.articles).where(eq(schema.articles.id, id)).limit(1)
+    if (!a) throw new Error('RUN_DB_INTEGRATION 无法创建测试句子')
+    articleIds.push(id)
+    return a
   }
 
   async function addSubmission(uid: number, score: number, prefix = 'zb488it') {
@@ -131,10 +147,9 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
     challengeStats = (await import('./submission')).challengeStats
     getTotalConquered = (await import('./conquest')).getTotalConquered
     listUsers = (await import('./user-list')).listUsers
+    listNotifications = (await import('./notifications')).listNotifications
     rebuildParticipations = (await import('./participations')).rebuildParticipations
-    const [a] = await db.select().from(schema.articles).limit(1)
-    if (!a) throw new Error('RUN_DB_INTEGRATION 需要数据库至少有一条 articles 测试句子')
-    article = a
+    article = await makeArticle()
     const occurrences = lexicalWordsOf(article.text ?? '')
     tokenCount = occurrences.length
     tokenKeys = [...new Set(occurrences.map((o: { word: string }) => o.word).filter(Boolean))] as string[]
@@ -143,6 +158,7 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
 
   afterAll(async () => {
     for (const uid of [...userIds].reverse()) await cleanupUser(uid)
+    for (const id of articleIds) await db.delete(schema.articles).where(eq(schema.articles.id, id))
     const client = (db as unknown as { $client?: { end?: () => Promise<void> } }).$client
     await client?.end?.()
   })
@@ -330,5 +346,81 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
     // 同一套重算逻辑跑重建对账：该测试用户的 attempt 口径与已确认数一致。
     const check = await rebuildParticipations({ check: true })
     expect(check.mismatches.filter((m) => m.userId === uid)).toEqual([])
+  })
+
+  it('反超通知：只通知被顶掉新名次的那一位，带名次快照；每次新的反超都再发', async () => {
+    const sharedArticle = article
+    article = await makeArticle()
+    const top = await makeUser('overtake-top')
+    const a = await makeUser('overtake-a')
+    const b = await makeUser('overtake-b')
+
+    const topSub = await addSubmission(top, 95)
+    await confirmSubmission(top, topSub.id)
+    const aSub = await addSubmission(a, 85)
+    await confirmSubmission(a, aSub.id)
+    const bSub = await addSubmission(b, 90)
+    const bRes = await confirmSubmission(b, bSub.id)
+    expect(bRes?.rank).toBe(2)
+
+    const overtakeRows = (uid: number) =>
+      db
+        .select()
+        .from(schema.notifications)
+        .where(
+          and(
+            eq(schema.notifications.kind, 'overtake'),
+            eq(schema.notifications.recipientId, uid),
+          ),
+        )
+
+    /** A 原第 2 → 现第 3：只给 A 一条，原第 1 不受影响 */
+    expect(await overtakeRows(top)).toHaveLength(0)
+    const rowsForA = await overtakeRows(a)
+    expect(rowsForA).toHaveLength(1)
+    expect(rowsForA[0]).toMatchObject({
+      recipientId: a,
+      actorId: b,
+      articleId: article.id,
+      targetKey: bSub.id,
+      rankSnapshot: 3,
+      readAt: null,
+    })
+
+    const list = await listNotifications(a, null, 20)
+    expect(list.items[0]).toMatchObject({
+      kind: 'overtake',
+      actionText: ' 超越了你的朗读，你目前位列第3名',
+      link: { type: 'article', articleId: article.id },
+      articleId: article.id,
+      articleText: article.text,
+      system: false,
+    })
+    expect(list.items[0]?.actor?.id).toBe(b)
+
+    /** 同一提交重复确认：幂等，不再多一条 */
+    await confirmSubmission(b, bSub.id)
+    expect(await overtakeRows(a)).toHaveLength(1)
+
+    /** A 用新成绩反超到第 1（B 掉到第 3）：新一轮反超由 A 触发，通知原第 1 的 top */
+    const aBetter = await addSubmission(a, 99)
+    const aRes = await confirmSubmission(a, aBetter.id)
+    expect(aRes?.rank).toBe(1)
+    expect(await overtakeRows(top)).toHaveLength(1)
+    expect((await overtakeRows(top))[0]).toMatchObject({
+      actorId: a,
+      targetKey: aBetter.id,
+      rankSnapshot: 2,
+    })
+
+    /** B 再用新成绩反超到第 1：A 再次被 B 顶到第 2，收到第二条（不同 targetKey） */
+    const bBetter = await addSubmission(b, 100)
+    const bRes2 = await confirmSubmission(b, bBetter.id)
+    expect(bRes2?.rank).toBe(1)
+    const rowsForA2 = await overtakeRows(a)
+    expect(rowsForA2).toHaveLength(2)
+    expect(rowsForA2.map((r: any) => r.targetKey).sort()).toEqual([bBetter.id, bSub.id].sort())
+    expect(rowsForA2.map((r: any) => r.rankSnapshot).sort((x: number, y: number) => x - y)).toEqual([2, 3])
+    article = sharedArticle
   })
 })

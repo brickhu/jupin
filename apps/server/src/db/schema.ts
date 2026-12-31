@@ -1118,14 +1118,19 @@ export const notifications = mysqlTable('notifications', {
   recipientId: int('recipient_id').notNull().references(() => users.id),
   /** 做出动作的人；系统通知没有发出者，落库用收件人自己占位（唯一键要非 NULL，见 shared 的通知目录） */
   actorId: int('actor_id').notNull().references(() => users.id),
-  /** like | follow | read */
+  /** 通知目录里的 kind（like / follow / read / overtake / energy） */
   kind: varchar('kind', { length: 16 }).notNull(),
-  /** 去重目标：like = participationId；read = articleId；follow = '' */
+  /** 去重目标：like = participationId；read = articleId；follow = ''；energy / overtake = 调用方业务 key */
   targetKey: varchar('target_key', { length: 64 }).notNull().default(''),
-  /** 关联句子（like / read 有；follow 为 null） */
+  /** 关联句子（like / read / overtake 有；follow / energy 为 null） */
   articleId: varchar('article_id', { length: ARTICLE_ID_LENGTH }),
   /** 被赞的参与记录（只有 like 有） */
   participationId: varchar('participation_id', { length: PARTICIPATION_ID_LENGTH }),
+  /**
+   * 文案里的名次快照（目前只有 overtake 有）：事件发生那一刻**收件人**的名次。
+   * ⚠️ 是快照，不是当前名次；之后榜单怎么变都不回写历史通知。
+   */
+  rankSnapshot: int('rank_snapshot'),
   /** 收件人什么时刻读的这条通知；null = 未读 */
   readAt: datetime('read_at', { mode: 'date', fsp: 3 }),
   createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
