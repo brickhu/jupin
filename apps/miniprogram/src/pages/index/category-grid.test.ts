@@ -31,15 +31,20 @@ describe('分类浏览 · 3 列网格', () => {
     expect(PAGE).toContain('this.data.scratch.controller?.setCategory(tag)')
   })
 
-  it('⭐⭐ 切换分类会清空队列并按 tag 重新拉推荐，排序仍由服务端同一套管线决定', () => {
+  it('⭐⭐ 切换分类先按 tag 拉列表，非空才重置队列并提交；空列表 toast 保留旧列表', () => {
     const body = CONTROLLER.slice(
       CONTROLLER.indexOf('function setCategory('),
       CONTROLLER.indexOf('async function loadLocked('),
     )
+    expect(body).toContain('wx.showLoading')
+    expect(body).toContain('wx.hideLoading')
+    expect(body).toContain('fetchPlaylist(')
     expect(body).toContain('tag = next')
     expect(body).toContain('resetFeed()')
-    expect(body).toContain('void fetchFirstPage()')
+    expect(body).toContain('applyFirstPage(page)')
     expect(body).toContain('setProps({ category: next, navTitle: titleOf()')
+    expect(body).toContain('host.toast(next + COPY.messages.pages.indexPlayerController.emptyCategorySuffix)')
+    expect(body).not.toContain('setCategory(\'\')')
     expect(CONTROLLER).toContain('...(tag ? { tag } : {})')
   })
 })

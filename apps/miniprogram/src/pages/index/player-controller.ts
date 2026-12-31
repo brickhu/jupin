@@ -47,6 +47,7 @@ import type {
   ArticleDetail,
   ClaimCookiesResponse,
   ParticipationRecord,
+  PlaylistResponse,
   ScoreParts,
   SubmissionStatusResponse,
   SubmitResponse,
@@ -295,8 +296,10 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   let tag = ''
   let lockedId = ''
   let latestId = ''
-  /** 首屏请求序号：切分类 / 空分类回退 / 重试时，只认最后一次请求的回包 */
+  /** 首屏请求序号：切分类 / 重试时，只认最后一次请求的回包 */
   let firstPageSeq = 0
+  /** 翻页请求序号：resetFeed 后旧分类的翻页回包一律丢弃 */
+  let loadMoreToken = 0
   /**
    * ⭐ **这一轮列表的第 1 条**（用户 2026-12-08：双击顶栏要回到"本次刷屏开始的那一句"）。
    * ⚠️ 不是 `latestId`（那是"最近上线的句子"）—— 两者在翻页/换列表后会完全不同。
@@ -539,6 +542,8 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
 
   // ── 播放列表：首屏 / 翻页 / 锁定 / 分类 ─────────────────────
   function resetFeed(): void {
+    loadMoreToken++
+    loadingMore = false
     cards = []
     cursor = ''
     nextCursor = ''
@@ -583,6 +588,34 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     await fetchFirstPage()
   }
 
+  /** 把首屏列表结果落到当前 feed（调用方已保证它属于当前分类 / 当前 feed） */
+  function applyFirstPage(page: PlaylistResponse): void {
+    cursor = page.cursor
+    nextCursor = page.nextCursor
+    poolTotal = page.total
+    cardsLoaded = true
+    const batch = appendCards(page.items, { force: true })
+    if (!latestId) latestId = batch.firstId || cards[0]?.articleId || ''
+    if (cards.length === 0) {
+      /**
+       * ⚠️ 分类切换的空结果由 `setCategory` 在提交前拦截（保留旧列表）；
+       *    走到这里说明当前 feed 已被清空（首次加载 / 重试 / 回推荐），
+       *    只能按无句报错，不再自动改回「全部」再发一次请求。
+       */
+      const empty = tag
+        ? tag + COPY.messages.pages.indexPlayerController.emptyCategorySuffix
+        : COPY.messages.common.noSentencesYet
+      if (tag) host.toast(empty)
+      setProps({ feedError: empty, feedDetail: '' })
+      return
+    }
+    const auto = firstAutoplay
+    firstAutoplay = true
+    void feed(index, { autoplay: auto })
+    /** ⭐ 首屏后先补一页，让用户第一次往下滑时下一屏已经就绪 */
+    prefetchFirst()
+  }
+
   /** 第一次真正拉播放列表（用当前 seed） */
   async function fetchFirstPage(): Promise<void> {
     const seq = ++firstPageSeq
@@ -594,31 +627,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         ...(lockedId ? { lockId: lockedId } : {}),
       })
       if (destroyed || seq !== firstPageSeq) return
-      cursor = page.cursor
-      nextCursor = page.nextCursor
-      poolTotal = page.total
-      cardsLoaded = true
-      const batch = appendCards(page.items, { force: true })
-      if (!latestId) latestId = batch.firstId || cards[0]?.articleId || ''
-      if (cards.length === 0) {
-        /**
-         * ⭐ 分类没有句子（用户 2026-12-30 定）：不画空页，直接清掉分类回「全部」推荐，
-         *    并提示「<分类>这个类别没有句子」。
-         */
-        if (tag) {
-          const emptyTag = tag
-          host.toast(emptyTag + COPY.messages.pages.indexPlayerController.emptyCategorySuffix)
-          setCategory('')
-          return
-        }
-        setProps({ feedError: COPY.messages.common.noSentencesYet, feedDetail: '' })
-        return
-      }
-      const auto = firstAutoplay
-      firstAutoplay = true
-      void feed(index, { autoplay: auto })
-      /** ⭐ 首屏后先补一页，让用户第一次往下滑时下一屏已经就绪 */
-      prefetchFirst()
+      applyFirstPage(page)
     } catch (err) {
       if (destroyed || seq !== firstPageSeq) return
       setProps({
@@ -637,9 +646,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
    */
   async function loadMore(): Promise<void> {
     if (nextCursor === null || loadingMore) return
+    const token = ++loadMoreToken
     loadingMore = true
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
+        if (destroyed || token !== loadMoreToken) return
         try {
           const page = await fetchPlaylist({
             seed,
@@ -648,6 +659,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
             ...(tag ? { tag } : {}),
             ...(lockedId ? { lockId: lockedId } : {}),
           })
+          if (destroyed || token !== loadMoreToken) return
           cursor = page.cursor
           nextCursor = page.nextCursor
           poolTotal = page.total
@@ -656,12 +668,13 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
           if (batch.added > 0) latestId = batch.firstId
           return
         } catch {
+          if (destroyed || token !== loadMoreToken) return
           /** 网络抖一下：等 400ms 再试一次；仍失败就等用户继续滑 */
           await new Promise<void>((r) => setTimeout(r, 400))
         }
       }
     } finally {
-      loadingMore = false
+      if (token === loadMoreToken) loadingMore = false
     }
   }
 
@@ -1868,15 +1881,72 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   }
 
   // ── 分类 / 锁定 / 回最新 / 分享 ────────────────────────────
+  /**
+   * ⭐⭐ 切换分类分两段反馈（用户 2026-12-31 定）：
+   *   ① 拉目标分类首屏列表：`wx.showLoading` 盖住旧句，旧 feed 先不清（0 条时原样保留）；
+   *   ② 列表非空才提交切换：更新分类 / 标题，把句子容器回卷到 loading，直到首句数据加载完。
+   *
+   * 列表为 0 条 ⇒ toast「<分类>这个类别没有句子」并保留旧列表，不回退「全部」、不再发第二次请求；
+   * 列表请求失败同样保留旧列表并 toast。
+   */
   function setCategory(nextTag: string): void {
     const next = String(nextTag || '')
-    tag = next
-    lockedId = ''
-    seed = newSeed()
-    resetFeed()
-    setProps({ category: next, navTitle: titleOf(), feedError: '', feedDetail: '' })
-    setState('loading')
-    void fetchFirstPage()
+    const seq = ++firstPageSeq
+    const nextSeed = newSeed()
+    wx.showLoading({ title: COPY.messages.common.loadingPlain, mask: true })
+    void (async () => {
+      let page: PlaylistResponse
+      try {
+        page = await fetchPlaylist({
+          seed: nextSeed,
+          limit: PAGE_SIZE,
+          ...(next ? { tag: next } : {}),
+        })
+      } catch (err) {
+        if (seq !== firstPageSeq) return
+        wx.hideLoading()
+        if (destroyed) return
+        host.toast((err as Error).message || COPY.messages.common.serverDisconnected)
+        return
+      }
+      if (seq !== firstPageSeq) return
+      if (destroyed) {
+        wx.hideLoading()
+        return
+      }
+      if ((page.items ?? []).length === 0) {
+        wx.hideLoading()
+        host.toast(next + COPY.messages.pages.indexPlayerController.emptyCategorySuffix)
+        return
+      }
+
+      /** 列表非空 ⇒ 从这一刻起替换旧列表，句子容器先锁定 loading */
+      tag = next
+      lockedId = ''
+      seed = nextSeed
+      resetFeed()
+      setProps({ category: next, navTitle: titleOf(), feedError: '', feedDetail: '' })
+      host.player()?.resetFeed?.()
+      stopStandardAudio()
+      stopAudio()
+      const prevTheme = current?.theme
+      const theme = prevTheme
+        ? { background: prevTheme.bg, foreground: prevTheme.fg }
+        : { background: 'var(--colors-page-1)', foreground: 'var(--colors-page-on, #111111)' }
+      const placeholder = buildPlayItemInfo({
+        articleId: '',
+        text: '',
+        words: [],
+        theme: { bg: theme.background, fg: theme.foreground },
+        title: titleOf(),
+      })
+      current = placeholder
+      currentDetail = null
+      setState('loading')
+      setProps({ playItemInfo: placeholder })
+      wx.hideLoading()
+      applyFirstPage(page)
+    })()
   }
 
   async function loadLocked(id: string): Promise<void> {
