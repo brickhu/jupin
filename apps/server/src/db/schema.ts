@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
-  mysqlTable, int, bigint, varchar, boolean, datetime, decimal, double, text, json, index, uniqueIndex, primaryKey,
+  mysqlTable, mysqlEnum, int, bigint, varchar, boolean, datetime, decimal, double, text, json, index, uniqueIndex, primaryKey,
 } from 'drizzle-orm/mysql-core'
 import {
   ARTICLE_ID_LENGTH,
@@ -410,6 +410,34 @@ export const articles = mysqlTable('articles', {
    */
   publishedAt: datetime('published_at', { mode: 'date', fsp: 3 }),
 })
+
+/**
+ * ⭐ **首页推荐权重加成配置**（运营配置，运行时读库，不写死在代码里）。
+ *
+ * - `scope='global'`：全局生效，`day=''`；
+ * - `scope='daily'`：仅在 `day`（北京时间 `YYYY-MM-DD`）当天生效；
+ * - 同一 `(scope, day, article_id)` 只允许一条；读取时同日同句的 global / daily
+ *   两条会取较大值，然后并入推荐主权重 `参与人数 + 加成`；
+ * - 只由 `services/playlist-weights.ts` 通过管理接口
+ *   `/api/admin/playlist-weights` 增删改查；`playlist.ts` 每次推荐从库里读当前生效配置。
+ *
+ * ⚠️ `boost` 用 double：配置是正数且允许调整，不受 int 上限限制；
+ *    `day` 对 global 用空串而不是 NULL，避免 MySQL 唯一键里 NULL 可以重复的坑。
+ * ⚠️ 不挂 article 外键：历史配置可能指向已删除句子，读取时无命中即可，
+ *    不能让旧配置挡住句子删除（管理接口写入前会校验句子存在）。
+ */
+export const playlistWeightBoosts = mysqlTable(
+  'playlist_weight_boosts',
+  {
+    scope: mysqlEnum('scope', ['global', 'daily']).notNull(),
+    day: varchar('day', { length: 10 }).notNull().default(''),
+    articleId: varchar('article_id', { length: ARTICLE_ID_LENGTH }).notNull(),
+    boost: double('boost').notNull(),
+    createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    updatedAt: datetime('updated_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+  },
+  (t) => [primaryKey({ columns: [t.scope, t.day, t.articleId] })],
+)
 
 /**
  * ⚠️⚠️ 这里**曾经有一张 `schedules` 表**（date / article_id / source / created_at），

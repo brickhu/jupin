@@ -61,7 +61,7 @@ import { loadArticleContent } from './content'
 import { audioRefOf } from './standard-audio'
 import { audiosOf, pickAudio } from './article-audio'
 import { DEFAULT_LEVEL } from './user-level'
-import { activeWeightBoostsOf, effectiveWeightBoostOf } from './playlist-weights'
+import { loadActiveWeightBoosts, effectiveWeightBoostOf } from './playlist-weights'
 import { recordArticleViews } from './article-views'
 
 /** 每路召回的上限 */
@@ -617,7 +617,7 @@ export async function buildPlaylist(q: PlaylistQuery): Promise<PlaylistResult> {
   const limit = Math.min(30, Math.max(1, q.limit ?? PLAYLIST_BATCH))
   const { offset, cutoff } = decodeCursor(q.cursor)
   /** 无范围限制的默认推荐流才读取权重加成（分类等限定范围不加成） */
-  const weightBoosts = q.tag ? {} : activeWeightBoostsOf(new Date(cutoff))
+  const weightBoosts = q.tag ? {} : await loadActiveWeightBoosts(new Date(cutoff))
   const cands = await recallCandidates({ userId: q.userId, tag: q.tag, cutoff, weightBoosts })
   const profile = await loadPlaylistProfile(q.userId, cutoff)
   const ordered = orderPlaylist(cands, q.userId, q.seed, q.tag, profile, cutoff)

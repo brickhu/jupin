@@ -95,6 +95,8 @@ const P = {
   vocab: 'apps/server/src/services/vocab.ts',
   /** ⭐ 单词统计：用户跨句累计的逐词次数 / 分数（prd §7.15） */
   wordStats: 'apps/server/src/services/word-stats.ts',
+  /** ⭐ 推荐权重配置（global / daily 加成）：admin API 经 playlist-weights.ts 唯一写入 */
+  playlistWeights: 'apps/server/src/services/playlist-weights.ts',
 } as const
 
 interface TableRule {
@@ -216,6 +218,11 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   article_views: {
     owners: [P.articleViews, P.articleEvents],
     note: 'recordArticleViews（曝光 + 读完 + 重算复习间隔）；article-events 只累加行为列（play_ms / dwell_ms / last_play_at）',
+  },
+  /** 推荐权重配置：管理接口只能经 playlist-weights.ts 增删改，推荐读取也在同一文件。 */
+  playlist_weight_boosts: {
+    owners: [P.playlistWeights],
+    note: 'upsertPlaylistWeight / deletePlaylistWeight；admin API 的唯一写入入口',
   },
   // ⭐ 行为事件：只增不改（播放量 / 完播率 / 停留时长的真相）
   article_events: {

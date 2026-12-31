@@ -1,6 +1,6 @@
 ---
 name: jupin
-description: 句拼（jupin）的添句 skill：把英文/中文句子做成句库草稿，先给用户选候选，再生成音频、封面和预览，最后按用户选择推送为 local/dev/prod 的远程草稿。用户说「jupin」「句拼」「添加金句」时使用。
+description: 句拼（jupin）的内容与推荐权重 skill：把英文/中文句子做成句库草稿，先给用户选候选，再生成音频、封面和预览，最后按用户选择推送为 local/dev/prod 的远程草稿；也通过管理接口直接增删改查推荐权重配置。用户说「jupin」「句拼」「添加金句」或要管理推荐权重时使用。
 ---
 
 # jupin · 添加金句
@@ -83,6 +83,24 @@ scripts/push.sh <编号> <环境，如 dev 或 local,dev,prod>
 4. 推送结果一律是远程**草稿**（`isActive=false`）；最后提醒用户去 admin 的句库里上架。
 5. 某个编号在所选环境都成功后，清理它的 `.jupin` 临时文件；有失败就保留，方便重试。
 6. 报告每条在哪些环境成功、哪些环境失败以及失败原因。
+
+## 5. 推荐权重配置
+
+推荐权重存后端数据库，不再写死在代码里。日常工作直接调管理接口即可（不用改代码 / 不用发版）；**不再改 `playlist-weights.ts` 或通过发版改权重**。
+
+```bash
+scripts/weights.sh <local|dev|prod> list [--scope global|daily] [--date YYYY-MM-DD] [--article <articleId>]
+scripts/weights.sh <local|dev|prod> get <global|daily> <YYYY-MM-DD|-> <articleId>
+scripts/weights.sh <local|dev|prod> set <global|daily> <YYYY-MM-DD|-> <articleId> <boost>
+scripts/weights.sh <local|dev|prod> delete <global|daily> <YYYY-MM-DD|-> <articleId>
+```
+
+- 操作前确认环境（`local` / `dev` / `prod`）；用户没说环境就主动问，不要默认写 prod。
+- `global` 每天生效，日期位写 `-`；`daily` 只在指定北京时间 `YYYY-MM-DD` 当天生效。
+- `set` 按 `scope + date + articleId` 新增或覆盖数值；`boost` 必须是大于 0 的数字。
+- 用户说「设为最高」时，先 `list` 查当前生效的配置，再把目标设成大于其余配置的值（不要写死某个默认权重数字）。
+- 只有 `scope=global` 与当天 `daily` 会被读取；同一天同一句取较大值，分类等限定推荐流不吃加成。
+- 权重只对「没刷到过且没参与」的默认推荐流生效；修改后下一次推荐请求立即生效，不需要清理缓存。
 
 ## 注意
 

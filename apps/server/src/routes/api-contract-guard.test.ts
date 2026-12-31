@@ -479,6 +479,8 @@ describe('接口契约 —— 两个客户端调的路径都在 spec 里', () =>
      *      响度包络，由 `tools/backfill-envelopes.mjs` 逐句 curl，管理台不接这块按钮
      *    · `/api/admin/ad-events/summary` —— **运维查看**：激励视频失败分布
      *      （正常波动 vs 故障），curl 手动调；管理台不接这块按钮
+     *    · `/api/admin/playlist-weights` —— **推荐权重配置**：jupin skill 的 weights.sh
+     *      直接增删改查（GET/PUT/DELETE），管理台不接这块界面
      *    · `/api/users` —— **公开用户目录**，2026-09 用户明确要求保留：
      *      它是"有哪些用户"这一问的出口，端侧目前没有入口，但对外（运营 / 未来页面）要用；
      *      且它是**唯一公开返回 energy 的接口**（见 AGENTS.md 的数据模型一节）。
@@ -497,6 +499,7 @@ describe('接口契约 —— 两个客户端调的路径都在 spec 里', () =>
       '/api/admin/db/repair-times',
       '/api/admin/articles/{}/envelope',
       '/api/admin/ad-events/summary',
+      '/api/admin/playlist-weights',
     ]
     const allowed = new Set(explicitlyNoClient.map(normalize))
     const orphans = [...spec].filter((p) => {

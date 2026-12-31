@@ -69,7 +69,7 @@ async function buildDist() {
   cpSync(join(HERE, 'assets'), join(DIST, 'scripts/assets'), { recursive: true })
   mkdirSync(join(DIST, '.cache'), { recursive: true })
   cpSync(ECDICT_SRC, join(DIST, '.cache/ecdict.json'))
-  for (const f of ['common.sh', 'prepare.sh', 'build.sh', 'preview.sh', 'push.sh']) {
+  for (const f of ['common.sh', 'prepare.sh', 'build.sh', 'preview.sh', 'push.sh', 'weights.sh', 'weights.mjs']) {
     chmodSync(join(DIST, 'scripts', f), 0o755)
   }
   console.log('✅ dist 构建完成：' + DIST)
@@ -99,7 +99,7 @@ async function install() {
   mkdirSync(join(SKILL_DIR, 'scripts'), { recursive: true })
   copyReplace(join(DIST, 'scripts/engine'), join(SKILL_DIR, 'scripts/engine'))
   copyReplace(join(DIST, 'scripts/assets'), join(SKILL_DIR, 'scripts/assets'))
-  for (const f of ['common.sh', 'prepare.sh', 'build.sh', 'preview.sh', 'push.sh']) {
+  for (const f of ['common.sh', 'prepare.sh', 'build.sh', 'preview.sh', 'push.sh', 'weights.sh', 'weights.mjs']) {
     cpSync(join(DIST, 'scripts', f), join(SKILL_DIR, 'scripts', f))
     chmodSync(join(SKILL_DIR, 'scripts', f), 0o755)
   }

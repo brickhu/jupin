@@ -12,7 +12,8 @@ skills/jupin/
 ├── assets/                   # 封面裁切 / 边缘检测 / 强制对齐 Python 脚本
 ├── skill/
 │   ├── SKILL.md              # 给操作 skill 的 AI 看的简短流程
-│   └── scripts/*.sh          # prepare / build / preview / push 入口
+│   ├── scripts/*.sh          # prepare / build / preview / push / weights 入口
+│   └── scripts/weights.mjs   # 推荐权重管理接口客户端（list / get / set / delete）
 └── vendor/                   # 本 skill 自己的句库生产管线与 shared 代码副本
 ```
 

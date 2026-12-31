@@ -1180,6 +1180,58 @@ export const AdminArticleListQuerySchema = z.object({
   ids: z.string().optional(),
 })
 
+/** 推荐权重配置：global 不传 date / 传 null；daily 必须带北京时间 YYYY-MM-DD */
+export const PlaylistWeightScopeSchema = z.enum(['global', 'daily']).openapi('PlaylistWeightScope')
+
+export const AdminPlaylistWeightSchema = z
+  .object({
+    scope: PlaylistWeightScopeSchema,
+    date: z.string().nullable(),
+    articleId: z.string(),
+    boost: z.number(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .openapi('AdminPlaylistWeight')
+
+export const AdminPlaylistWeightListQuerySchema = z.object({
+  scope: PlaylistWeightScopeSchema.optional(),
+  date: z.string().optional(),
+  articleId: z.string().optional(),
+})
+
+export const AdminPlaylistWeightListResponseSchema = okEnvelope(
+  z.object({ items: z.array(AdminPlaylistWeightSchema) }).openapi('AdminPlaylistWeightListResponse'),
+)
+
+export const AdminPlaylistWeightWriteBodySchema = z
+  .object({
+    scope: PlaylistWeightScopeSchema,
+    date: z.string().nullable().optional(),
+    articleId: z.string().min(1).max(64),
+    boost: z.number().positive(),
+  })
+  .openapi('AdminPlaylistWeightWriteBody')
+
+export const AdminPlaylistWeightWriteResponseSchema = okEnvelope(AdminPlaylistWeightSchema)
+
+export const AdminPlaylistWeightDeleteQuerySchema = z.object({
+  scope: PlaylistWeightScopeSchema,
+  date: z.string().nullable().optional(),
+  articleId: z.string().min(1).max(64),
+})
+
+export const AdminPlaylistWeightDeleteResponseSchema = okEnvelope(
+  z
+    .object({
+      scope: PlaylistWeightScopeSchema,
+      date: z.string().nullable(),
+      articleId: z.string(),
+      deleted: z.boolean(),
+    })
+    .openapi('AdminPlaylistWeightDeleteResponse'),
+)
+
 export const AdminArticleDetailResponseSchema = okEnvelope(AdminArticleRowSchema)
 
 export const AdminArticleWriteResponseSchema = okEnvelope(

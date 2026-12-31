@@ -9,6 +9,7 @@ import {
   dayKey,
   isArticleKnowledge,
   isArticleStudy,
+  isValidDay,
   normalizeLang,
   normalizeLevel,
   profileOf,
@@ -35,6 +36,12 @@ import { rebuildParticipations } from '../services/participations'
 import { storeStandardAudio } from '../services/standard-audio'
 import { coverViewOf, storeCover } from '../services/article-cover'
 import { summarizeAdErrors } from '../services/ad-events'
+import {
+  deletePlaylistWeight,
+  listPlaylistWeights,
+  normalizePlaylistWeightDate,
+  upsertPlaylistWeight,
+} from '../services/playlist-weights'
 
 /**
  * ⭐⭐ **内容管理接口**（只有 `tools/admin` 用）—— 2026-09 用户定的分工：
@@ -66,6 +73,12 @@ import {
   AdminAudioUploadResponseSchema,
   AdminCoverUploadResponseSchema,
   AdminEnvelopeResponseSchema,
+  AdminPlaylistWeightDeleteQuerySchema,
+  AdminPlaylistWeightDeleteResponseSchema,
+  AdminPlaylistWeightListQuerySchema,
+  AdminPlaylistWeightListResponseSchema,
+  AdminPlaylistWeightWriteBodySchema,
+  AdminPlaylistWeightWriteResponseSchema,
   errorResponse,
 } from '../openapi/schemas'
 
@@ -938,6 +951,127 @@ adminRoutes.openapi(adminCoverRoute, async (c) => {
     console.error('[admin] 封面写入失败：' + (err as Error).message)
     return c.json({ ok: false, error: '写对象存储失败：' + (err as Error).message }, 500)
   }
+})
+
+/**
+ * ⭐ **推荐权重配置管理**（prd §7.1c）。
+ *
+ * 权重存 `playlist_weight_boosts`，这里是唯一写入口；jupin skill 的 `weights.sh`
+ * 和任何管理客户端都走这三个接口，不再改代码 / 发版。
+ * - `global`：`date` 不传 / null；
+ * - `daily`：`date` 必须是北京时间 `YYYY-MM-DD`；
+ * - 同日同句若同时有 global 和 daily，推荐读取时取较大值（见 playlist-weights.ts）。
+ */
+const adminPlaylistWeightListRoute = createRoute({
+  method: 'get',
+  path: '/playlist-weights',
+  tags: ['内容管理'],
+  summary: '查询推荐权重配置（可按 scope / date / articleId 过滤）',
+  security: [{ adminToken: [] }],
+  request: { query: AdminPlaylistWeightListQuerySchema },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: AdminPlaylistWeightListResponseSchema } },
+      description: '成功',
+    },
+    400: errorResponse('scope / date / articleId 不合法'),
+  },
+})
+
+adminRoutes.openapi(adminPlaylistWeightListRoute, async (c) => {
+  const q = c.req.valid('query')
+  const date = String(q.date ?? '').trim()
+  if (q.scope === 'global' && date !== '') {
+    return c.json({ ok: false, error: 'global 查询不能带 date' }, 400)
+  }
+  if (date !== '' && !isValidDay(date)) {
+    return c.json({ ok: false, error: 'date 必须是合法的 YYYY-MM-DD（北京时间）' }, 400)
+  }
+  const items = await listPlaylistWeights({
+    scope: q.scope,
+    date: date === '' ? undefined : date,
+    articleId: q.articleId?.trim() || undefined,
+  })
+  return c.json({ ok: true as const, data: { items } }, 200)
+})
+
+const adminPlaylistWeightPutRoute = createRoute({
+  method: 'put',
+  path: '/playlist-weights',
+  tags: ['内容管理'],
+  summary: '新增 / 修改推荐权重配置（按 scope + date + articleId upsert）',
+  security: [{ adminToken: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': { schema: AdminPlaylistWeightWriteBodySchema },
+      },
+    },
+  },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: AdminPlaylistWeightWriteResponseSchema } },
+      description: '成功',
+    },
+    400: errorResponse('scope / date / boost 不合法'),
+    404: errorResponse('句子不存在'),
+  },
+})
+
+adminRoutes.openapi(adminPlaylistWeightPutRoute, async (c) => {
+  const body = c.req.valid('json')
+  const articleId = String(body.articleId ?? '').trim()
+  if (!articleId) return c.json({ ok: false, error: 'articleId 不能为空' }, 400)
+  if (!Number.isFinite(body.boost) || body.boost <= 0) {
+    return c.json({ ok: false, error: 'boost 必须是大于 0 的数字' }, 400)
+  }
+  const parsed = normalizePlaylistWeightDate(body.scope, body.date)
+  if (!parsed.ok) return c.json({ ok: false, error: parsed.error }, 400)
+  const row = await upsertPlaylistWeight({
+    scope: body.scope,
+    day: parsed.day,
+    articleId,
+    boost: body.boost,
+  })
+  if (!row) return c.json({ ok: false, error: '句子不存在：' + articleId }, 404)
+  return c.json({ ok: true as const, data: row }, 200)
+})
+
+const adminPlaylistWeightDeleteRoute = createRoute({
+  method: 'delete',
+  path: '/playlist-weights',
+  tags: ['内容管理'],
+  summary: '删除一条推荐权重配置（scope + date + articleId）',
+  security: [{ adminToken: [] }],
+  request: { query: AdminPlaylistWeightDeleteQuerySchema },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: AdminPlaylistWeightDeleteResponseSchema } },
+      description: '成功',
+    },
+    400: errorResponse('scope / date / articleId 不合法'),
+  },
+})
+
+adminRoutes.openapi(adminPlaylistWeightDeleteRoute, async (c) => {
+  const q = c.req.valid('query')
+  const articleId = String(q.articleId ?? '').trim()
+  if (!articleId) return c.json({ ok: false, error: 'articleId 不能为空' }, 400)
+  const parsed = normalizePlaylistWeightDate(q.scope, q.date)
+  if (!parsed.ok) return c.json({ ok: false, error: parsed.error }, 400)
+  const deleted = await deletePlaylistWeight({ scope: q.scope, day: parsed.day, articleId })
+  return c.json(
+    {
+      ok: true as const,
+      data: {
+        scope: q.scope,
+        date: parsed.day === '' ? null : parsed.day,
+        articleId,
+        deleted,
+      },
+    },
+    200,
+  )
 })
 
 /**
