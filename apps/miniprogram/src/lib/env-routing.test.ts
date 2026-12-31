@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
+import { COPY } from '../copy/zh-CN'
 import { resolveEnvFor, virtualPaymentPlatformError } from './env-routing'
 
 describe('小程序运行环境分流', () => {
@@ -28,9 +29,9 @@ describe('小程序运行环境分流', () => {
 
 describe('虚拟支付平台与支付环境门禁', () => {
   it('Mac 微信客户端不创建虚拟支付订单', () => {
-    expect(virtualPaymentPlatformError('mac', 0)).toBe('Mac 微信客户端暂不支持小程序虚拟支付')
-    expect(virtualPaymentPlatformError('mac', 1)).toBe('Mac 微信客户端暂不支持小程序虚拟支付')
-    expect(virtualPaymentPlatformError('macos', 0)).toBe('Mac 微信客户端暂不支持小程序虚拟支付')
+    expect(virtualPaymentPlatformError('mac', 0)).toBe(COPY.messages.common.payMacUnsupported)
+    expect(virtualPaymentPlatformError('mac', 1)).toBe(COPY.messages.common.payMacUnsupported)
+    expect(virtualPaymentPlatformError('macos', 0)).toBe(COPY.messages.common.payMacUnsupported)
   })
 
   it('未知或开发者工具平台不能作为真实支付平台', () => {
@@ -60,10 +61,10 @@ describe('虚拟支付平台与支付环境门禁', () => {
     for (const [source, handler, orderCall] of cases) {
       const start = source.indexOf(handler)
       const body = source.slice(start)
-      const modal = body.indexOf("title: '请在手机端下单'")
+      const modal = body.indexOf('title: COPY.messages.common.payPhoneTitle')
       const order = body.indexOf(orderCall)
       expect(modal).toBeGreaterThan(-1)
-      expect(body).toContain('请在你自己的 iPhone 或 Android 手机上打开句拼，再自行选择商品下单。')
+      expect(body).toContain('content: COPY.messages.common.payMacHint')
       expect(order).toBeGreaterThan(modal)
       expect(body.indexOf('return', modal)).toBeLessThan(order)
     }

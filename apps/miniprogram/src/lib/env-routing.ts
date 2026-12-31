@@ -1,13 +1,15 @@
+import { COPY } from '../copy/zh-CN'
+
 export type EnvName = 'local' | 'dev' | 'prod'
 
 /** 虚拟支付不支持的系统在创建订单前给出可操作提示，避免生成永远无法完成的订单。 */
 export function virtualPaymentPlatformError(platform: string, payEnv: number): string | null {
-  if (platform === 'mac' || platform === 'macos') return 'Mac 微信客户端暂不支持小程序虚拟支付'
+  if (platform === 'mac' || platform === 'macos') return COPY.messages.common.payMacUnsupported
   if (platform !== 'android' && platform !== 'ios' && platform !== 'windows') {
-    return '当前设备暂不支持小程序虚拟支付，请改用 iPhone、Android 或 Windows 微信'
+    return COPY.messages.common.payDeviceUnsupported
   }
   if (platform === 'ios' && payEnv === 1) {
-    return 'iPhone 暂不支持虚拟支付沙箱环境，请使用 Android / Windows 开发版测试，或在 iPhone 上使用正式支付环境'
+    return COPY.messages.common.payIosSandboxUnsupported
   }
   return null
 }

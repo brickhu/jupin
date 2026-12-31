@@ -754,8 +754,8 @@ Page({
     if (paymentError) {
       if (PLATFORM === 'mac' || PLATFORM === 'macos') {
         wx.showModal({
-          title: '请在手机端下单',
-          content: 'Mac 微信客户端暂不支持小程序虚拟支付。请在你自己的 iPhone 或 Android 手机上打开句拼，再自行选择商品下单。',
+          title: COPY.messages.common.payPhoneTitle,
+          content: COPY.messages.common.payMacHint,
           showCancel: false,
           confirmText: COPY.messages.common.gotIt,
         })
