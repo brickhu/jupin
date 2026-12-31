@@ -76,3 +76,19 @@ export function applyRead(state: StreakState, today: string): ReadOutcome {
     delta: streakDays - state.streakDays,
   }
 }
+
+/**
+ * ⭐ 当前仍然成立的连战天数（只读展示用）：
+ *   今天 / 昨天读过 → `streakDays`（连战还在）；
+ *   更早（已断档）或从未读过 → 0。
+ * ⚠️ 库里的 `users.streak_days` 要等下一次朗读（applyRead）才会归 1 ——
+ *    断档后、下次朗读前，不能把断档前的旧值当作「当前连战」展示。
+ * ⚠️ `lastReadDate` 在未来（时钟回拨）按未断档处理，与 applyRead 一致。
+ */
+export function currentStreakDaysOf(
+  state: Pick<StreakState, 'streakDays' | 'lastReadDate'>,
+  today: string,
+): number {
+  if (!state.lastReadDate) return 0
+  return daysBetween(state.lastReadDate, today) <= 1 ? Math.max(0, state.streakDays) : 0
+}

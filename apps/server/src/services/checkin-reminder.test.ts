@@ -26,6 +26,11 @@ describe('打卡提醒（订阅消息）服务端', () => {
   it('模板 ID / 文案 / 窗口只在 shared 配置，不写死在发送逻辑里', () => {
     expect(SERVICE).toContain('CHECKIN_REMINDER_TEMPLATE_ID')
     expect(SERVICE).toContain('checkinReminderData')
+    expect(SERVICE).toContain('checkinReminderData(streakDays, unreadCounts.get(row.id) ?? 0)')
+    expect(SERVICE).toContain('streakDays: users.streakDays')
+    expect(SERVICE).toContain('lastReadDate: users.lastReadDate')
+    expect(SERVICE).toContain('currentStreakDaysOf')
+    expect(SERVICE).toContain('countUnreadNotificationsOf(rows.map((row) => row.id))')
     expect(SERVICE).not.toContain('rak1vQqHyFycH9FG6gQCtw1hChw90q03dML_jHE82G8')
     expect(SERVICE).toContain('cgi-bin/message/subscribe/send')
     expect(SERVICE).toContain('page: CHECKIN_REMINDER_PAGE')

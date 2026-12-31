@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   CHECKIN_REMINDER_ACTIVITY,
+  CHECKIN_REMINDER_NO_NOTICE,
   CHECKIN_REMINDER_PAGE,
   CHECKIN_REMINDER_TEMPLATE_ID,
-  CHECKIN_REMINDER_TIP,
   checkinReminderData,
   checkinReminderMinute,
   checkinReminderSlot,
@@ -15,24 +15,34 @@ describe('打卡提醒（订阅消息）的共享配置', () => {
     expect(CHECKIN_REMINDER_TEMPLATE_ID).toBe('rak1vQqHyFycH9FG6gQCtw1hChw90q03dML_jHE82G8')
     expect(CHECKIN_REMINDER_PAGE).toBe('pages/index/index')
     expect(CHECKIN_REMINDER_ACTIVITY).toBe('金句跟读，每日挑战')
-    expect(CHECKIN_REMINDER_TIP).toBe('连续打开天数越多，连战记录越久。')
+    expect(CHECKIN_REMINDER_NO_NOTICE).toBe('好英语的起点就是开口说')
   })
 
-  it('thing 字段不超过微信的 20 字上限', () => {
+  it('thing 字段不超过微信的 20 字上限（含动态未读数的大数场景）', () => {
     expect([...CHECKIN_REMINDER_ACTIVITY].length).toBeLessThanOrEqual(20)
-    expect([...CHECKIN_REMINDER_TIP].length).toBeLessThanOrEqual(20)
+    expect([...CHECKIN_REMINDER_NO_NOTICE].length).toBeLessThanOrEqual(20)
+    expect([...checkinReminderData(7, 2_147_483_647).thing3.value].length).toBeLessThanOrEqual(20)
   })
 
-  it('data：thing1 固定、number2 = 连战天数、thing3 固定', () => {
+  it('data：thing1 固定、number2 = 连战天数、thing3 无未读时用固定文案', () => {
     expect(checkinReminderData(7)).toEqual({
       thing1: { value: '金句跟读，每日挑战' },
       number2: { value: '7' },
-      thing3: { value: '连续打开天数越多，连战记录越久。' },
+      thing3: { value: '好英语的起点就是开口说' },
     })
+    expect(checkinReminderData(7, 0).thing3.value).toBe('好英语的起点就是开口说')
+    expect(checkinReminderData(7, -2).thing3.value).toBe('好英语的起点就是开口说')
+    expect(checkinReminderData(7, Number.NaN).thing3.value).toBe('好英语的起点就是开口说')
     expect(checkinReminderData(0).number2.value).toBe('0')
     expect(checkinReminderData(-3).number2.value).toBe('0')
     expect(checkinReminderData(3.9).number2.value).toBe('3')
     expect(checkinReminderData(Number.NaN).number2.value).toBe('0')
+  })
+
+  it('thing3：有未读通知时显示「你有 N 条新通知」', () => {
+    expect(checkinReminderData(7, 3).thing3.value).toBe('你有 3 条新通知')
+    expect(checkinReminderData(7, 1.9).thing3.value).toBe('你有 1 条新通知')
+    expect(checkinReminderData(7, 12).number2.value).toBe('7')
   })
 
   it('下发窗口按北京时间 18:00–18:59（UTC 容器里也按 +8 切）', () => {

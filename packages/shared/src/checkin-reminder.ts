@@ -4,7 +4,7 @@
  * 模板 `打卡提醒`（编号 12911）的字段：
  *   thing1  活动名称 —— 固定文案
  *   number2 已打卡天数 —— 当前连战天数（users.streak_days）
- *   thing3  温馨提示 —— 固定文案
+ *   thing3  温馨提示 —— 有未读通知时「你有 N 条新通知」，没有时固定「好英语的起点就是开口说」
  *
  * ⚠️ 模板 ID / 文案是**契约**：改了就要同步微信公众平台的模板配置，
  *    否则发送会直接报参数字段错误（43101 / 47003 一类）。
@@ -21,8 +21,8 @@ export const CHECKIN_REMINDER_PAGE = 'pages/index/index'
 
 /** {{thing1.DATA}} 固定文案（thing 字段上限 20 字） */
 export const CHECKIN_REMINDER_ACTIVITY = '金句跟读，每日挑战'
-/** {{thing3.DATA}} 固定文案（thing 字段上限 20 字） */
-export const CHECKIN_REMINDER_TIP = '连续打开天数越多，连战记录越久。'
+/** {{thing3.DATA}} 没有未读通知时的固定文案（thing 字段上限 20 字） */
+export const CHECKIN_REMINDER_NO_NOTICE = '好英语的起点就是开口说'
 
 /** 下发窗口：北京时间 18:00（含）— 19:00（不含） */
 export const CHECKIN_REMINDER_START_MINUTE = 18 * 60
@@ -39,13 +39,20 @@ export interface CheckinReminderMessageData {
 /**
  * 组装订阅消息的 `data`。
  * @param streakDays 当前连续打卡天数（负数 / 非数字按 0 兜底）
+ * @param unreadCount 当前未读通知数；> 0 时 thing3 显示「你有 N 条新通知」，否则用固定文案
  */
-export function checkinReminderData(streakDays: number): CheckinReminderMessageData {
+export function checkinReminderData(
+  streakDays: number,
+  unreadCount = 0,
+): CheckinReminderMessageData {
   const days = Number.isFinite(streakDays) ? Math.max(0, Math.trunc(streakDays)) : 0
+  const unread = Number.isFinite(unreadCount) ? Math.max(0, Math.trunc(unreadCount)) : 0
   return {
     thing1: { value: CHECKIN_REMINDER_ACTIVITY },
     number2: { value: String(days) },
-    thing3: { value: CHECKIN_REMINDER_TIP },
+    thing3: {
+      value: unread > 0 ? `你有 ${unread} 条新通知` : CHECKIN_REMINDER_NO_NOTICE,
+    },
   }
 }
 

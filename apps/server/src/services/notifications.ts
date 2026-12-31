@@ -152,18 +152,35 @@ export async function followerIdsOf(userId: number, tx: Executor = db): Promise<
 
 /** 收件人的未读数（只数未读、且是目录里认识的类型） */
 export async function countUnreadNotifications(userId: number, tx: Executor = db): Promise<number> {
-  if (!Number.isFinite(userId) || userId <= 0) return 0
-  const [row] = await tx
-    .select({ n: count() })
+  const counts = await countUnreadNotificationsOf([userId], tx)
+  return counts.get(userId) ?? 0
+}
+
+/**
+ * ⭐ 批量取多个收件人的未读数（打卡提醒这类一次发多人的场景用，避免逐人查库）。
+ * 只数未读、且是目录里认识的类型；没有未读的 id 也会在 Map 里给出 0。
+ */
+export async function countUnreadNotificationsOf(
+  userIds: Iterable<number>,
+  tx: Executor = db,
+): Promise<Map<number, number>> {
+  const ids = Array.from(new Set(userIds)).filter((id) => Number.isFinite(id) && id > 0)
+  const out = new Map<number, number>()
+  if (ids.length === 0) return out
+  const rows = await tx
+    .select({ userId: notifications.recipientId, n: count() })
     .from(notifications)
     .where(
       and(
-        eq(notifications.recipientId, userId),
+        inArray(notifications.recipientId, ids),
         isNull(notifications.readAt),
         inArray(notifications.kind, NOTIFICATION_KINDS),
       ),
     )
-  return Number(row?.n ?? 0)
+    .groupBy(notifications.recipientId)
+  for (const r of rows) out.set(Number(r.userId), Number(r.n))
+  for (const id of ids) if (!out.has(id)) out.set(id, 0)
+  return out
 }
 
 /**

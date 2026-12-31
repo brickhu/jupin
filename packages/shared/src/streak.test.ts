@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyRead, newStreakState, type StreakState } from './streak'
+import { applyRead, currentStreakDaysOf, newStreakState, type StreakState } from './streak'
 
 /**
  * Streak 的单测 —— 规则全在纯函数里，边界只能在这里钉。
@@ -79,5 +79,22 @@ describe('applyRead —— 时钟回拨', () => {
     expect(r.streakDays).toBe(9)
     expect(r.counted).toBe(false)
     expect(r.lastReadDate).toBe('2026-09-01')
+  })
+})
+
+describe('currentStreakDaysOf —— 当前仍然成立的连战天数', () => {
+  it('今天 / 昨天读过：连战还在，返回库里天数', () => {
+    expect(currentStreakDaysOf({ streakDays: 24, lastReadDate: '2026-12-31' }, '2026-12-31')).toBe(24)
+    expect(currentStreakDaysOf({ streakDays: 24, lastReadDate: '2026-12-30' }, '2026-12-31')).toBe(24)
+  })
+
+  it('⭐ 断档超过一天或从未读：当前连战是 0（库里旧值要等下次朗读才归 1）', () => {
+    expect(currentStreakDaysOf({ streakDays: 24, lastReadDate: '2026-12-29' }, '2026-12-31')).toBe(0)
+    expect(currentStreakDaysOf({ streakDays: 24, lastReadDate: null }, '2026-12-31')).toBe(0)
+    expect(currentStreakDaysOf({ streakDays: 0, lastReadDate: null }, '2026-12-31')).toBe(0)
+  })
+
+  it('时钟回拨（lastReadDate 在未来）按未断档处理', () => {
+    expect(currentStreakDaysOf({ streakDays: 9, lastReadDate: '2027-01-01' }, '2026-12-31')).toBe(9)
   })
 })

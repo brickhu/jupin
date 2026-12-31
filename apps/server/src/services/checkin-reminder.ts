@@ -26,6 +26,7 @@ import {
   CHECKIN_REMINDER_TEMPLATE_ID,
   checkinReminderData,
   checkinReminderMinute,
+  currentStreakDaysOf,
   dayStartUtc,
   today,
 } from '@jushuo/shared'
@@ -33,6 +34,7 @@ import {
 import { db } from '../db'
 import { checkinReminders, users } from '../db/schema'
 import { env } from '../env'
+import { countUnreadNotificationsOf } from './notifications'
 import { callWxApi, errText, type WxError } from './wx-access-token'
 
 const SUBSCRIBE_SEND_API = 'https://api.weixin.qq.com/cgi-bin/message/subscribe/send'
@@ -67,6 +69,7 @@ export async function sendCheckinReminders(
       id: users.id,
       openid: users.openid,
       streakDays: users.streakDays,
+      lastReadDate: users.lastReadDate,
     })
     .from(users)
     .leftJoin(
@@ -92,7 +95,18 @@ export async function sendCheckinReminders(
 
   let sent = 0
   let failed = 0
+  /** ⭐ 收件人的未读通知数（只数未读且目录认识的 kind）—— 决定 thing3 是「你有 N 条新通知」还是固定文案 */
+  const unreadCounts = await countUnreadNotificationsOf(rows.map((row) => row.id))
   for (const row of rows) {
+    /**
+     * ⚠️ `users.streak_days` 断档后要等下次朗读才归 1；提醒发给「今天还没读」的人，
+     *    必须按 lastReadDate 现算当前仍然成立的连战天数（断档超过一天 = 0），
+     *    否则断档前的旧值会被当成「已打卡天数」反复发出（用户 2026-12-31 收到固定 24）。
+     */
+    const streakDays = currentStreakDaysOf(
+      { streakDays: row.streakDays, lastReadDate: row.lastReadDate },
+      day,
+    )
     /**
      * 先抢占 (user_id, day)：唯一键保证同一用户同一天只有一次发送机会。
      * affectedRows !== 1 = 已经有人抢过（cron 重入 / 人工触发）⇒ 跳过。
@@ -112,7 +126,7 @@ export async function sendCheckinReminders(
         template_id: CHECKIN_REMINDER_TEMPLATE_ID,
         page: CHECKIN_REMINDER_PAGE,
         lang: 'zh_CN',
-        data: checkinReminderData(row.streakDays),
+        data: checkinReminderData(streakDays, unreadCounts.get(row.id) ?? 0),
       })
       await db
         .update(checkinReminders)
