@@ -912,10 +912,6 @@ export const COPY = {
         readerLabelOf4: '和其他 ',
         readerLabelOf5: ' 人跟读',
       },
-      // lib/rewarded-ad.ts
-      rewardedAd: {
-        showRewardedAdErrorText: '当前微信版本暂不支持广告',
-      },
       // lib/route.ts
       route: {
         failTitle: '打开搜索失败',

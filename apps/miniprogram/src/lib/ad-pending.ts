@@ -1,5 +1,5 @@
 import { claimAdEnergy } from './api/client'
-import { forgetPendingClaim, readPendingClaims } from '../pages/me/lib/ad-energy'
+import { forgetPendingClaim, readPendingClaims } from './ad-pending-store'
 
 /**
  * ⭐ **投递本地待补的广告发奖请求**（看完广告但当时请求没送达 / 服务不可用）。
