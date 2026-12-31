@@ -7,7 +7,8 @@
  *     再把 `kind: 'detail'` 报给控制器；
  *   · **首页控制器**：只把「要看哪一句」转给宿主（`openSentenceDetail`）；
  *   · **首页页面**：用 `ROUTES` 跳到这里；
- *   · **本页**：只取数据、只展示 —— 不加任何写操作 / 新交互。
+ *   · **本页**：只取数据、只展示；不写任何数据。搜索落地另有两个只读导航：
+ *     「去跟读这一句」回首页锁定，和「浏览全部英文金句」进公开句库目录。
  *
  * ## 数据从哪来
  *
@@ -16,9 +17,18 @@
  *     主题、词表、challenge / tips 都在 `ArticleDetail` 里；
  *   · 参与 / 收藏人数走 `lib/stats.ts`：首次最多等 1.2s，未到就先用 store 中已有值
  *     或未知态展示，拿到后只回填两项数字；结果仍在全局 store，本页只读 `statsOf`。
+ *
+ * ## 公开句库目录（PRD §7.11c）
+ *
+ *   · 没有 `articleId` 时，同一路由是公开、分页的句库目录（`?page=N`，每页 50 句）。
+ *     每条用真实 `<navigator>` 指向 `?articleId=` 的公开句页，上一页 / 下一页也是
+ *     navigator —— 这是微信搜一搜爬虫顺着页面链接发现全库的入口，不是给用户看的空态。
+ *   · 有 `articleId` 时仍是句子详情：标题由原句 / 译文生成，同时交给
+ *     `wx.setNavigationBarTitle` 与分享回调；不在隐藏节点里堆关键词。
  */
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
-import { fetchPlayStats } from '../../lib/api/client'
+import { fetchArticleLibrary, fetchPlayStats } from '../../lib/api/client'
+import { backToHome } from '../../lib/route'
 import { loadPlayItemInfo } from '../../lib/play-item'
 import { ensureStats, statsFreshnessOf, statsOf } from '../../lib/stats'
 import { VOICES } from '@jushuo/shared'
@@ -27,6 +37,18 @@ import {
   buildSentenceView,
   type SentenceView,
 } from './sentence-view'
+import {
+  SENTENCE_LIBRARY_PAGE_SIZE,
+  sentenceDirectoryRowsOf,
+  sentenceDetailUrl,
+  sentenceDocumentTitle,
+  sentenceLibraryHasNext,
+  sentenceLibraryOffset,
+  sentenceLibraryPageOf,
+  sentenceLibraryPageUrl,
+  sentenceLibraryTitle,
+  type SentenceDirectoryRow,
+} from './sentence-seo'
 import { COPY } from '../../copy/zh-CN'
 
 Page({
@@ -36,6 +58,16 @@ Page({
     navTop: 0,
     loading: true,
     error: '',
+    /** 公开页标题（加载后替换；空 / 加载中时用兜底，不能留页面 JSON 的旧标题） */
+    pageTitle: COPY.messages.pages.sentenceIndex.documentTitleFallback,
+    /** 没有 articleId = 公开句库目录（PRD §7.11c）；有 articleId = 句子详情 */
+    isLibrary: false,
+    /** 句库目录行；`url` 是 `<navigator>` 的真实落点，不是点击回调 */
+    libraryRows: [] as SentenceDirectoryRow[],
+    libraryPage: 1,
+    libraryPrevUrl: '',
+    libraryNextUrl: '',
+    libraryUrl: sentenceLibraryPageUrl(1),
     /** 正文主题色兼容字段：句子详情使用全局页面主题，不在正文区绘制主题色卡片。 */
     bg: '#ffffff',
     fg: '#111111',
@@ -83,10 +115,23 @@ Page({
   loadSeq: 0,
 
   onLoad(query?: Record<string, string | undefined>) {
-    this.setData({ navTop: navPadTop(), articleId: String(query?.articleId ?? '').trim() })
+    const articleId = String(query?.articleId ?? '').trim()
+    const isLibrary = articleId === ''
+    const libraryPage = sentenceLibraryPageOf(query?.page)
+    this.setData({
+      navTop: navPadTop(),
+      articleId,
+      isLibrary,
+      libraryPage,
+      pageTitle: isLibrary
+        ? sentenceLibraryTitle(libraryPage)
+        : COPY.messages.pages.sentenceIndex.documentTitleFallback,
+    })
     /** 打开右上角转发 / 朋友圈入口；标题由下面两个回调决定 */
     wx.showShareMenu?.({ menus: ['shareAppMessage', 'shareTimeline'] })
-    void this.load()
+    this.applyPageTitle(this.data.pageTitle)
+    if (isLibrary) void this.loadLibrary(libraryPage)
+    else void this.load()
   },
 
   /** 内容滚到导航栏底下时让它落白底（与其它用 nav-bar 的页同一条） */
@@ -94,29 +139,51 @@ Page({
     notifyNavScroll(this, e.scrollTop)
   },
 
-  /** 分享给好友：听读挑战 + 挑战宣言（老句子没有 challenge 时退回正文） */
+  /** 分享给好友：标题与页面标题 / 搜一搜索引标题同源 */
   onShareAppMessage() {
+    if (this.data.isLibrary) {
+      return {
+        title: this.shareTitle(),
+        path: sentenceLibraryPageUrl(this.data.libraryPage),
+      }
+    }
     return {
       title: this.shareTitle(),
-      path: '/pages/sentence/index?articleId=' + this.data.articleId,
+      path: sentenceDetailUrl(this.data.articleId),
     }
   },
 
   /** 分享到朋友圈：朋友圈只能用 query 传参 */
   onShareTimeline() {
+    if (this.data.isLibrary) {
+      return {
+        title: this.shareTitle(),
+        query: this.data.libraryPage > 1 ? 'page=' + this.data.libraryPage : '',
+      }
+    }
     return { title: this.shareTitle(), query: 'articleId=' + this.data.articleId }
   },
 
-  /** 标题的唯一拼接点 */
+  /** 分享标题直接使用当前公开页标题，避免分享文案与搜索标题各说一套 */
   shareTitle(): string {
-    const challenge = String(this.data.challenge ?? '').trim()
-    const text = String(this.data.text ?? '').trim()
-    const subject = challenge || text
-    return subject ? '🎧' + subject : '🎧'
+    return this.data.pageTitle || COPY.messages.pages.sentenceIndex.documentTitleFallback
+  },
+
+  /** 页面标题的唯一落点：自定义导航栏与微信原生标题必须同时更新 */
+  applyPageTitle(title: string): void {
+    const next = String(title || '').trim() || COPY.messages.pages.sentenceIndex.documentTitleFallback
+    if (next !== this.data.pageTitle) this.setData({ pageTitle: next })
+    wx.setNavigationBarTitle({ title: next })
   },
 
   onRetry() {
-    void this.load()
+    if (this.data.isLibrary) void this.loadLibrary()
+    else void this.load()
+  },
+
+  /** 搜索 / 分享落地：回首页并锁定这一句，录音仍在首页发生，本页不写数据 */
+  onGoRead() {
+    if (this.data.articleId) backToHome(this.data.articleId)
   },
 
   onUnload() {
@@ -187,14 +254,17 @@ Page({
       const voiceLabels = loaded.detail.audio
         ? VOICES.filter((v) => v.lang === (loaded.detail.lang || 'en')).map((v) => v.label)
         : []
+      const pageTitle = sentenceDocumentTitle(view.text, view.translation)
       this.setData({
         loading: false,
         playsText,
         rateText,
+        pageTitle,
         ...view,
         voiceLabels,
         coverUrl: loaded.coverSrc,
       })
+      wx.setNavigationBarTitle({ title: pageTitle })
       /**
        * 统计是活数：本次没有刚拉到就后台补一次（与在飞请求共享 Promise），
        * 到货后只回填两项人数，不重新 setData 整页词表。失败保持旧值 / 未知。
@@ -219,6 +289,38 @@ Page({
     } catch (err) {
       if (seq !== this.loadSeq) return
       this.setData({ loading: false, error: (err as Error).message || COPY.messages.pages.sentenceIndex.load })
+    }
+  },
+
+  /**
+   * 公开句库目录（无 articleId）。只列公开已上线、有正文的句子；失败保留错误态，
+   * 不把目录伪装成空库。目录的条目链接和分页链接由 WXML 的 `<navigator>` 输出真实路径。
+   */
+  async loadLibrary(page?: number): Promise<void> {
+    const safePage = sentenceLibraryPageOf(String(page ?? this.data.libraryPage))
+    const offset = sentenceLibraryOffset(safePage)
+    const seq = ++this.loadSeq
+    this.setData({ loading: true, error: '', libraryPage: safePage })
+    try {
+      const result = await fetchArticleLibrary({
+        limit: SENTENCE_LIBRARY_PAGE_SIZE,
+        offset,
+      })
+      if (seq !== this.loadSeq) return
+      const rows = sentenceDirectoryRowsOf(result.items)
+      const hasNext = sentenceLibraryHasNext(result.total, offset, result.items.length)
+      this.setData({
+        loading: false,
+        libraryRows: rows,
+        libraryPrevUrl: safePage > 1 ? sentenceLibraryPageUrl(safePage - 1) : '',
+        libraryNextUrl: hasNext ? sentenceLibraryPageUrl(safePage + 1) : '',
+      })
+    } catch (err) {
+      if (seq !== this.loadSeq) return
+      this.setData({
+        loading: false,
+        error: (err as Error).message || COPY.messages.pages.sentenceIndex.libraryLoad,
+      })
     }
   },
 })

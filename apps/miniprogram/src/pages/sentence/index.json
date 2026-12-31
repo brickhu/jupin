@@ -1,6 +1,6 @@
 {
   "navigationStyle": "custom",
-  "navigationBarTitleText": "金句详情",
+  "navigationBarTitleText": "英文跟读｜金句详情",
   "usingComponents": {
     "nav-bar": "/components/nav-bar/nav-bar",
     "ui-icon": "/components/ui-icon/ui-icon",

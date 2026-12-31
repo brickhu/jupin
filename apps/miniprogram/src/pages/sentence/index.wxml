@@ -2,9 +2,13 @@
   金句详情（只读二级页，Figma pages/sentence/detail）。
   ⚠️ 这一页不显示封面图；正文置于页面底色上，不跟随句子的 theme。
   ⚠️ 不展示词汇表（用户 2026-12-30 定）：只展示句子内容 / 读法 / 知识点 / 句子资料。
+  ⚠️ 无 articleId 时同一路由是公开句库目录（PRD §7.11c）：
+     每条用真实 <navigator> 指向公开句页，上一页 / 下一页也是 navigator —— 不要改成
+     点击回调或 JS 跳转，微信爬虫靠这些页面内链接发现全库。
+  ⚠️ 关键词只放在用户可见的标题 / 标签 / 练习提示里；不要加隐藏文案或堆砌。
 -->
 <view class="min-h-[100vh] box-border pb-[36rpx]" style="padding-top:{{navTop}}px">
-  <nav-bar id="nav" title="{{copy.quoteDetail}}" />
+  <nav-bar id="nav" title="{{pageTitle}}" />
 
   <page-loading wx:if="{{loading}}" />
 
@@ -15,16 +19,52 @@
     </view>
   </view>
 
+  <!-- 公开句库目录（没有 articleId）：可爬、可翻页、每条直达句页 -->
+  <view class="px-5 pt-3 pb-8" wx:elif="{{isLibrary}}">
+    <text class="block text-lg font-semibold leading-snug text-page-on">{{copy.libraryHeading}}</text>
+    <text class="block mt-2 text-sm leading-[1.65] text-page-on/60">{{copy.libraryIntro}}</text>
+
+    <view wx:if="{{!libraryRows.length}}" class="mt-10 text-center">
+      <text class="text-sm text-page-on/50">{{copy.libraryEmpty}}</text>
+    </view>
+
+    <view wx:for="{{libraryRows}}" wx:key="articleId" class="mt-5 pb-5 border-b-[1rpx] border-b-solid border-b-page-2">
+      <navigator url="{{item.url}}" hover-class="opacity-60">
+        <text class="block text-md leading-[1.45] text-page-on">{{item.text}}</text>
+        <text class="block mt-2 text-sm leading-[1.55] text-page-on/55" wx:if="{{item.translation}}">{{item.translation}}</text>
+      </navigator>
+    </view>
+
+    <view class="mt-5 flex items-center justify-between">
+      <navigator wx:if="{{libraryPrevUrl}}" url="{{libraryPrevUrl}}" hover-class="opacity-60">
+        <text class="block px-2 py-2 text-sm text-accent">{{copy.prevPage}}</text>
+      </navigator>
+      <view wx:else class="w-0.5n"></view>
+      <navigator wx:if="{{libraryNextUrl}}" url="{{libraryNextUrl}}" hover-class="opacity-60">
+        <text class="block px-2 py-2 text-sm text-accent">{{copy.nextPage}}</text>
+      </navigator>
+      <view wx:else class="w-0.5n"></view>
+    </view>
+  </view>
+
   <view class="px-5 pt-3" wx:else>
     <!-- 引号 + 英文正文 + 中文译文 -->
     <view class="flex gap-3 pb-6">
       <view class="opacity-50 size-1n text-lg flex items-center">“</view>
-      <view class="flex-1 flex flex-col gap-3">
-        <text class="text-lg leading-loose">{{text}}</text>
-        <text class="opacity-50" wx:if="{{translation}}">{{translation}}</text>
+      <view class="flex-1 flex flex-col gap-4">
+        <view class="flex flex-col gap-1">
+          <text class="text-[22rpx] leading-none text-page-on/45">{{copy.originalLabel}}</text>
+          <text class="text-lg leading-loose">{{text}}</text>
+        </view>
+        <view class="flex flex-col gap-1" wx:if="{{translation}}">
+          <text class="text-[22rpx] leading-none text-page-on/45">{{copy.translationLabel}}</text>
+          <text class="opacity-50">{{translation}}</text>
+        </view>
       </view>
-      
     </view>
+
+    <!-- 跟读 / 影子跟读只作为练习方法描述，不新增产品模式 -->
+    <text class="block mb-5 text-xs leading-[1.65] text-page-on/55">{{copy.practiceHint}}</text>
 
     <!-- 三列统计：数字未知时仍显示 —，不能当成 0 -->
     <view class="grid grid-cols-3 pt-3 pb-[20rpx] border-t-[1rpx] border-t-solid border-t-page-2">
@@ -188,12 +228,24 @@
       </view>
     </view>
 
-    <!-- 与首页共用分享菜单；这段是页面底部的紫色主操作 -->
-    <view class="my-5 h-3n rounded-full bg-primary text-primary-on flex items-center justify-center"
-          bindtap="onOpenQuoteShare" hover-class="opacity-80">
-      <ui-icon name="local:share" class="text-md leading-none" />
-      <text class="ml-[12rpx] text-md">{{copy.shareSentence}}</text>
+    <!-- 搜索 / 分享落地：去跟读只回首页锁定这一句，录音仍在首页发生 -->
+    <view class="mt-5 h-3n rounded-full bg-primary text-primary-on flex items-center justify-center"
+          bindtap="onGoRead" hover-class="opacity-80">
+      <text class="text-md">{{copy.goRead}}</text>
     </view>
+
+    <!-- 分享仍是独立动作；与首页共用同一个分享菜单 -->
+    <view class="mt-3 h-3n rounded-full border-[2rpx] border-solid border-page-2 flex items-center justify-center"
+          bindtap="onOpenQuoteShare" hover-class="opacity-70">
+      <ui-icon name="local:share" class="text-md leading-none" />
+      <text class="ml-[12rpx] text-md text-page-on/70">{{copy.shareSentence}}</text>
+    </view>
+
+    <navigator url="{{libraryUrl}}" hover-class="opacity-60">
+      <view class="mt-2 py-2 flex items-center justify-center">
+        <text class="text-sm text-page-on/50">{{copy.browseAll}}</text>
+      </view>
+    </navigator>
   </view>
 
   <quote-share show="{{quoteShareVisible}}" article-id="{{articleId}}" text="{{text}}"

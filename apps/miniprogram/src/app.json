@@ -112,7 +112,6 @@
     "backgroundTextStyle": "@bgTextStyle"
   },
   "style": "v2",
-  "sitemapLocation": "sitemap.json",
   "usingComponents": {
     "boot-overlay": "/components/boot-overlay/boot-overlay",
     "page-loading": "/components/page-loading/page-loading"
