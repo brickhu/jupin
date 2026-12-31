@@ -1,6 +1,6 @@
 <!-- -- 给改代码的人 --
-  声纹授权协议（独立公开页，PRD §7.16）。
-  ⚠️ 协议正文只从 COPY.pages.legalVoice 取；[version] 与 lib/voice-consent.ts 的版本号同源。
+  录音采集协议（独立公开页，PRD §7.16）。
+  ⚠️ 协议正文只从 COPY.pages.legalVoice 取；[version] 与 lib/voice-consent.ts 的日期同源。
   ⚠️ 不要在这页放未实现的撤回按钮；当前撤回与删除通过文末联系方式申请。
 -->
 <view class="min-h-[100vh] box-border pb-[60rpx]" style="padding-top:{{navTop}}px">

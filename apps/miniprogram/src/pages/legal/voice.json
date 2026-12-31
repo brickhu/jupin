@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "声纹授权协议",
+  "navigationBarTitleText": "录音采集协议",
   "usingComponents": {
     "nav-bar": "/components/nav-bar/nav-bar"
   }

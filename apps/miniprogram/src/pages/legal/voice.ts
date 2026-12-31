@@ -1,5 +1,5 @@
 /**
- * ⭐ 《声纹授权协议》独立公开页（PRD §7.16）。
+ * ⭐ 《录音采集协议》独立公开页（PRD §7.16）。
  *
  * 加入页和首次录音授权半屏都打开这一页。本文案不是散落在模板里的营销段落：
  * 版本号来自 `lib/voice-consent.ts`，和本地同意记录共用一份；改协议正文时
@@ -7,7 +7,7 @@
  */
 import { navPadTop } from '../../lib/nav'
 import { COPY } from '../../copy/zh-CN'
-import { VOICE_CONSENT_VERSION } from '../../lib/voice-consent'
+import { VOICE_CONSENT_DATE } from '../../lib/voice-consent'
 
 const LEGAL = COPY.pages.legalVoice
 
@@ -26,7 +26,7 @@ Page({
   data: {
     copy: COPY.pages.legalVoice,
     navTop: 0,
-    version: VOICE_CONSENT_VERSION,
+    version: VOICE_CONSENT_DATE,
     sections: SECTIONS,
   },
 

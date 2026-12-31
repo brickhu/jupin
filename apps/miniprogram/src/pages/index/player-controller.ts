@@ -235,7 +235,7 @@ export interface PlayerControllerHost {
    */
   openSentenceDetail?: (articleId: string) => void
   /**
-   * ⭐ 语音评分前没有当前版本的声纹授权时，请求首页展示独立授权半屏。
+   * ⭐ 语音评分前没有当前版本的录音采集授权时，请求首页展示独立授权半屏。
    *    回调由首页在用户明确同意后调用；未同意时不要调用。
    */
   requestVoiceConsent?: (onAgreed: () => void) => void
@@ -1149,7 +1149,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
   async function requestRecording(clickAt: number): Promise<void> {
     if (destroyed) return
     /**
-     * ⭐ 声纹授权先于麦克风权限与录音（PRD §7.16）。
+     * ⭐ 录音采集授权先于麦克风权限与录音（PRD §7.16）。
      *    注册同意只是一种通过方式；老用户、换设备、协议更新后，都在这里补一次
      *    「明确同意当前版本」。没有同意就不继续问麦克风、更不进入录音态。
      */

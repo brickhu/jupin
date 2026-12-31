@@ -91,7 +91,7 @@ describe('播放控制器 · 句子详情意图转发', () => {
   })
 })
 
-describe('播放控制器 · 声纹授权门禁', () => {
+describe('播放控制器 · 录音采集授权门禁', () => {
   it('没有当前版本同意时先请求宿主展示授权，不直接进入麦克风流程', () => {
     wx.removeStorageSync('jushuo.voiceConsent')
     const requestVoiceConsent = vi.fn()

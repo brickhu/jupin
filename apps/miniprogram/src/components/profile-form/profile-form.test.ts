@@ -14,7 +14,7 @@ const JSON_SRC = JSON.parse(read('profile-form.json')) as {
 
 /**
  * ⭐ 资料表单的守门：加入页 / 修改资料页共用同一份布局、控件、校验与提交状态；
- *    《声纹授权协议》与 footer 只在加入页出现，修改资料页在原协议位显示一行加入时间灰字。
+ *    《录音采集协议》与 footer 只在加入页出现，修改资料页在原协议位显示一行加入时间灰字。
  * ⚠️ 不让裸 input / textarea 或未注册的新控件回到这份表单里。
  */
 describe('profile-form 的统一表单', () => {
@@ -104,7 +104,7 @@ describe('profile-form 的统一表单', () => {
     expect(TS).toContain('agreed: this.data.registerMode !== true || this.data.agreed === true')
   })
 
-  it('加入页勾选《声纹授权协议》，标题是独立二级页链接，注册成功才记同意', () => {
+  it('加入页勾选《录音采集协议》，标题是独立二级页链接，注册成功才记同意', () => {
     expect(FLAT).toContain('<navigator url="{{agreementUrl}}" hover-class="opacity-60">')
     expect(FLAT).toContain('{{copy.agreementTitle}}')
     expect(FLAT).not.toContain('服务条款')

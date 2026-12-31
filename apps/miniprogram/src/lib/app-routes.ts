@@ -31,7 +31,7 @@ export const ROUTES = {
   join: { url: '/pages/join/join', route: 'pages/join/join' },
   /** ⭐ 审核账号密码登录（仅配置了 REVIEW_LOGIN_* 的 prod 可用） */
   reviewLogin: { url: '/pages/join/login', route: 'pages/join/login' },
-  /** ⭐ 声纹授权协议（公开二级页；加入页与首次录音授权半屏都打开它） */
+  /** ⭐ 录音采集协议（公开二级页；加入页与首次录音授权半屏都打开它） */
   voiceAgreement: { url: '/pages/legal/voice', route: 'pages/legal/voice' },
   profileEdit: { url: '/pages/me/edit-user/edit-user', route: 'pages/me/edit-user/edit-user' },
   profileHome: { url: '/pages/profile/profile', route: 'pages/profile/profile' },

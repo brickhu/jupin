@@ -11,7 +11,7 @@ const JSON_SRC = JSON.parse(read('./voice-consent.json')) as {
   styleIsolation?: string
 }
 
-describe('首次录音前声纹授权半屏', () => {
+describe('首次录音前录音采集授权半屏', () => {
   it('使用独立半屏和统一勾选控件，组件注册完整', () => {
     expect(JSON_SRC.usingComponents).toMatchObject({
       'half-screen-dialog': '/components/half-screen-dialog/half-screen-dialog',
@@ -34,9 +34,11 @@ describe('首次录音前声纹授权半屏', () => {
     expect(WXML).toContain('{{copy.point3}}')
     expect(WXML).toContain('<navigator url="{{agreementUrl}}"')
     expect(TS).toContain('agreementUrl: ROUTES.voiceAgreement.url')
-    expect(COPY.components.voiceConsent.title).toBe('声纹授权协议')
+    expect(COPY.components.voiceConsent.title).toBe('录音采集协议')
     expect(COPY.components.voiceConsent.agree).toBe('同意并开始录音')
     expect(COPY.components.voiceConsent.decline).toBe('暂不同意')
+    expect(COPY.components.voiceConsent.point3).toContain('不采集')
+    expect(COPY.components.voiceConsent.point3).toContain('不提取声纹')
   })
 
   it('点同意 / 暂不同意都只抛事件，不在组件里录音或记同意', () => {

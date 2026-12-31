@@ -41,7 +41,7 @@ function methodBody(src: string, name: string): string {
 }
 
 describe('提交检测链路 —— 录音与提交的边界', () => {
-  it('声纹授权门禁在请求麦克风权限 / 开始录音之前；没有同意不进入录音流程', () => {
+  it('录音采集授权门禁在请求麦克风权限 / 开始录音之前；没有同意不进入录音流程', () => {
     const body = fnBody(CONTROLLER, 'requestRecording')
     const consent = body.indexOf('hasVoiceConsent()')
     const request = body.indexOf('host.requestVoiceConsent')

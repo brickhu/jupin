@@ -26,7 +26,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('声纹授权同意记录', () => {
+describe('录音采集授权同意记录', () => {
   it('默认未同意；记录当前版本后视为同意', () => {
     expect(hasVoiceConsent()).toBe(false)
     expect(markVoiceConsent()).toBe(true)

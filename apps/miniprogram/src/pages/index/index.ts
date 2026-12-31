@@ -231,7 +231,7 @@ Page({
     quoteShare: blankQuoteShare(),
     /** ⭐ 最佳战绩分享菜单（prd §7.11a）：统一 action-sheet，先选带不带语音 */
     bestShare: { visible: false, articleId: '' },
-    /** ⭐ 首次录音前的独立声纹授权半屏（prd §7.16） */
+    /** ⭐ 首次录音前的独立录音采集授权半屏（prd §7.16） */
     voiceConsentVisible: false,
     /**
      * ⚠️ 不参与渲染的内部状态 —— 放 data 只是因为"组件的类型不会因自定义实例字段整体退化"；
@@ -302,7 +302,7 @@ Page({
         this.openBestPage(articleId, toast)
       },
       /**
-       * ⭐ 录音前没有当前版本的声纹授权：先弹独立半屏。
+       * ⭐ 录音前没有当前版本的录音采集授权：先弹独立半屏。
        *    同意前不调用麦克风、不进入录音态；用户同意后把回调续跑。
        */
       requestVoiceConsent: (onAgreed: () => void) => {
@@ -386,7 +386,7 @@ Page({
     this.setData({ userSheetVisible: false })
   },
 
-  /** 声纹授权半屏：同意才记版本并续跑录音；不同意 / 关闭都解锁按钮且不采集 */
+  /** 录音采集授权半屏：同意才记版本并续跑录音；不同意 / 关闭都解锁按钮且不采集 */
   onVoiceConsentAgree() {
     this.setData({ voiceConsentVisible: false })
     if (!markVoiceConsent()) {

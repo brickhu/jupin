@@ -85,7 +85,7 @@
                  bind:voiceerror="onSharedInviteVoiceError"
                  bind:listendenied="onSharedInviteListenDenied" />
 
-  <!-- ⭐ 首次录音前的独立声纹授权（prd §7.16）：同意才继续；不同意不碰麦克风 -->
+  <!-- ⭐ 首次录音前的独立录音采集授权（prd §7.16）：同意才继续；不同意不碰麦克风 -->
   <voice-consent show="{{voiceConsentVisible}}"
                  bind:agree="onVoiceConsentAgree"
                  bind:decline="onVoiceConsentDecline"

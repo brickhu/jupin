@@ -1,7 +1,7 @@
 <!--
   ⭐ 资料表单（加入页 / 修改资料页共用，见 profile-form.ts 的说明）。
 
-  ⚠️ 加入页四块之间统一 gap-8：头像 → 输入表单 → 《声纹授权协议》 → 确认按钮；
+  ⚠️ 加入页四块之间统一 gap-8：头像 → 输入表单 → 《录音采集协议》 → 确认按钮；
       修改资料页不显示协议与底部文案，原协议位改为一行灰字「加入于…」。
       表单行全是 ui-field（label + 控件槽），文本控件只用 ui-input / ui-textarea，
       下拉只用 ui-select，头像只用 ui-avatar-picker；别在这里重新写原生控件。
@@ -43,7 +43,7 @@
     </block>
   </view>
 
-  <!-- 《声纹授权协议》：圆钮与「我已阅读并同意」可切换；标题是独立链接，不切换勾选 -->
+  <!-- 《录音采集协议》：圆钮与「我已阅读并同意」可切换；标题是独立链接，不切换勾选 -->
   <view wx:if="{{registerMode}}" class="flex items-center justify-center gap-2">
     <ui-checkbox checked="{{agreed}}" disabled="{{saving}}" bind:change="onAgreeChange" />
     <view class="flex items-center text-sm gap-0.5">
