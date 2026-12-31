@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `show_recording` boolean DEFAULT true NOT NULL;

@@ -44,6 +44,7 @@
                                 dims="{{item.dims}}" parts="{{item.parts}}" variants="{{item.variants}}"
                                 durationMs="{{item.durationMs}}" participationId="{{item.participationId}}"
                                 timeText="{{item.timeText}}" likeCount="{{item.likeCount}}" liked="{{item.liked}}"
+                                showRecording="{{item.showRecording}}"
                                 canListen="{{participated}}"
                                 bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError"
                                 bind:listendenied="onListenDenied"
@@ -88,6 +89,7 @@
   <!-- 点词块：统一的词级评分明细面板（与确认页 / 最佳战绩共用 word-score-sheet） -->
   <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}"
                     participation-id="{{wordScore.participationId}}" can-listen="{{wordScore.canListen}}"
+                    show-mine-audio="{{wordScore.showMineAudio}}"
                     bind:close="onWordScoreClose" bind:listendenied="onListenDenied" />
 
   <!-- -- 给改代码的人 -- ⭐ 单击词块：该用户这个词的录音提示条（同首页样式；单词按分数上分值色 + 后面跟分数数值） -- -->

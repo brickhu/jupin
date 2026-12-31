@@ -47,6 +47,7 @@ import {
   PointsResponseSchema,
   WordStatsResponseSchema,
   AdEnergyResponseSchema,
+  RecordingVisibilityResponseSchema,
 } from '../openapi/schemas'
 
 /**
@@ -151,9 +152,12 @@ userRoutes.openapi(participationsRoute, async (c) => {
         bestWordScores: submissions.wordScores,
         /** ⭐ 录音时长（毫秒）—— 本地存储没有 audio_url，时长要单独给 */
         bestDurationMs: participations.audioDurationMs,
+        /** ⭐ 用户级「展示我的录音」开关 */
+        showRecording: users.showRecording,
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
+    .innerJoin(users, eq(users.id, participations.userId))
     .innerJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
     .where(eq(participations.userId, userId))
     .orderBy(desc(participations.lastAt), desc(participations.id))
@@ -352,6 +356,48 @@ userRoutes.openapi(meRoute, async (c) => {
    *    构造逻辑抽在 services/me-view.ts，与 `POST /api/auth/register` 共用。
    */
   return c.json({ ok: true, data: await buildMeView(user) }, 200)
+})
+
+/**
+ * ⭐ **设置是否公开展示被采纳的录音**（PRD §7.17）。
+ *
+ * 用户级开关，默认开启。关闭后公开榜单 / 分享回流 / 词级听音都不下发音频，
+ * 本人页面不受影响。写入口只在这里；值直接回写入库后的真相。
+ */
+const recordingVisibilityRoute = createRoute({
+  method: 'post',
+  path: '/recording-visibility',
+  tags: ['我的'],
+  summary: '设置是否公开展示我的录音',
+  security: [{ userToken: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({ showRecording: z.boolean() }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: RecordingVisibilityResponseSchema } },
+      description: '成功（写入后的权威值）',
+    },
+    400: errorResponse('showRecording 必须是布尔值'),
+  },
+})
+
+userRoutes.openapi(recordingVisibilityRoute, async (c) => {
+  const body = (await c.req.json().catch(() => null)) as { showRecording?: unknown } | null
+  if (typeof body?.showRecording !== 'boolean') {
+    return c.json({ ok: false as const, error: 'showRecording 必须是布尔值' }, 400)
+  }
+  await db
+    .update(users)
+    .set({ showRecording: body.showRecording })
+    .where(eq(users.id, c.get('userId')))
+  return c.json({ ok: true as const, data: { showRecording: body.showRecording } }, 200)
 })
 
 /**

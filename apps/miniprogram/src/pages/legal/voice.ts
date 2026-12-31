@@ -20,6 +20,7 @@ const SECTIONS = [
   { title: LEGAL.s6Title, body: LEGAL.s6Body },
   { title: LEGAL.s7Title, body: LEGAL.s7Body },
   { title: LEGAL.s8Title, body: LEGAL.s8Body },
+  { title: LEGAL.s9Title, body: LEGAL.s9Body },
 ]
 
 Page({

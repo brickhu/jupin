@@ -64,6 +64,14 @@ export const users = mysqlTable('users', {
   /** 简介：最多 200 字；null = 未填 */
   bio: varchar('bio', { length: 200 }),
 
+  /**
+   * ⭐ 是否公开展示被采纳的录音（用户级，默认开启）。
+   * 关闭后：公开榜单 / 分享回流 / 词级听音都不再下发音频，带语音分享也隐藏；
+   * 本人仍可在最佳战绩、我的跟读里回听。只控制「被采纳的那一份」的对外音频，
+   * 不影响单次提交记录（submission）仅本人可听的规则。
+   */
+  showRecording: boolean('show_recording').notNull().default(true),
+
 
   /** 账号状态：normal | banned | deleted（防刷只有「当日暂停」是不够的，需要长期维度） */
   status: varchar('status', { length: 16 }).notNull().default('normal'),

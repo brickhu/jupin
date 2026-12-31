@@ -10,8 +10,8 @@
  *    应把同样的版本号记录到服务端，而不是继续扩大本地缓存的含义。
  */
 export const VOICE_CONSENT_DATE = '2026-12-31'
-/** 协议内容版本：2026-12-31.2 改为《录音采集协议》并把运营者改为成都如晤科技有限公司 */
-export const VOICE_CONSENT_VERSION = '2026-12-31.2'
+/** 协议内容版本：.3 补充用户可开放 / 隐藏自己的录音 */
+export const VOICE_CONSENT_VERSION = '2026-12-31.3'
 
 const KEY = 'jushuo.voiceConsent'
 

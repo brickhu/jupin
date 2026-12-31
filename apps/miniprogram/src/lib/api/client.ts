@@ -16,6 +16,7 @@ import type {
   WxacodeResponse,
   ProfileUpdate,
   ProfileUpdateResponse,
+  RecordingVisibilityResponse,
   UserProfileResponse,
   FollowStateResponse,
   NotificationListResponse,
@@ -1542,6 +1543,17 @@ export function saveProfile(input: ProfileUpdate): Promise<ProfileUpdateResponse
   return request<ProfileUpdateResponse>('/api/user/profile', {
     method: 'POST',
     data: input,
+  })
+}
+
+/**
+ * ⭐ 设置是否公开展示被采纳的录音（PRD §7.17）。
+ * 关闭后公开榜单 / 分享回流 / 带语音小程序码都不再给出音频；本人仍能回听。
+ */
+export function setRecordingVisibility(showRecording: boolean): Promise<RecordingVisibilityResponse> {
+  return request<RecordingVisibilityResponse>('/api/user/recording-visibility', {
+    method: 'POST',
+    data: { showRecording },
   })
 }
 

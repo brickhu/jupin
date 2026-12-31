@@ -23,6 +23,7 @@ function record(patch: Partial<ParticipationRecord> = {}): ParticipationRecord {
     lastAt: '2026-12-09T00:00:00.000Z',
     reachedAt: '2026-12-09T00:00:00.000Z',
     likeCount: 0,
+    showRecording: true,
     theme: null,
     audio: null,
     scoreParts: null,

@@ -10,7 +10,7 @@ import { playbackRefOf } from './recording'
 import { confirmedParticipation } from './participation-filter'
 import { addWordStatsForSubmission, rebuildWordStatsForUser } from './word-stats'
 
-import { articles, participationLikes, participations, submissions } from '../db/schema'
+import { articles, participationLikes, participations, submissions, users } from '../db/schema'
 
 /**
  * ⭐⭐ **参与记录的唯一写入方**。
@@ -446,6 +446,8 @@ export interface ParticipationRecordSource {
   bestWordScores?: string | null
   /** ⭐ 录音时长（毫秒） */
   bestDurationMs?: number | null
+  /** ⭐ 用户级「展示我的录音」开关（公开接口据此决定是否下发 audio） */
+  showRecording?: boolean | null
   /** ⭐ 对外地址（派生值，见 participationIdOf） */
   id: string
   /** 连读标注**快照**（与 words 一一对应；老记录没有 ⇒ 空数组） */
@@ -520,6 +522,7 @@ export function toParticipationRecord(
       ? new Date(row.reachedAt as unknown as string).toISOString()
       : new Date(row.lastAt as unknown as string).toISOString(),
     likeCount: Number(row.likeCount ?? 0),
+    showRecording: row.showRecording !== false,
     theme: row.theme,
     // ── ⭐⭐ 竞技档案（见 prd §7.2）───────────────────────────────────────
     /** ⚠️ 老列是 JSON 文本，解析失败就当作没有（**不要**让一条脏数据把整个列表打挂） */
@@ -794,9 +797,12 @@ export async function participationRecordById(
       bestSubmissionId: participations.bestSubmissionId,
       bestWordScores: submissions.wordScores,
       bestDimensions: submissions.dimensions,
+      /** ⭐ 用户级「展示我的录音」开关：false 时公开接口一律不下发 audio */
+      showRecording: users.showRecording,
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
+    .innerJoin(users, eq(users.id, participations.userId))
     .leftJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
     .where(and(confirmedParticipation, eq(participations.id, participationId)))
     .limit(1)
@@ -817,7 +823,7 @@ export async function participationRecordById(
    * ⚠️ `withAudio:false` 时**连解析都不做**（默认不公开，公开详情不带 token 时用）：
    *    否则每次生成小程序码都要白跑一次对象存储。
    */
-  if (opts.withAudio === false) {
+  if (opts.withAudio === false || record.showRecording === false) {
     record.audio = null
     return record
   }
@@ -875,9 +881,12 @@ export async function participationRecordOf(
       bestSubmissionId: participations.bestSubmissionId,
       bestWordScores: submissions.wordScores,
       bestDimensions: submissions.dimensions,
+      /** ⭐ 本人接口也带真实设置；公开与否只影响 audio 是否下发 */
+      showRecording: users.showRecording,
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
+    .innerJoin(users, eq(users.id, participations.userId))
     .leftJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
     // ⚠️ 必须同时限 userId 与 articleId（见 routes/participation-scope.test.ts）：
     //    只按 articleId 查会把**别人**的那一行当成"我的"

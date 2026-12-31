@@ -108,7 +108,8 @@ describe('排行榜首页（2026-12-18 改版）', () => {
   })
 
   it('未参与者点顶部录音按钮：遮罩拦住播放 → 页面 wx.showModal 提示', () => {
-    expect(CARD_NO_COMMENT).toContain('wx:if="{{!canListen}}"')
+    expect(CARD_NO_COMMENT).toContain('wx:if="{{showRecording && !canListen}}"')
+    expect(CARD_NO_COMMENT).toContain('<user-voice wx:if="{{showRecording}}"')
     expect(CARD_NO_COMMENT).toContain('catchtap="onListenDenied"')
     expect(CARD_TS).toContain("triggerEvent('listendenied')")
     expect(WXML).toContain('canListen="{{participated}}"')

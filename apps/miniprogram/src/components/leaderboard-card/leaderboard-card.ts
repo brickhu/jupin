@@ -49,6 +49,8 @@ Component({
     timeText: { type: String, value: '' },
     likeCount: { type: Number, value: 0 },
     liked: { type: Boolean, value: false },
+    /** 是否展示被采纳的录音；false ⇒ 不渲染录音按钮、不拦截点听 */
+    showRecording: { type: Boolean, value: true },
     /**
      * ⭐ 当前看我的人是不是已经参与过这一句（页面传 `participated`）。
      *    false ⇒ 顶上的录音按钮被一层透明遮罩接住：不播放、不请求音频，

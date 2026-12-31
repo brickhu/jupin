@@ -170,7 +170,8 @@ participationRoutes.openapi(wxacodeRoute, async (c) => {
   const record = await participationRecordById(id, { withAudio: false })
   if (!record) return c.json({ ok: false as const, error: '这个参与记录不存在' }, 404)
 
-  const withAudio = c.req.query('audio') === 'true'
+  /** ⭐ 用户关闭「展示我的录音」后，旧的 audio=true 请求也只是普通码 */
+  const withAudio = c.req.query('audio') === 'true' && record.showRecording !== false
   try {
     const base64 = await wxacodeBase64(id, withAudio)
     return c.json({ ok: true as const, data: { base64 } }, 200)

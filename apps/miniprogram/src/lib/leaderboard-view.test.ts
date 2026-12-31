@@ -28,6 +28,7 @@ function row(over: Partial<ArticleParticipationRow> = {}): ArticleParticipationR
     bestSubmissionId: 's1',
     bestDurationMs: 23_000,
     likeCount: 23,
+    showRecording: true,
     ...over,
   }
 }

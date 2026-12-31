@@ -115,7 +115,7 @@ export const COPY = {
       intro: `为了提供英语${TERMS.readAloud}评分和发音反馈，我们需要在你录音前说明并取得你的单独同意。`,
       point1: `收集：你主动录制的英语${TERMS.readAloud}音频及评分结果。`,
       point2: '用途：生成发音反馈与成绩；你确认成绩后，本句榜单中的其他用户可收听被采纳的录音。',
-      point3: `说明：仅采集${TERMS.readAloud}录音，不采集、不提取声纹，不用于声纹识别或身份认证；你可以拒绝或之后撤回授权。`,
+      point3: `说明：仅采集${TERMS.readAloud}录音，不采集、不提取声纹，不用于声纹识别或身份认证；你可以拒绝或之后撤回授权，也可在最佳战绩页选择是否展示录音。`,
       readFull: '查看《录音采集协议》全文',
       agreeLabel: '我已阅读并同意《录音采集协议》',
       agree: '同意并开始录音',
@@ -344,10 +344,12 @@ export const COPY = {
       s5Body: '为实现语音转写和评分，我们可能向科大讯飞股份有限公司、阿里云计算有限公司提供你的录音及必要的评分参数；腾讯云提供存储和云服务。我们要求这些服务商仅为上述目的处理录音，不得用于其他用途。除本条及法律法规要求外，我们不会向第三方提供你的录音。',
       s6Title: '六、你的权利与撤回方式',
       s6Body: '你可以通过本协议末尾的联系方式，申请查阅、复制、更正或删除你的录音，也可以撤回授权。撤回授权后，在你重新同意前，你将无法继续录音，但可以继续浏览内容、听标准音和查看已有成绩；撤回不影响撤回前基于你的同意已进行的处理。若你未满十四周岁，请在监护人陪同下阅读并在监护人同意后使用录音功能。',
-      s7Title: '七、协议更新',
-      s7Body: '本协议更新后，我们会以页面提示等方式重新征得你的同意；未同意新版本的，不会采集新的声音信息。',
-      s8Title: '八、联系我们',
-      s8Body: '运营者：成都如晤科技有限公司\n联系邮箱：brickhu@126.com',
+      s7Title: '七、录音的展示与隐藏',
+      s7Body: '你可以在「最佳战绩」页的「展示我的录音」开关中，随时选择开放或隐藏自己的录音。该开关默认开启，作用于你在所有句子里的被采纳录音。关闭后，其他用户无法在本句榜单和分享中收听你的录音，分享战绩时不再提供带语音选项；你本人仍可回听。重新开启后，以前生成但带语音的分享链接可能恢复可听。',
+      s8Title: '八、协议更新',
+      s8Body: '本协议更新后，我们会以页面提示等方式重新征得你的同意；未同意新版本的，不会采集新的声音信息。',
+      s9Title: '九、联系我们',
+      s9Body: '运营者：成都如晤科技有限公司\n联系邮箱：brickhu@126.com',
     },
     // pages/me/participations/participations.wxml
     meParticipations: {
@@ -473,6 +475,8 @@ export const COPY = {
       noRecordYet: '这一句还没有战绩',
       retry: '重试',
       shareBest: '分享最佳战绩',
+      showRecording: '展示我的录音',
+      showRecordingHint: '默认开启。关闭后，其他人在榜单和分享中听不到你的录音；你自己仍可回听。该开关作用于所有句子。',
     },
     // pages/profile/profile.wxml
     profile: {
@@ -637,6 +641,7 @@ export const COPY = {
       recordingCannotPlay: '这个词的录音放不出来',
       recordingFailed: '录音失败，请重试',
       recordingGone: '录音已经不在了',
+      recordingHidden: '该用户已隐藏录音',
       recordingNotPassed: '这条录音没通过检测',
       recordingPlayFailed: '这段录音播不出来',
       repairPlanExpired: `这个${TERMS.repair}方案已失效，请返回刷新后再试`,
@@ -1263,6 +1268,9 @@ export const COPY = {
       // pages/personal-best/index.ts
       personalBestIndex: {
         load: '战绩没取到，请重试',
+        visibilityFailed: '设置失败，请重试',
+        visibilityOff: '录音已隐藏',
+        visibilityOn: '录音已设为展示',
       },
       // pages/profile/profile.ts
       profile: {

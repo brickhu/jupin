@@ -12,10 +12,10 @@
       <text class="text-xs leading-tight text-page-on/50 truncate">{{nickname}}</text>
     </view>
     <view class="relative flex-none flex items-center">
-      <user-voice reverse="{{true}}" compact="{{true}}" durationMs="{{durationMs}}" participationId="{{participationId}}"
+      <user-voice wx:if="{{showRecording}}" reverse="{{true}}" compact="{{true}}" durationMs="{{durationMs}}" participationId="{{participationId}}"
                   bind:error="onVoiceError" />
       <!-- 未参与者：透明遮罩接住点击，不触发 user-voice 的播放；只向上抛 listendenied 让页面弹提示 -->
-      <view wx:if="{{!canListen}}" class="absolute inset-0 z-10" catchtap="onListenDenied"></view>
+      <view wx:if="{{showRecording && !canListen}}" class="absolute inset-0 z-10" catchtap="onListenDenied"></view>
     </view>
   </view>
 

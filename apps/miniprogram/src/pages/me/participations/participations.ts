@@ -66,6 +66,7 @@ function cardOf(r: ParticipationRecord, profile: { nickname: string; avatarSrc: 
       bestSubmissionId: r.bestSubmissionId,
       bestDurationMs: r.bestDurationMs,
       likeCount: r.likeCount,
+      showRecording: r.showRecording !== false,
     },
     sentence,
     { wordScores, liked: false },

@@ -49,6 +49,8 @@ Component({
      * false ⇒ 点「听我这一遍」不取音频、不播放，只抛 `listendenied` 事件，由页面弹统一提示。
      */
     canListen: { type: Boolean, value: true },
+    /** 对方关闭「展示我的录音」时为 false：词级面板不渲染「听我这一遍」 */
+    showMineAudio: { type: Boolean, value: true },
   },
 
   data: {
@@ -93,6 +95,7 @@ Component({
 
     /** 只播这个词在「这一遍」录音里的那一段 */
     async onPlayMine() {
+      if (!this.data.showMineAudio) return
       if (!this.data.canListen) {
         this.triggerEvent('listendenied')
         return

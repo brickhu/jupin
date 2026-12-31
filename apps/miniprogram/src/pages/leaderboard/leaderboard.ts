@@ -82,6 +82,7 @@ Page({
       detail: null as WordScoreDetail | null,
       participationId: '',
       canListen: true,
+      showMineAudio: true,
     },
     /** 长按词块后取该词的完整明细（页面级 spinner，不用 wx.showLoading toast） */
     wordDetailLoading: false,
@@ -339,12 +340,16 @@ Page({
     const index = Number(e.detail?.index)
     const participationId = String(e.detail?.participationId || '')
     if (!Number.isFinite(index) || index < 0 || !participationId) return
+    const row = this.data.rows.find((r) => r.participationId === participationId)
+    if (!row) return
+    if (row.showRecording === false) {
+      wx.showToast({ title: COPY.messages.common.recordingHidden, icon: 'none' })
+      return
+    }
     if (!this.data.participated) {
       this.onListenDenied()
       return
     }
-    const row = this.data.rows.find((r) => r.participationId === participationId)
-    if (!row) return
 
     const piece = row.parts?.[index]
     const rawWord = String(piece?.word || '')
@@ -466,12 +471,15 @@ Page({
       }
       const detail = details[index]
       if (!detail) return
+      const row = this.data.rows.find((r) => r.participationId === participationId)
+      const showMineAudio = row?.showRecording !== false
       this.setData({
         wordScore: {
           visible: true,
           detail,
           participationId,
-          canListen: this.data.participated,
+          canListen: this.data.participated && showMineAudio,
+          showMineAudio,
         },
       })
     } catch (err) {

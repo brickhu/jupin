@@ -60,6 +60,8 @@ export interface LeaderboardCardView {
   timeText: string
   likeCount: number
   liked: boolean
+  /** 是否展示被采纳的录音（用户级开关；false 时卡片不渲染录音按钮） */
+  showRecording: boolean
 }
 
 export interface MyStandingView {
@@ -152,6 +154,7 @@ export function leaderboardCardOf(
     timeText: time ? time + COPY.messages.lib.leaderboardView.leaderboardCardOf : '',
     likeCount: Number(row.likeCount) || 0,
     liked: opts.liked === true,
+    showRecording: row.showRecording !== false,
   }
 }
 
