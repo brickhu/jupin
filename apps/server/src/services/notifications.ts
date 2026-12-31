@@ -15,6 +15,8 @@
  *    重复点赞 / 重复关注（含取关后再关注）/ 同一句首次读完都只会有一行。
  *    `targetKey` 用空串不是 NULL —— MySQL 唯一键里 NULL 互不相等。
  * ⚠️ 自己给自己的动作不通知：`dispatchNotification` 统一剔除 actor 自己（自赞允许但不通知）。
+ * ⚠️ 系统通知（目录 `system: true`，如能量补发到账）没有发出者：不要求 actorId，不过滤自己；
+ *    落库用收件人自己占位（唯一键要非 NULL），列表返回 `actor: null` / `system: true`。
  * ⚠️ 取消赞 / 取关**不撤回**已经发出的通知：通知是「发生过什么」的记录。
  * ⚠️ `kind = 'read'` 是「读了句子」，与通知的 `read_at`（收件人读没读这条通知）不是一回事。
  * ⚠️ 只有收件人自己能读 / 改已读状态；所有查询都带 `recipient_id = 当前用户`。
@@ -27,6 +29,7 @@ import {
   type NotificationItem,
   type NotificationKind,
   type NotificationListResponse,
+  type NotificationTargetType,
 } from '@jushuo/shared'
 
 import { db, type Executor } from '../db'
@@ -42,14 +45,16 @@ const NOTIFY_BATCH = 200
 export interface DispatchNotificationInput {
   /** 类型 key；必须是 shared 目录里存在的 kind（运行时再查一次，未知不写） */
   kind: NotificationKind
-  /** 做出动作的人 */
-  actorId: number
+  /** 做出动作的人；系统通知（目录 system=true）不需要 */
+  actorId?: number
   /** 收件人；会自动去重、过滤无效 id 与 actor 自己 */
   recipientIds: Iterable<number>
   /** 关联句子：target 为 article / leaderboard 或 dedupe=article 时必填 */
   articleId?: string | null
   /** 参与记录：dedupe=participation 时必填（如「被赞」） */
   participationId?: string | null
+  /** dedupe=custom 时必填：调用方给的业务去重 key（如能量补发的 requestId） */
+  targetKey?: string | null
   /** 和业务写入放同一个事务时传入（默认用 db） */
   tx?: Executor
 }
@@ -60,11 +65,16 @@ function cleanId(value: string | null | undefined): string | null {
   return s || null
 }
 
+/** 这些点击去向需要 articleId 才能定位（profile / energy 不需要） */
+function targetNeedsArticle(target: NotificationTargetType): boolean {
+  return target === 'article' || target === 'leaderboard' || target === 'home'
+}
+
 /**
  * ⭐ **全站唯一写通知的入口**（prd §7.13）—— 加新类型不用改这里。
  *
- * 步骤：查目录（未知 / 关停 → 0）→ 过滤 actor 自己与无效收件人 → 校验目录要求的上下文字段
- * → 按 `dedupe` 算 `targetKey` → 分批 `insert ... ignore`（唯一键去重）。
+ * 步骤：查目录（未知 / 关停 → 0）→ 过滤 actor 自己与无效收件人（系统通知不过滤自己）
+ * → 校验目录要求的上下文字段 → 按 `dedupe` 算 `targetKey` → 分批 `insert ... ignore`（唯一键去重）。
  *
  * @returns 尝试写入的收件人数（去重后；实际新插入数可能更少 —— 重复动作被唯一键忽略）
  * @throws 目录要求了 articleId / participationId 但调用方没给：这是接线错误，直接暴露
@@ -74,12 +84,13 @@ export async function dispatchNotification(input: DispatchNotificationInput): Pr
   const tx = input.tx ?? db
   const def = notificationTypeOf(input.kind)
   if (!def || !def.enabled) return 0
-  if (!Number.isFinite(input.actorId) || input.actorId <= 0) return 0
+  const system = def.system === true
+  if (!system && (!Number.isFinite(input.actorId) || (input.actorId ?? 0) <= 0)) return 0
 
   const recipients = Array.from(
     new Set(
       Array.from(input.recipientIds ?? []).filter(
-        (id) => Number.isFinite(id) && id > 0 && id !== input.actorId,
+        (id) => Number.isFinite(id) && id > 0 && (system || id !== input.actorId),
       ),
     ),
   )
@@ -87,19 +98,34 @@ export async function dispatchNotification(input: DispatchNotificationInput): Pr
 
   const articleId = cleanId(input.articleId)
   const participationId = cleanId(input.participationId)
-  if ((def.dedupe === 'article' || def.target !== 'profile') && !articleId) {
+  const customKey = cleanId(input.targetKey)
+  const needsArticle = def.dedupe === 'article' || targetNeedsArticle(def.target)
+  if (needsArticle && !articleId) {
     throw new Error(`通知 ${def.kind} 缺 articleId（target=${def.target}, dedupe=${def.dedupe}）`)
   }
   if (def.dedupe === 'participation' && !participationId) {
     throw new Error(`通知 ${def.kind} 缺 participationId（dedupe=participation）`)
   }
+  if (def.dedupe === 'custom' && !customKey) {
+    throw new Error(`通知 ${def.kind} 缺 targetKey（dedupe=custom）`)
+  }
 
   const targetKey =
-    def.dedupe === 'article' ? articleId! : def.dedupe === 'participation' ? participationId! : ''
+    def.dedupe === 'article'
+      ? articleId!
+      : def.dedupe === 'participation'
+        ? participationId!
+        : def.dedupe === 'custom'
+          ? customKey!
+          : ''
 
   const rows = recipients.map((recipientId) => ({
     recipientId,
-    actorId: input.actorId,
+    /**
+     * ⚠️ 系统通知没有发出者：actor_id 列非空且要参与唯一键去重，
+     *    用收件人自己占位；列表按目录的 system 标记把 actor 置 null，不展示头像 / 昵称。
+     */
+    actorId: system ? recipientId : input.actorId!,
     kind: def.kind,
     targetKey,
     articleId,
@@ -191,6 +217,7 @@ export async function listNotifications(
   for (const r of visible) {
     const def = notificationTypeOf(r.kind)
     if (!def) continue
+    const system = def.system === true
     items.push({
       id: r.id,
       kind: def.kind,
@@ -199,11 +226,14 @@ export async function listNotifications(
         type: def.target,
         articleId: def.target === 'profile' ? null : (r.articleId ?? null),
       },
-      actor: {
-        id: r.actorId,
-        nickname: r.actorNickname,
-        avatarUrl: r.actorAvatarUrl,
-      },
+      system,
+      actor: system
+        ? null
+        : {
+            id: r.actorId,
+            nickname: r.actorNickname,
+            avatarUrl: r.actorAvatarUrl,
+          },
       articleId: r.articleId,
       /** quote=false 的类型不下发原文（落库的 articleId 仍在，供点击定位） */
       articleText: def.quote ? (r.articleText ?? null) : null,

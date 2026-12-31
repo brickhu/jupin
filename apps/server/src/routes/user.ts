@@ -14,6 +14,7 @@ import {
 } from '../services/participations'
 import { readEnergyState } from '../services/energy'
 import { grantAdEnergy } from '../services/ad-energy'
+import { recordAdError } from '../services/ad-events'
 import { exchangeCookiesForEnergy, readCookieLedger } from '../services/cookies'
 import { readPointLedger } from '../services/points'
 import { readWordStats } from '../services/word-stats'
@@ -23,6 +24,7 @@ import { repairStreak } from '../services/repair'
 import { readStreakView } from '../services/streak'
 import {
   AD_ENERGY_REWARD,
+  AD_ERROR_STAGES,
   ENERGY_DAILY_FLOOR,
   ENERGY_PER_CHALLENGE,
   plainWordsOf,
@@ -51,6 +53,7 @@ import {
   PointsResponseSchema,
   WordStatsResponseSchema,
   AdEnergyResponseSchema,
+  AdEventReportResponseSchema,
   RecordingVisibilityResponseSchema,
 } from '../openapi/schemas'
 
@@ -675,7 +678,7 @@ const adEnergyRoute = createRoute({
     200: {
       content: { 'application/json': { schema: AdEnergyResponseSchema } },
       description:
-        '成功（⚠️ `data.ok` 才是"发了没有"，`data.energyGained` 才是"发了多少能量（百分比增量）"）',
+        '成功（⚠️ `data.energyGained` 才是这次真发的量；`data.pending=true` 表示已受理、稍后自动补发并在到账后发站内通知）',
     },
   },
 })
@@ -685,6 +688,47 @@ userRoutes.openapi(adEnergyRoute, async (c) => {
   const { requestId } = c.req.valid('json')
   // ⚠️ 发不成也返回 200（业务结果，不是请求错误）
   return c.json({ ok: true, data: await grantAdEnergy(userId, requestId) }, 200)
+})
+
+/**
+ * ⭐ **上报激励视频失败事件**（prd §7.7）—— 客户端按阶段 + 错误码上报，服务端分类落库。
+ *
+ * 分类口径在 shared `adErrorCategory`：1004（无合适广告）是正常波动；
+ * 广告位审核 / 驳回 / 封禁 / 关闭、参数或单元无效、服务异常是故障。
+ * 不要求客户端能修好什么，只是让我们能看见「失败到底长什么样」并在广告位出故障时发现。
+ */
+const adEventRoute = createRoute({
+  method: 'post',
+  path: '/ad-events',
+  tags: ['我的'],
+  summary: '上报激励视频失败事件（load / show / play / claim + 微信错误码）',
+  security: [{ userToken: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            stage: z.enum(AD_ERROR_STAGES),
+            errCode: z.number().int().positive().optional(),
+            errMsg: z.string().max(255).optional(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      content: { 'application/json': { schema: AdEventReportResponseSchema } },
+      description: '成功（服务端按错误码分类落库）',
+    },
+  },
+})
+
+userRoutes.openapi(adEventRoute, async (c) => {
+  const userId = c.get('userId')
+  const body = c.req.valid('json')
+  const recorded = await recordAdError(userId, body)
+  return c.json({ ok: true as const, data: { recorded } }, 200)
 })
 
 const makeupRoute = createRoute({

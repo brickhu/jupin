@@ -22,10 +22,10 @@
   <view wx:for="{{rows}}" wx:key="id"
         class="flex items-start gap-3 p-3 rounded-md mb-2"
         data-index="{{index}}" bindtap="onTapRow" hover-class="opacity-70">
-    <image class="w-3n h-3n rounded-full bg-page-2 shrink-0" src="{{item.avatarSrc}}" mode="aspectFill" />
+    <image wx:if="{{item.showAvatar}}" class="w-3n h-3n rounded-full bg-page-2 shrink-0" src="{{item.avatarSrc}}" mode="aspectFill" />
     <view class="flex-1 min-w-0">
       <view class="flex items-start gap-2">
-        <text class="flex-1 text-sm text-page-on leading-tight"><text class="font-600">{{item.actorName}}</text>{{item.actionText}}</text>
+        <text class="flex-1 text-sm text-page-on leading-tight"><text wx:if="{{item.actorName}}" class="font-600">{{item.actorName}}</text>{{item.actionText}}</text>
         <view class="flex items-center gap-1 shrink-0">
           <text class="text-xxs text-page-on/40 leading-tight">{{item.timeText}}</text>
           <view wx:if="{{!item.read}}" class="w-0.5n h-0.5n rounded-full bg-accent"></view>

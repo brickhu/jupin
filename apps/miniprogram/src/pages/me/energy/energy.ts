@@ -16,20 +16,23 @@ import {
   exchangeCookies,
   fetchEnergy,
   fetchShopGoods,
+  reportAdEvent,
 } from '../../../lib/api/client'
 import {
-  adClaimFailedText,
-  adErrorText,
+  adClaimErrorText,
+  adFailureText,
   adRewardPromiseText,
   adRewardToast,
+  adTimeoutText,
   forgetPendingClaim,
-  readPendingClaims,
   rememberPendingClaim,
+  type AdFailureLike,
 } from '../lib/ad-energy'
 import { AD_UNIT_ID, ENV, PLATFORM } from '../../../config'
 import { virtualPaymentPlatformError } from '../../../lib/env-routing'
 import { applyCookieWallet, applyEnergyState, getState } from '../../../lib/store'
 import { newRequestId } from '../lib/request-id'
+import { retryPendingAdClaims } from '../../../lib/ad-pending'
 import { ROUTES, go } from '../../../lib/route'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { ringDataUri } from '../../../lib/ring'
@@ -173,6 +176,15 @@ const AD_CLAIM_RETRY_DELAYS = [800, 1600]
 
 /** 广告 show 没回调、也没 onClose 的兜底：到点必须结束「播放中…」，不能让按钮永久禁用 */
 const AD_OPEN_TIMEOUT_MS = 15_000
+/** 广告已展示后的兜底：最长广告 30 秒，90 秒还没 onClose 视为回调丢失，恢复按钮 */
+const AD_PLAY_TIMEOUT_MS = 90_000
+
+/** 一次发奖请求的结果 + 请求层给的具体失败原因（网络 / 超时 / 服务异常） */
+interface ClaimOutcome {
+  res: AdEnergyResponse
+  /** 没有送达 / 请求层失败时的具体原因；有值 = 客户端需要本地重试 */
+  errorText?: string
+}
 
 /** ⭐ 顶部能量数字 / 圆环的增长补间（用户 2026-12-18）：总时长 / 步进 */
 const ENERGY_ANIM_MS = 600
@@ -237,6 +249,8 @@ Page({
      *    否则就是官方明禁的「播放后未下发所承诺的奖励」。
      */
     adNote: adRewardPromiseText(),
+    /** ⚠️ 基础库没有 createRewardedVideoAd 时整个「看广告」区块不展示（prd §7.7） */
+    adSupported: true,
     /** ⭐ 一条广告补多少 —— 与标题里的 +N% 同源（shared AD_ENERGY_REWARD） */
     adReward: AD_ENERGY_REWARD,
     /** 正在看 / 正在发奖 —— 两个阶段都要禁用按钮（防连点） */
@@ -249,6 +263,8 @@ Page({
     adRequestId: '',
     /** 广告调起看门狗：只存在页面实例里，不参与渲染（不 setData 它） */
     adOpenWatchdog: null as ReturnType<typeof setTimeout> | null,
+    /** 广告展示后的看门狗（onClose 丢失兜底） */
+    adPlayWatchdog: null as ReturnType<typeof setTimeout> | null,
   },
 
   /** ⭐ flashies-three 全屏流程是否在显示（done / interrupt / failed 只收尾一次） */
@@ -259,12 +275,19 @@ Page({
   exchangeAsking: false,
   /** 能量页加载序号：旧请求晚到不能覆盖新余额 */
   loadSeq: 0,
+  /** 广告当前阶段：idle / opening（调起中） / playing（已展示等 onClose） */
+  adStage: 'idle' as 'idle' | 'opening' | 'playing',
+  /** 本次观看是否已上报过失败（避免 onError + reject 重复上报） */
+  adFailureReported: false,
 
   onLoad() {
     this.setData({ navTop: navPadTop() })
     this.bindAd()
     void this.load()
-    /** ⚠️ 上一轮"看完了没到账"的那几笔，进来先补 —— 见 pages/me/lib/ad-energy.ts 的队列说明 */
+  },
+
+  /** ⚠️ 上一轮"看完了没到账"的那几笔，每次回到页面都补一次（不只 onLoad） */
+  onShow() {
     void this.retryPendingClaims()
   },
 
@@ -272,6 +295,8 @@ Page({
     this.loadSeq += 1
     this.flashiesOpen = false
     this.clearAdOpenWatchdog()
+    this.clearAdPlayWatchdog()
+    this.adStage = 'idle'
     this.stopEnergyAnim()
   },
 
@@ -493,11 +518,8 @@ Page({
   bindAd() {
     const ad = ensureRewardedAd()
     if (!ad) {
-      /**
-       * ⚠️ 基础库太老（没有 `createRewardedVideoAd`）：说清楚是"版本问题"，
-       *    否则用户会以为是我们坏了。
-       */
-      this.setData({ adNote: COPY.messages.common.wxAdUnsupported })
+      /** ⚠️ 基础库不支持激励视频：整个「看广告」区块隐藏（prd §7.7），吃饼干不受影响 */
+      this.setData({ adSupported: false })
       return
     }
     ad.offClose()
@@ -514,12 +536,17 @@ Page({
       }
     })
     /**
-     * ⚠️ 调起中（adRequestId 非空）的 onError 可能先于 show() 的 reject 到达。
-     *    这里只写文案，不能清 adRequestId / adRewarding：show 的 catch 还要 load→show 重试，
-     *    重试成功时 onClose 必须还能用这个 id 发奖。最终失败由重试链的 catch 或看门狗统一恢复。
+     * ⚠️ 调起中（adStage='opening'）的 onError 可能先于 show() 的 reject 到达：
+     *    这里只记原因，不能清 adRequestId / adRewarding —— show 的 catch 还要 load→show 重试，
+     *    重试成功时 onClose 必须还能用这个 id 发奖。最终失败由重试链的 catch 或看门狗收尾。
+     * ⚠️ 展示中（adStage='playing'）再 onError 就没有可等的 onClose 了，必须立刻结束「播放中…」。
      */
     ad.onError((err) => {
-      this.setData({ adNote: adErrorText((err as { errCode?: number } | undefined)?.errCode) })
+      const failure = (err ?? undefined) as AdFailureLike | undefined
+      const text = adFailureText(failure)
+      this.setData({ adNote: text })
+      this.reportAdFailure(this.adStage === 'playing' ? 'play' : 'load', failure)
+      if (this.adStage === 'playing') this.failAdPlaying(text)
     })
   },
 
@@ -531,16 +558,73 @@ Page({
     }
   },
 
+  /** 取消广告展示后的看门狗（onClose / 失败 / 重新调起时先清） */
+  clearAdPlayWatchdog(): void {
+    if (this.data.adPlayWatchdog !== null) {
+      clearTimeout(this.data.adPlayWatchdog)
+      this.data.adPlayWatchdog = null
+    }
+  },
+
+  /** 上报一次激励视频失败（每次观看最多一条；上报失败不影响主流程） */
+  reportAdFailure(
+    stage: 'load' | 'show' | 'play' | 'claim',
+    err?: AdFailureLike | null,
+    fallbackMsg?: string,
+  ): void {
+    if (this.adFailureReported) return
+    this.adFailureReported = true
+    const code =
+      typeof err?.errCode === 'number' && Number.isFinite(err.errCode) && err.errCode > 0
+        ? err.errCode
+        : undefined
+    const msg = String(err?.errMsg ?? err?.message ?? fallbackMsg ?? '').trim()
+    void reportAdEvent({
+      stage,
+      errCode: code,
+      errMsg: msg ? msg.slice(0, 255) : undefined,
+    }).catch(() => {
+      /* 上报失败不影响主流程 */
+    })
+  },
+
+  /** 展示中失败 / 无 onClose：结束「播放中…」并恢复按钮 */
+  failAdPlaying(text: string): void {
+    this.clearAdOpenWatchdog()
+    this.clearAdPlayWatchdog()
+    this.adStage = 'idle'
+    this.setData({ adRewarding: false, adRequestId: '', adNote: text })
+    wx.showToast({ title: text, icon: 'none', duration: 3000 })
+  },
+
+  /** 展示看门狗：最长广告 30 秒，90 秒还没 onClose 视为回调丢失 */
+  startAdPlayWatchdog(requestId: string): void {
+    this.clearAdPlayWatchdog()
+    this.data.adPlayWatchdog = setTimeout(() => {
+      this.data.adPlayWatchdog = null
+      if (this.data.adRequestId !== requestId || this.adStage !== 'playing') return
+      this.reportAdFailure('play', { errMsg: 'no-close' })
+      this.failAdPlaying(adTimeoutText())
+    }, AD_PLAY_TIMEOUT_MS)
+  },
+
   /**
    * ⭐ 广告调起的唯一收尾：清等待态 + 还幂等键 + 写失败文案 + toast。
    *    只有仍是本次 requestId 时才生效，避免旧请求的回调把新一次调起清掉。
    */
-  failAdOpening(requestId: string, err?: { errCode?: number }): void {
+  failAdOpening(
+    requestId: string,
+    text: string,
+    err?: AdFailureLike,
+    stage: 'load' | 'show' = 'show',
+  ): void {
     if (!requestId || this.data.adRequestId !== requestId) return
     this.clearAdOpenWatchdog()
-    const text = adErrorText(err?.errCode)
+    this.clearAdPlayWatchdog()
+    this.adStage = 'idle'
     this.setData({ adRewarding: false, adRequestId: '', adNote: text })
     wx.showToast({ title: text, icon: 'none' })
+    this.reportAdFailure(stage, err, err?.errMsg ?? err?.message)
   },
 
   /**
@@ -562,17 +646,20 @@ Page({
     }
     const ad = ensureRewardedAd()
     if (!ad) {
-      wx.showToast({ title: COPY.messages.common.wxAdUnsupported, icon: 'none' })
+      this.setData({ adSupported: false })
       return
     }
     const requestId = newRequestId('ad')
+    this.adStage = 'opening'
+    this.adFailureReported = false
     this.setData({ adRewarding: true, adRequestId: requestId, adNote: COPY.messages.common.adPlaying })
     this.clearAdOpenWatchdog()
+    this.clearAdPlayWatchdog()
     /** 兜底：show 同步抛错、Promise 永不落地、onClose 丢失，都不能永远停在「播放中…」 */
     this.data.adOpenWatchdog = setTimeout(() => {
       this.data.adOpenWatchdog = null
       if (this.data.adRequestId !== requestId) return
-      this.failAdOpening(requestId)
+      this.failAdOpening(requestId, adTimeoutText(), { errMsg: 'timeout' }, 'load')
     }, AD_OPEN_TIMEOUT_MS)
 
     /**
@@ -599,10 +686,14 @@ Page({
      */
     void opening.then(
       () => {
-        if (stillOpening()) this.clearAdOpenWatchdog()
+        if (!stillOpening()) return
+        this.clearAdOpenWatchdog()
+        this.adStage = 'playing'
+        this.startAdPlayWatchdog(requestId)
       },
-      (err: { errCode?: number } | undefined) => {
-        this.failAdOpening(requestId, err)
+      (err: AdFailureLike | undefined) => {
+        const failure = err ?? undefined
+        this.failAdOpening(requestId, adFailureText(failure), failure, 'show')
       },
     )
   },
@@ -616,6 +707,8 @@ Page({
    */
   async onAdClosed(isEnded: boolean) {
     this.clearAdOpenWatchdog()
+    this.clearAdPlayWatchdog()
+    this.adStage = 'idle'
     const requestId = this.data.adRequestId
     this.setData({ adRewarding: false, adRequestId: '', adNote: adRewardPromiseText() })
     if (!isEnded) {
@@ -638,16 +731,23 @@ Page({
    * ⚠️ 三种落点分得很清楚（见 `AdEnergyResponse`）：
    *    · 真发了 → 报 +N，并刷新全局余额；
    *    · 重放（ok 但没发）→ **不弹**：点数早在账上，说 +1 是假的；
-   *    · 没发 → 记进待补发队列，并如实告诉用户"稍后补"。
+   *    · 已受理待补（pending）→ 提示到账后通知，由服务端自动补发；
+   *    · 没送达 / 服务不可用 → 记进本地待补并用原 requestId 重试，展示具体原因。
    */
   async deliverAdReward(requestId: string) {
-    const res = await this.claimWithRetry(requestId)
+    const outcome = await this.claimWithRetry(requestId)
+    const res = outcome.res
 
     if (res.ok) {
       /** ⚠️ 成功就把它从待补队列里摘掉（也可能本来就不在里面，摘是幂等的） */
       forgetPendingClaim(requestId)
       const toast = adRewardToast(res)
-      if (toast) wx.showToast({ title: toast, icon: 'none' })
+      if (toast) wx.showToast({ title: toast, icon: 'none', duration: res.pending ? 3000 : 2000 })
+      /** ⚠️ pending：服务端已受理、稍后自动补发并通知 → 不需要端侧再刷新 / 轮询 */
+      if (res.pending) {
+        this.setData({ adNote: COPY.messages.pages.meLibAdEnergy.adPendingToast })
+        return
+      }
       /**
        * ⚠️ 余额变了 ⇒ 刷新全局那份（导航栏 / 用户面板都读它），
        *    只刷本页会让两处数字不一样。
@@ -659,12 +759,27 @@ Page({
     }
 
     /**
-     * ⚠️ `too-soon` 只有脚本会撞上，但它**不能算丢**：这是同一笔该发的奖，
-     *    留着下次进来补（面板上照实说"稍后再试"）。
+     * 请求没送达 / 服务暂不可用：记下这笔用原 requestId 继续重试，
+     * 并把请求层的**具体原因**展示给用户（不再统一成"暂时没拿到能量"）。
      */
-    rememberPendingClaim(requestId)
+    if (outcome.errorText) {
+      rememberPendingClaim(requestId)
+      void reportAdEvent({
+        stage: 'claim',
+        errMsg: outcome.errorText.slice(0, 255),
+      }).catch(() => {
+        /* 上报失败不影响重试 */
+      })
+      wx.showToast({ title: outcome.errorText, icon: 'none', duration: 3200 })
+      this.setData({ adNote: COPY.messages.pages.meLibAdEnergy.adClaimFailedText })
+      return
+    }
+
+    /**
+     * 服务端明确回了 ok:false（当前只有 unavailable）：不重试，直接展示具体原因。
+     */
     wx.showToast({
-      title: res.reason === 'too-soon' ? (adRewardToast(res) ?? COPY.messages.pages.meEnergy.deliverAdReward) : adClaimFailedText(),
+      title: adRewardToast(res) ?? COPY.messages.pages.meEnergy.deliverAdReward,
       icon: 'none',
       duration: res.reason === 'too-soon' ? 2000 : 3200,
     })
@@ -677,17 +792,22 @@ Page({
    *    立刻重试只会得到同一个答案，白打两次请求。
    * ⚠️ 三次都用**同一个** requestId（调用方传进来的那个）。
    */
-  async claimWithRetry(requestId: string): Promise<AdEnergyResponse> {
+  async claimWithRetry(requestId: string): Promise<ClaimOutcome> {
+    let lastErr: unknown
     for (let i = 0; ; i++) {
       try {
         /**
          * ⚠️ 拿到 HTTP 响应就**直接返回**，不管 `ok` 是 true 还是 false：
          *    服务端明确回的 too-soon / unavailable 立刻重试只会得到同一个答案。
          */
-        return await claimAdEnergy(requestId)
-      } catch {
+        return { res: await claimAdEnergy(requestId) }
+      } catch (err) {
+        lastErr = err
         if (i >= AD_CLAIM_RETRY_DELAYS.length) {
-          return { ok: false, energyGained: 0, energy: this.data.energy, reason: 'unavailable' }
+          return {
+            res: { ok: false, energyGained: 0, energy: this.data.energy, reason: 'unavailable' },
+            errorText: adClaimErrorText(lastErr),
+          }
         }
         await new Promise((resolve) => setTimeout(resolve, AD_CLAIM_RETRY_DELAYS[i]))
       }
@@ -702,25 +822,13 @@ Page({
    * ⚠️ 每笔都用它**原来那个** requestId（幂等），所以补发绝不会变成发两次。
    */
   async retryPendingClaims() {
-    const ids = readPendingClaims()
-    if (ids.length === 0) return
-    let gained = 0
-    let latestEnergy: number | null = null
-    for (const id of ids) {
-      try {
-        const res = await claimAdEnergy(id)
-        if (res.ok) {
-          forgetPendingClaim(id)
-          gained += res.energyGained
-          latestEnergy = res.energy
-        }
-      } catch {
-        /* 还是不行就留着，下次进页面再补 */
-      }
+    const r = await retryPendingAdClaims()
+    if (r.gained > 0) {
+      wx.showToast({ title: COPY.messages.pages.meEnergy.retryPendingClaims + r.gained + COPY.messages.pages.meEnergy.retryPendingClaims2, icon: 'none' })
     }
-    if (gained > 0) {
-      wx.showToast({ title: COPY.messages.pages.meEnergy.retryPendingClaims + gained + COPY.messages.pages.meEnergy.retryPendingClaims2, icon: 'none' })
-      if (latestEnergy !== null) applyEnergyState(latestEnergy)
+    /** 即便重放（gained=0）也刷新：响应丢包时能量可能早已到账，页面得跟上 */
+    if (r.energy !== null) {
+      applyEnergyState(r.energy)
       await this.load()
     }
   },

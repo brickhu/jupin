@@ -22,27 +22,76 @@ export function adRewardPromiseText(): string {
 /**
  * 激励视频错误码 → 给用户的一句话。
  *
- * 口径（官方错误码表）：1004 = **无适合的广告**（最常见，不是故障）、
- * 1005/1006/1007/1008 = 广告位本身的审核 / 驳回 / 封禁 / 关闭、
- * 其余（1000 后端失败 / 1001 参数错 / 1002 单元无效 / 1003 内部错）= 通用失败。
- *
- * ⚠️ 一律说「稍后再试」而不是「失败」：这几种**都不是用户能修的问题**，
- *    说成失败只会让他反复点。
- * ⚠️ 1007（封禁）也不说重话：用户看不懂，而它确实是我们要去后台处理的事。
+ * ⚠️ 每种失败都展示**具体原因**（prd §7.7）：1004 无合适广告；1005 审核中；
+ *    1006 驳回 / 1007 封禁 / 1008 关闭；1000 服务异常 / 1001 参数错误 /
+ *    1002 单元无效 / 1003 内部错误；未知带错误码；网络失败 / 超时各有文案。
+ *    不再把一切都糊成「加载失败」。
  */
-export function adErrorText(errCode?: number): string {
+export function adErrorText(errCode?: number, errMsg?: string): string {
   switch (errCode) {
     case 1004:
-      return COPY.messages.pages.meLibAdEnergy.adErrorText
+      return COPY.messages.pages.meLibAdEnergy.adNoFill
     case 1005:
-      return COPY.messages.pages.meLibAdEnergy.adErrorText2
+      return COPY.messages.pages.meLibAdEnergy.adReviewing
     case 1006:
+      return COPY.messages.pages.meLibAdEnergy.adRejected
     case 1007:
+      return COPY.messages.pages.meLibAdEnergy.adBanned
     case 1008:
-      return COPY.messages.pages.meLibAdEnergy.adErrorText3
-    default:
-      return COPY.messages.common.adLoadFailed
+      return COPY.messages.pages.meLibAdEnergy.adClosed
+    case 1000:
+      return COPY.messages.pages.meLibAdEnergy.adServiceError
+    case 1001:
+      return COPY.messages.pages.meLibAdEnergy.adParamError
+    case 1002:
+      return COPY.messages.pages.meLibAdEnergy.adUnitInvalid
+    case 1003:
+      return COPY.messages.pages.meLibAdEnergy.adInternalError
+    default: {
+      /** 微信没给可识别的码时，至少从 errMsg 里分出「超时」和「网络」 */
+      const msg = String(errMsg ?? '').trim()
+      if (/timeout|超时/i.test(msg)) return COPY.messages.pages.meLibAdEnergy.adTimeout
+      if (/not\s*loaded|未加载|not\s*ready/i.test(msg)) return COPY.messages.pages.meLibAdEnergy.adNotLoaded
+      if (/network|网络|request:fail|connect|ECONN|ENOTFOUND|socket/i.test(msg)) {
+        return COPY.messages.pages.meLibAdEnergy.adNetworkError
+      }
+      if (typeof errCode === 'number' && Number.isFinite(errCode) && errCode > 0) {
+        return (
+          COPY.messages.pages.meLibAdEnergy.adUnknownCodePrefix +
+          errCode +
+          COPY.messages.pages.meLibAdEnergy.adUnknownCodeSuffix
+        )
+      }
+      return COPY.messages.pages.meLibAdEnergy.adUnknown
+    }
   }
+}
+
+/** show/load reject / onError 给的对象形状不统一：统一成一句具体原因 */
+export interface AdFailureLike {
+  errCode?: number
+  errMsg?: string
+  message?: string
+}
+
+export function adFailureText(err?: AdFailureLike | null): string {
+  return adErrorText(err?.errCode, err?.errMsg ?? err?.message)
+}
+
+/** 看门狗超时（没有回调、没有错误码）的文案 */
+export function adTimeoutText(): string {
+  return COPY.messages.pages.meLibAdEnergy.adTimeout
+}
+
+/** 发奖请求失败（网络 / 超时 / 服务异常）时，用请求层给出的具体原因 */
+export function adClaimErrorText(err: unknown): string {
+  const msg =
+    err && typeof err === 'object' && typeof (err as { message?: unknown }).message === 'string'
+      ? (err as { message: string }).message.trim()
+      : typeof err === 'string'
+        ? err.trim()
+        : ''
+  return msg || COPY.messages.pages.meLibAdEnergy.adClaimErrorFallback
 }
 
 /**
@@ -58,6 +107,7 @@ export function adErrorText(errCode?: number): string {
  */
 export function adRewardToast(res: AdEnergyResponse): string | null {
   /** ⭐ 成功 toast：「能量补给 N%」—— 数字来自 shared 常量，与承诺同源（用户 2026-12-18） */
+  if (res.ok && res.pending) return COPY.messages.pages.meLibAdEnergy.adPendingToast
   if (res.ok && res.energyGained > 0) return COPY.messages.pages.meLibAdEnergy.adRewardToast + AD_ENERGY_REWARD + '%'
   if (res.ok) return null
   if (res.reason === 'too-soon') return COPY.messages.pages.meLibAdEnergy.adRewardToast2

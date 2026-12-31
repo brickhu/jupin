@@ -8,6 +8,7 @@ const itemOf = (over: Partial<NotificationItem> = {}): NotificationItem => ({
   kind: 'like',
   actionText: ' 赞了你的朗读',
   link: { type: 'leaderboard', articleId: 'abc123' },
+  system: false,
   actor: { id: 7, nickname: '小A', avatarUrl: 'cloud://avatar.png' },
   articleId: 'abc123',
   articleText: 'The world is like a mirror.',
@@ -105,5 +106,24 @@ describe('通知行视图', () => {
 
     const alreadyRead = notificationRowOf(itemOf({ read: true }))
     expect(alreadyRead.read).toBe(true)
+  })
+
+  it('系统通知（能量补发到账）：无 actor 不显示头像 / 昵称，点击去能量页', () => {
+    const row = notificationRowOf(
+      itemOf({
+        kind: 'energy',
+        actionText: '能量已到账 +20%',
+        link: { type: 'energy', articleId: null },
+        system: true,
+        actor: null,
+        articleId: null,
+        articleText: null,
+        participationId: null,
+      }),
+    )
+    expect(row.showAvatar).toBe(false)
+    expect(row.actorName).toBe('')
+    expect(row.actionText).toBe('能量已到账 +20%')
+    expect(row.url).toBe('/pages/me/energy/energy')
   })
 })

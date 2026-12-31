@@ -68,6 +68,8 @@ const P = {
   participationLikes: 'apps/server/src/services/participation-likes.ts',
   follows: 'apps/server/src/services/follows.ts',
   notifications: 'apps/server/src/services/notifications.ts',
+  adEnergy: 'apps/server/src/services/ad-energy.ts',
+  adEvents: 'apps/server/src/services/ad-events.ts',
   checkinReminder: 'apps/server/src/services/checkin-reminder.ts',
   userService: 'apps/server/src/services/user.ts',
   userRoute: 'apps/server/src/routes/user.ts',
@@ -105,6 +107,16 @@ interface TableRule {
 const TABLE_OWNERS: Record<string, TableRule> = {
   // 能量：流水是真相，users.energy 只是缓存，两者必须**同事务**写（docs 1.11 / 越界 #1#2）
   energy_ledger: { owners: [P.energy], note: 'topUp / hold / release / addEnergy 全在 services/energy.ts' },
+  /** ⭐ 看广告补能量的待补发（prd §7.7）：受理 / 自动补发标记都由 ad-energy.ts 写 */
+  ad_reward_claims: {
+    owners: [P.adEnergy],
+    note: 'grantAdEnergy 受理待补、processPendingAdRewards 标记已补发',
+  },
+  /** ⭐ 激励视频失败事件（prd §7.7）：客户端上报，ad-events.ts 唯一写入 */
+  ad_error_events: {
+    owners: [P.adEvents],
+    note: 'recordAdError（端侧上报后分类落库）',
+  },
   // 饼干：与能量**同一套结构**（流水是真相，users.cookies 只是缓存，两者同事务写）
   cookie_ledger: { owners: [P.cookies], note: 'grantCookies（由 settle 在结算事务里调用）' },
   // 连战覆盖日：补签 / 整段修复补回的天；和日历、修复方案同源

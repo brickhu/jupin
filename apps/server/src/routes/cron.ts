@@ -8,6 +8,7 @@ import { inspectOrders, probeWxOrders, sweepStaleOrders } from '../services/orde
 import { errText } from '../services/wx-access-token'
 import { sweepStaleSubmissions } from '../services/sweep'
 import { sendCheckinReminders } from '../services/checkin-reminder'
+import { processPendingAdRewards } from '../services/ad-energy'
 
 /**
  * ⭐⭐ **定时触发器打进来的运维接口**（微信云托管的「定时触发器」）。
@@ -120,6 +121,12 @@ const sweepRoute = createRoute({
               claimed: z.number().int(),
               /** 清掉的过期「无效提交」行数（不计参与/榜单，见 services/sweep.ts 的 FAILED_TTL_MS） */
               purged: z.number().int(),
+              /** 看广告补能量的待补发（新增 / 本轮扫描 / 真发 / 发了通知） */
+              adRewards: z.object({
+                scanned: z.number().int(),
+                granted: z.number().int(),
+                notified: z.number().int(),
+              }),
             }),
           }),
         },
@@ -158,6 +165,16 @@ cronRoutes.openapi(sweepRoute, async (c) => {
     console.error('[cron] 兜底查单失败（不影响清扫）：' + errText(err))
   }
   /**
+   * ⭐ 看广告补能量的待补发（prd §7.7）：受理时因间隔暂缓的那几笔，
+   *    过了最小间隔就自动补发 + 发站内通知 —— 不依赖用户回到能量页。
+   */
+  let adRewards = { scanned: 0, granted: 0, notified: 0 }
+  try {
+    adRewards = await processPendingAdRewards()
+  } catch (err) {
+    console.error('[cron] 广告能量补发失败（不影响清扫）：' + errText(err))
+  }
+  /**
    * ⭐ **可选的按单号精确查询**（⭐ 只读 ✓）
    * ⚠️ 用法：⭐ body `{"outTradeNos": ["JPMV0…"]}` ✓
    * ⚠️ 它跟清扫无关 ✗ —— ⭐ 纯粹是为了"这几笔到底在不在我们库里" ✓
@@ -189,7 +206,7 @@ cronRoutes.openapi(sweepRoute, async (c) => {
     /* ⚠️ 没有 body / 不是 json ⇒ 就是普通的定时清扫 ✓ */
   }
   cronRuntime.lastSweepOk = true
-  return c.json({ ok: true as const, data: { ...r, orders, inspect, probe } }, 200)
+  return c.json({ ok: true as const, data: { ...r, orders, inspect, probe, adRewards } }, 200)
 })
 
 const remindersRoute = createRoute({

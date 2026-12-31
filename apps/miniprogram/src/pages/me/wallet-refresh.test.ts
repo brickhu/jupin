@@ -20,7 +20,6 @@ describe('能量/饼干动作后的权威余额复用', () => {
     expect(ENERGY).toContain('applyEnergyState(r.energy)')
     expect(ENERGY).toContain('applyCookieWallet(r.cookies)')
     expect(ENERGY).toContain('applyEnergyState(res.energy)')
-    expect(ENERGY).toContain('applyEnergyState(latestEnergy)')
   })
 
   it('饼干页用余额接口/充值到账轮询的权威值回写 store，充值后不再 refreshMe', () => {

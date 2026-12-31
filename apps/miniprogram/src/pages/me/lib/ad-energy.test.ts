@@ -4,7 +4,9 @@ import type { AdEnergyResponse } from '@jushuo/shared'
 
 import {
   adClaimFailedText,
+  adClaimErrorText,
   adErrorText,
+  adFailureText,
   adRewardPromiseText,
   adRewardToast,
   forgetPendingClaim,
@@ -43,17 +45,28 @@ describe('adErrorText —— 激励视频错误码', () => {
     expect(adErrorText(1004)).toContain('没有合适的广告')
   })
 
-  it('1005 审核中 / 1006 驳回 / 1007 封禁 / 1008 关闭 → 各自可区分的一句话', () => {
+  it('1005 审核中 / 1006 驳回 / 1007 封禁 / 1008 关闭 → 各自展示具体原因', () => {
     expect(adErrorText(1005)).toContain('审核')
-    for (const code of [1006, 1007, 1008]) {
-      expect(adErrorText(code)).toContain('暂时不可用')
-    }
+    expect(adErrorText(1006)).toContain('驳回')
+    expect(adErrorText(1007)).toContain('封禁')
+    expect(adErrorText(1008)).toContain('关闭')
+    const texts = [1005, 1006, 1007, 1008].map((c) => adErrorText(c))
+    expect(new Set(texts).size).toBe(4)
   })
 
-  it('未知 / 缺失错误码 → 通用兜底，绝不留空', () => {
-    for (const code of [undefined, 0, 1000, 1003, 9999]) {
-      expect(adErrorText(code).length).toBeGreaterThan(0)
-    }
+  it('1000 / 1001 / 1002 / 1003 也各有具体原因，不都叫加载失败', () => {
+    expect(adErrorText(1000)).toContain('服务异常')
+    expect(adErrorText(1001)).toContain('参数错误')
+    expect(adErrorText(1002)).toContain('单元无效')
+    expect(adErrorText(1003)).toContain('内部错误')
+  })
+
+  it('未知错误码带码本身；网络 / 超时分开；缺失码也不留空', () => {
+    expect(adErrorText(9999)).toContain('9999')
+    expect(adErrorText(undefined, 'request:fail timeout')).toContain('超时')
+    expect(adErrorText(undefined, 'request:fail network')).toContain('网络')
+    expect(adFailureText({ errMsg: 'load:fail timeout' })).toContain('超时')
+    expect(adErrorText(undefined)).toBeTruthy()
   })
 })
 
@@ -74,6 +87,10 @@ describe('adRewardToast —— 三种"成功"必须分清', () => {
 
   it('重放（ok 但没发）→ **不弹**：点数早在账上，再说一次 +1 是假的', () => {
     expect(adRewardToast(res({ energyGained: 0 }))).toBeNull()
+  })
+
+  it('服务端受理成待补（pending）→ 明确说到账后会通知', () => {
+    expect(adRewardToast(res({ energyGained: 0, pending: true }))).toContain('到账后会通知')
   })
 
   it('too-soon → 一句人话（正常用户看不到，只有脚本会撞上）', () => {
@@ -132,7 +149,13 @@ describe('待补发队列 —— 「承诺了必须发」的机制', () => {
     expect(() => forgetPendingClaim('ad-x')).not.toThrow()
   })
 
-  it('兜底文案承诺"稍后会补" —— 它必须与上面这套机制同时存在', () => {
-    expect(adClaimFailedText()).toContain('补')
+  it('兜底文案承诺"稍后重试 / 到账后通知" —— 与本地重试 + 服务端待补机制同时存在', () => {
+    expect(adClaimFailedText()).toContain('重试')
+    expect(adClaimFailedText()).toContain('通知')
+  })
+
+  it('发奖请求失败时用请求层给的具体原因，缺了才兜底', () => {
+    expect(adClaimErrorText(new Error('服务正在启动中'))).toBe('服务正在启动中')
+    expect(adClaimErrorText(undefined)).toBeTruthy()
   })
 })

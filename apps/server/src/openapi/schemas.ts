@@ -34,6 +34,7 @@ import type {
   WordStatsResponse,
   ClaimCookiesResponse,
   AdEnergyResponse,
+  AdEventReportResponse,
   MakeupState,
   FavoriteItem,
   FavoritesResponse,
@@ -939,12 +940,25 @@ export const AdEnergyResponseSchema = okEnvelope(
       ok: z.boolean(),
       energyGained: z.number().int().openapi({ description: '这一次真发出去的百分比增量（重放 / 失败时是 0）' }),
       energy: z.number().int().openapi({ description: '发完之后（重放时是当前）的能量余额（0–100）' }),
+      pending: z
+        .boolean()
+        .optional()
+        .openapi({ description: '已受理但还没发（太近）：服务端记下待补，稍后自动补发并通知' }),
       reason: z
         .enum(['too-soon', 'unavailable'])
         .optional()
         .openapi({ description: '发不成的原因（ok=false 时才有）' }),
     })
     .openapi('AdEnergyResponse'),
+)
+
+/** 客户端上报激励视频失败事件（`POST /api/user/ad-events`） */
+export const AdEventReportResponseSchema = okEnvelope(
+  z
+    .object({
+      recorded: z.boolean().openapi({ description: '已落库（服务端按错误码分类）' }),
+    })
+    .openapi('AdEventReportResponse'),
 )
 
 /** 保存资料之后回传的权威值（`POST /api/user/profile`） */
@@ -1580,7 +1594,7 @@ export const NotificationLinkSchema = z
   })
   .openapi('NotificationLink')
 
-/** 通知中心的一条：三种 kind（like / follow / read）共用这一种形状 */
+/** 通知中心的一条：所有 kind（like / follow / read / energy）共用这一种形状 */
 export const NotificationItemSchema = z
   .object({
     id: z.number().int(),
@@ -1589,7 +1603,9 @@ export const NotificationItemSchema = z
     /** 主文案后缀 + 点击去向（服务端按目录解析，端侧不按 kind 分支） */
     actionText: z.string(),
     link: NotificationLinkSchema,
-    actor: NotificationActorSchema,
+    /** 系统通知（如能量补发到账）没有发出者：actor 为 null，端侧不显示头像 / 昵称 */
+    system: z.boolean(),
+    actor: NotificationActorSchema.nullable(),
     articleId: z.string().nullable(),
     articleText: z.string().nullable(),
     participationId: z.string().nullable(),
@@ -1815,6 +1831,7 @@ type _WordStatItemParity = Equal<z.infer<typeof WordStatItemSchema>, WordStatIte
 type _WordStatsParity = Equal<z.infer<typeof WordStatsResponseSchema>['data'], WordStatsResponse>
 type _ClaimParity = Equal<z.infer<typeof ClaimCookiesResponseSchema>['data'], ClaimCookiesResponse>
 type _AdEnergyParity = Equal<z.infer<typeof AdEnergyResponseSchema>['data'], AdEnergyResponse>
+type _AdEventReportParity = Equal<z.infer<typeof AdEventReportResponseSchema>['data'], AdEventReportResponse>
 type _MakeupStateParity = Equal<z.infer<typeof MakeupStateSchema>, MakeupState>
 type _PartSubmissionParity = Equal<z.infer<typeof ParticipationSubmissionItemSchema>, ParticipationSubmissionItem>
 type _ArtResParity = Equal<

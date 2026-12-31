@@ -4,6 +4,7 @@ import type { ArticleLevel, ArticleTheme, ArticleTips, ArticleWordItem, AudioRef
 import type { LangTag } from '../lang'
 import type { NotificationKind, NotificationTargetType } from '../notifications'
 import type { RepairPlan } from '../repair'
+import type { AdErrorStage } from '../ad-energy'
 
 /**
  * 引擎输出的词级结果。
@@ -590,16 +591,35 @@ export interface AdEnergyResponse {
   energyGained: number
   /** 发完（或重放）之后的能量余额（0–100）—— ⚠️ 端侧别自己加减 */
   energy: number
+  /**
+   * 已受理但还没发（距上一次发放太近）：服务端记下了这笔待补，稍后自动补发，
+   * 到账后在通知中心发一条系统通知。端侧按「到账处理中」提示。
+   */
+  pending?: boolean
   /** 发不成的原因 */
   reason?: AdEnergyFailureReason
 }
 
 /** 发不成的原因 */
 export type AdEnergyFailureReason =
-  /** 距上一次发放太近 —— ⚠️ 只有脚本会撞上（一次广告最短 6 秒），正常用户看不到 */
+  /** 距上一次发放太近 —— 历史 / 兼容分支；现在服务端遇到它会把请求受理为 pending 并稍后自动补发 */
   | 'too-soon'
   /** 用户行不存在 —— ⚠️ 防御性分支：`/api/user/*` 的鉴权本该先 403 掉，理论上到不了 */
   | 'unavailable'
+
+/** 端侧上报的一条激励视频失败事件（prd §7.7） */
+export interface AdEventInput {
+  stage: AdErrorStage
+  /** 微信 onError 的 errCode；客户端自己判定的失败（网络 / 超时）没有 */
+  errCode?: number
+  /** 微信 errMsg / 客户端错误信息（服务端截断到 255） */
+  errMsg?: string
+}
+
+/** `POST /api/user/ad-events` 的响应 */
+export interface AdEventReportResponse {
+  recorded: boolean
+}
 
 /** 补签补不了的原因 —— 与 `shared/makeup.ts` 的 `MakeupBlockReason` + 饼干那条合起来 */
 export type MakeupFailureReason =
@@ -1663,7 +1683,9 @@ export interface NotificationItem {
   actionText: string
   /** 点击去向（服务端按目录解析） */
   link: NotificationLink
-  actor: NotificationActor
+  /** 系统通知（如能量补发到账）没有发出者：actor 为 null，端侧不显示头像 / 昵称 */
+  system: boolean
+  actor: NotificationActor | null
   /** 关联句子（follow 没有） */
   articleId: string | null
   /** 句子原文（follow 没有；句子下架后仍给原文） */

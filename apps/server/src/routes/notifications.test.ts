@@ -111,16 +111,18 @@ describe('统一写入口 dispatchNotification（可扩展的核心）', () => {
   })
 
   it('统一过滤自己与无效收件人，并批量幂等写', () => {
-    expect(SERVICE).toContain('id > 0 && id !== input.actorId')
+    expect(SERVICE).toContain('id > 0 && (system || id !== input.actorId)')
     expect(SERVICE).toContain('new Set(')
     expect(SERVICE).toContain('for (let i = 0; i < rows.length; i += NOTIFY_BATCH)')
     expect(SERVICE).toContain('.insert(notifications).ignore().values(rows.slice(i, i + NOTIFY_BATCH))')
   })
 
   it('目录要求的上下文字段缺失时直接抛错（接线错误不静默丢通知）', () => {
-    expect(SERVICE).toContain('def.dedupe === \'article\' || def.target !== \'profile\'')
+    expect(SERVICE).toContain("const needsArticle = def.dedupe === 'article' || targetNeedsArticle(def.target)")
+    expect(SERVICE).toContain("target === 'article' || target === 'leaderboard' || target === 'home'")
     expect(SERVICE).toContain('throw new Error(`通知 ${def.kind} 缺 articleId')
     expect(SERVICE).toContain('throw new Error(`通知 ${def.kind} 缺 participationId')
+    expect(SERVICE).toContain('throw new Error(`通知 ${def.kind} 缺 targetKey（dedupe=custom）')
   })
 
   it('列表的文案 / 去向 / 原文完全按目录解析，不按 kind 分支', () => {

@@ -1088,7 +1088,7 @@ export const notifications = mysqlTable('notifications', {
   id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
   /** 收到通知的人 */
   recipientId: int('recipient_id').notNull().references(() => users.id),
-  /** 做出动作的人 */
+  /** 做出动作的人；系统通知没有发出者，落库用收件人自己占位（唯一键要非 NULL，见 shared 的通知目录） */
   actorId: int('actor_id').notNull().references(() => users.id),
   /** like | follow | read */
   kind: varchar('kind', { length: 16 }).notNull(),
@@ -1582,4 +1582,51 @@ export const vocabReviewSessionCards = mysqlTable('vocab_session_cards', {
   primaryKey({ columns: [t.sessionId, t.vocabId] }),
   uniqueIndex('vocab_review_session_cards_pos_idx').on(t.sessionId, t.position),
   index('vocab_review_session_cards_vocab_idx').on(t.vocabId),
+])
+
+/**
+ * ⭐ **看广告补能量的待补发记录**（prd §7.7）—— 服务端保证「看完了一定发」。
+ *
+ * 发奖请求已经到达服务端、但当下不能发（例如距上一次发放太近）时落一行；
+ * 后台定时任务扫到 `granted_at IS NULL` 且已过最小间隔的记录，自动用原 requestId
+ * 调 `grantAdEnergy`（幂等），真发了能量就给用户发一条站内通知。
+ *
+ * ⚠️ 每笔用 `(user_id, request_id)` 唯一 —— 客户端重试 / 重放不会多出一条。
+ */
+export const adRewardClaims = mysqlTable('ad_reward_claims', {
+  id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  userId: int('user_id').notNull().references(() => users.id),
+  /** 客户端按一次观看生成的幂等键（与 energy_ledger.ref_id 同一串） */
+  requestId: varchar('request_id', { length: 64 }).notNull(),
+  /** 服务端受理的时刻（决定何时可以自动补发） */
+  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+  /** 已补发（或确认已发）的时刻；null = 还在等 */
+  grantedAt: datetime('granted_at', { mode: 'date', fsp: 3 }),
+}, (t) => [
+  uniqueIndex('ad_reward_claims_user_request_idx').on(t.userId, t.requestId),
+  index('ad_reward_claims_pending_idx').on(t.grantedAt, t.createdAt),
+])
+
+/**
+ * ⭐ **激励视频失败事件**（prd §7.7）—— 客户端按阶段 + 微信错误码上报，服务端分类落库。
+ *
+ * 用途：把「无合适广告 / 频控」（正常波动）和「广告位审核 / 驳回 / 封禁 / 关闭、
+ * 参数或单元无效、广告服务异常」（故障）分开看；错误码分类由 shared 的
+ * `adErrorCategory` 决定（与端侧上报口径同源）。
+ */
+export const adErrorEvents = mysqlTable('ad_error_events', {
+  id: bigint('id', { mode: 'number' }).autoincrement().primaryKey(),
+  userId: int('user_id').notNull().references(() => users.id),
+  /** load | show | play | claim */
+  stage: varchar('stage', { length: 16 }).notNull(),
+  /** 微信错误码（没有就是 null） */
+  errCode: int('err_code'),
+  /** 微信 errMsg / 客户端错误信息（截断到 255） */
+  errMsg: varchar('err_msg', { length: 255 }),
+  /** shared `AD_ERROR_CATEGORIES` 之一 */
+  category: varchar('category', { length: 16 }).notNull(),
+  createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+}, (t) => [
+  index('ad_error_events_category_time_idx').on(t.category, t.createdAt),
+  index('ad_error_events_time_idx').on(t.createdAt),
 ])

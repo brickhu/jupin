@@ -778,6 +778,13 @@
       "when": 1798696661160,
       "tag": "0111_move_show_recording_to_participations",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "5",
+      "when": 1798714593197,
+      "tag": "0112_ad_energy_pending_and_events",
+      "breakpoints": true
     }
   ]
 }

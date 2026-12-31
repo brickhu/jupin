@@ -1,9 +1,10 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, lte } from 'drizzle-orm'
 import { AD_ENERGY_REWARD, ENERGY_DAILY_FLOOR, type AdEnergyResponse } from '@jushuo/shared'
 
 import { db, type Executor } from '../db'
-import { energyLedger, users } from '../db/schema'
+import { adRewardClaims, energyLedger, users } from '../db/schema'
 import { ENERGY_REASON, addEnergy } from './energy'
+import { dispatchNotification } from './notifications'
 
 /**
  * ⭐⭐ **看激励视频补能量**（`POST /api/user/ad-energy`）—— 规格：prd §7.7。
@@ -28,7 +29,7 @@ import { ENERGY_REASON, addEnergy } from './energy'
  *
  *   · 真发了            → `energyGained > 0`
  *   · **重放**（同一个 requestId 又来）→ `ok: true` + `energyGained: 0`
- *   · 太近              → `ok: false` + `reason: 'too-soon'`
+ *   · 已受理、等补发      → `ok: true` + `energyGained: 0` + `pending: true`
  *
  * ⚠️ 重放**必须回 ok**：响应丢包后客户端重试、或用户连点两下，
  *    都不是错误 —— 把它报成错误只会让用户看到一句无用的"失败"，而点数其实已经到账。
@@ -116,6 +117,10 @@ async function alreadyGranted(ex: Executor, userId: number, requestId: string): 
  *    ② 再查**最小间隔**；
  *    ③ 最后才发。
  *
+ * ⚠️ 太近的请求**不再直接丢掉**：服务端把它记进 `ad_reward_claims`（待补发），
+ *    返回 `pending: true`；后台 cron 扫到已过最小间隔的记录自动用原 requestId 补发，
+ *    真发了能量再给用户发一条站内系统通知（prd §7.7）。
+ *
  * @param requestId 客户端**按一次动作**生成（见小程序 lib/request-id.ts）。⚠️ 不接受数量参数：
  *                  补多少由共享常量 `AD_ENERGY_REWARD` 决定（封顶 `ENERGY_DAILY_FLOOR`），
  *                  让端侧传等于让它定价。
@@ -147,7 +152,12 @@ export async function grantAdEnergy(
 
     /** ② 最小间隔（挡脚本，不是产品日限） */
     if (adRewardTooSoon(await lastAdRewardAt(tx, userId), now)) {
-      return { ok: false, energyGained: 0, energy: row.energy, reason: 'too-soon' as const }
+      /**
+       * ⭐ 受理但暂缓：落一条待补发记录（同一个 requestId 只一条），
+       *    返回 ok + pending —— 用户看完的这笔不会因为间隔被吞掉。
+       */
+      await tx.insert(adRewardClaims).ignore().values({ userId, requestId })
+      return { ok: true, energyGained: 0, energy: row.energy, pending: true }
     }
 
     /**
@@ -172,10 +182,77 @@ export async function grantAdEnergy(
     if (!granted) return { ok: true, energyGained: 0, energy: row.energy }
 
     /**
+     * 之前因为太近被受理过的同一笔（客户端重试 / cron 已排队），现在已发：
+     * 把待补发记录标成已发，cron 不再重复处理（重复处理也只会拿到重放）。
+     */
+    await tx
+      .update(adRewardClaims)
+      .set({ grantedAt: new Date(now) })
+      .where(and(eq(adRewardClaims.userId, userId), eq(adRewardClaims.requestId, requestId), isNull(adRewardClaims.grantedAt)))
+
+    /**
      * ⚠️ 余额直接算 `锁里读到的 + 本次发放`，**不要再去 `readEnergy`** ——
      *    那个函数会先跑一次「每日补足」（一次写），在别人的事务里再开写不合适；
      *    而 `addEnergy` 正是按 `energy + amount` 写的，这里算出来与库里一致。
      */
     return { ok: true, energyGained: amount, energy: row.energy + amount }
   })
+}
+
+/** 这一笔 requestId 是否已有广告能量流水（用于判断待补记录是否其实已经发过） */
+export async function adRewardGranted(userId: number, requestId: string): Promise<boolean> {
+  return alreadyGranted(db, userId, requestId)
+}
+
+/**
+ * ⭐⭐ **自动补发待补的广告能量**（由 `/api/cron/sweep` 每分钟调用）。
+ *
+ * 只扫「未补发且受理已超过最小间隔」的记录（避免刚写入就撞到最小间隔又白跑）；
+ * 逐笔用原 requestId 调 `grantAdEnergy`（幂等），真发了能量就 `dispatchNotification`
+ * 发一条系统通知（kind = 'energy'，按 requestId 去重）。
+ *
+ * ⚠️ 通知发送失败不影响能量已发的事实：记录保持未补发，下一轮会再来
+ *    （grantAdEnergy 是重放，靠 `adRewardGranted` 仍能判断出这笔确实发过 → 再发通知）。
+ */
+export async function processPendingAdRewards(
+  now: number = Date.now(),
+  limit: number = 50,
+): Promise<{ scanned: number; granted: number; notified: number }> {
+  const dueBefore = new Date(now - AD_REWARD_MIN_INTERVAL_MS)
+  const rows = await db
+    .select({
+      id: adRewardClaims.id,
+      userId: adRewardClaims.userId,
+      requestId: adRewardClaims.requestId,
+    })
+    .from(adRewardClaims)
+    .where(and(isNull(adRewardClaims.grantedAt), lte(adRewardClaims.createdAt, dueBefore)))
+    .orderBy(asc(adRewardClaims.id))
+    .limit(limit)
+
+  let granted = 0
+  let notified = 0
+  for (const row of rows) {
+    try {
+      const res = await grantAdEnergy(row.userId, row.requestId, now)
+      if (!res.ok || res.pending) continue
+      const hasGrant = res.energyGained > 0 || (await adRewardGranted(row.userId, row.requestId))
+      if (hasGrant) {
+        await dispatchNotification({
+          kind: 'energy',
+          recipientIds: [row.userId],
+          targetKey: row.requestId,
+        })
+        notified += 1
+      }
+      if (res.energyGained > 0) granted += 1
+      await db
+        .update(adRewardClaims)
+        .set({ grantedAt: new Date(now) })
+        .where(and(eq(adRewardClaims.id, row.id), isNull(adRewardClaims.grantedAt)))
+    } catch (err) {
+      console.error('[ad-energy] 待补发处理失败：' + String((err as Error)?.message ?? err))
+    }
+  }
+  return { scanned: rows.length, granted, notified }
 }

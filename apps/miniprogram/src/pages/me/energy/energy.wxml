@@ -56,8 +56,8 @@
      ⭐ 看广告 +N% 与吃饼干补满都不花钱，所以排在购买之前。
      ⚠️ 无限能量生效期内整块隐藏（用户 2026-12-18：补了也用不上，看广告 / 吃饼干区块直接不显示）。 -->
   <view class="card mt-3 px-4" wx:if="{{!infinite}}">
-    <!-- 看广告 -->
-    <view class="flex items-center py-4 border-b-[1rpx] border-b-solid border-b-page-2">
+    <!-- 看广告（基础库不支持激励视频时整块隐藏，prd §7.7） -->
+    <view wx:if="{{adSupported}}" class="flex items-center py-4 border-b-[1rpx] border-b-solid border-b-page-2">
       <view class="flex-1 min-w-0 pr-3">
         <text class="text-sm font-medium text-page-on block">{{copy.watchAdRefillPrefix}}{{adReward}}%</text>
         <text class="text-22rpx text-page-on/50 block mt-1">{{adNote}}</text>

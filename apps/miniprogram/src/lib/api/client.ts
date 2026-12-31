@@ -34,6 +34,8 @@ import type {
   ClaimCookiesResponse,
   ExchangeResponse,
   AdEnergyResponse,
+  AdEventReportResponse,
+  AdEventInput,
   FavoritesResponse,
   ParticipationSubmissionsResponse,
   ShopGoodsResponse,
@@ -992,6 +994,18 @@ export function claimAdEnergy(requestId: string): Promise<AdEnergyResponse> {
     method: 'POST',
     data: { requestId },
     budgetMs: LAUNCH_BUDGET_MS,
+  })
+}
+
+/**
+ * ⭐ **上报激励视频失败事件**（prd §7.7）—— 阶段 + 错误码，服务端分类落库。
+ * 调用方 fire-and-forget（.catch 吞掉），上报失败不能影响用户看广告 / 发奖。
+ */
+export function reportAdEvent(input: AdEventInput): Promise<AdEventReportResponse> {
+  return request<AdEventReportResponse>('/api/user/ad-events', {
+    method: 'POST',
+    data: input,
+    budgetMs: 6_000,
   })
 }
 

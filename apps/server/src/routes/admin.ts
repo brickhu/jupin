@@ -34,6 +34,7 @@ import { articleRefsOf, deleteArticle } from '../services/article-delete'
 import { rebuildParticipations } from '../services/participations'
 import { storeStandardAudio } from '../services/standard-audio'
 import { coverViewOf, storeCover } from '../services/article-cover'
+import { summarizeAdErrors } from '../services/ad-events'
 
 /**
  * ⭐⭐ **内容管理接口**（只有 `tools/admin` 用）—— 2026-09 用户定的分工：
@@ -937,4 +938,56 @@ adminRoutes.openapi(adminCoverRoute, async (c) => {
     console.error('[admin] 封面写入失败：' + (err as Error).message)
     return c.json({ ok: false, error: '写对象存储失败：' + (err as Error).message }, 500)
   }
+})
+
+/**
+ * ⭐ **激励视频失败分布**（prd §7.7）—— 最近 N 小时按分类 / 错误码聚合。
+ * `byCategory` 里 `fault=false` 是正常波动（无合适广告），`fault=true` 是需要有人看的故障
+ * （广告位审核 / 驳回 / 封禁 / 关闭、参数或单元无效、服务异常、未知）。
+ * 数据来自端侧上报（`POST /api/user/ad-events`），用来发现「用户一直点、但广告位坏了」。
+ */
+const adminAdErrorSummaryRoute = createRoute({
+  method: 'get',
+  path: '/ad-events/summary',
+  tags: ['内容管理'],
+  summary: '最近 N 小时激励视频失败分布（正常波动 vs 故障）',
+  security: [{ adminToken: [] }],
+  request: {
+    query: z.object({ hours: z.string().optional() }),
+  },
+  responses: {
+    200: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            ok: z.literal(true),
+            data: z.object({
+              hours: z.number(),
+              total: z.number(),
+              byCategory: z.array(
+                z.object({
+                  category: z.string(),
+                  count: z.number(),
+                  fault: z.boolean(),
+                }),
+              ),
+              byCode: z.array(
+                z.object({
+                  errCode: z.number().nullable(),
+                  count: z.number(),
+                }),
+              ),
+            }),
+          }),
+        },
+      },
+      description: '成功',
+    },
+  },
+})
+
+adminRoutes.openapi(adminAdErrorSummaryRoute, async (c) => {
+  const raw = Number(c.req.query('hours'))
+  const hours = Number.isFinite(raw) && raw > 0 ? raw : 24
+  return c.json({ ok: true as const, data: await summarizeAdErrors(hours) }, 200)
 })

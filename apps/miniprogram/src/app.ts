@@ -3,7 +3,8 @@ import { initPlayback } from './lib/playback'
 import { BUILD_TIME, CLOUD_ENV_ID, ENV, TARGET } from './config'
 import { login, markCloudInit } from './lib/api/client'
 import { refreshMe } from './lib/join'
-import { hydrate, hasJoined, markSessionUnknown, reset } from './lib/store'
+import { applyEnergyState, hydrate, hasJoined, markSessionUnknown, reset } from './lib/store'
+import { retryPendingAdClaims } from './lib/ad-pending'
 import { ENERGY_DAILY_FLOOR, today as dayKeyOf } from '@jushuo/shared'
 import { warmCues } from './lib/audio/play'
 import { clearUnsubmittedParticipates } from './lib/participate-cache'
@@ -122,6 +123,19 @@ App({
     void loadTags().catch(() => {})
     applyNativeTheme()
     if (!this.globalData.ready) return
+    /**
+     * ⭐ 看完广告没到账的本地待补：每次回前台补投一次（服务端幂等；有记录才会发请求）。
+     *    服务端已受理的待补（pending）由服务端自动补发并通知，不依赖用户回到能量页。
+     */
+    void retryPendingAdClaims().then((r) => {
+      if (r.gained > 0) {
+        wx.showToast({
+          title: COPY.messages.pages.meEnergy.retryPendingClaims + r.gained + COPY.messages.pages.meEnergy.retryPendingClaims2,
+          icon: 'none',
+        })
+      }
+      if (r.energy !== null) applyEnergyState(r.energy)
+    })
     const day = dayKeyOf()
     const KEY = 'jushuo.me.day'
     let last = ''
