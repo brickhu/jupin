@@ -80,6 +80,7 @@ describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
     expect(PAGE).toContain('onPrevTap')
     expect(PAGE).toContain('onNextTap')
     expect(PAGE).toContain('syncCurrentLike(')
+    expect(PAGE).toContain('if (!me.hasJoined()) return')
     expect(PAGE).toContain('setParticipationLike(')
     expect(WXML).toContain('{{copy.noParticipations}}')
     expect(WXML).toContain('{{copy.retry}}')

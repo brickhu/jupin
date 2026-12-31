@@ -146,7 +146,10 @@ Page({
     try {
       const pageTask = fetchArticleParticipations(articleId, { sort: 'score', limit: PAGE_SIZE, offset: 0 })
       const detailTask = fetchArticleContent(articleId)
-      const likesTask = fetchMyParticipationLikes(articleId).catch(() => null)
+      /** 未加入 / 访客不请求鉴权点赞态：只展示公开 likeCount，不发必然失败的请求 */
+      const likesTask = me.hasJoined()
+        ? fetchMyParticipationLikes(articleId).catch(() => null)
+        : Promise.resolve(null)
       const recentTask = fetchArticleParticipations(articleId, {
         sort: 'time',
         limit: RECENT_AVATAR_COUNT,

@@ -757,7 +757,8 @@ Page({
       const [profile, detail, likes] = await Promise.all([
         fetchUserProfile(rec.userId).catch(() => null),
         fetchArticleContent(rec.articleId).catch(() => null),
-        fetchMyParticipationLikes(rec.articleId).catch(() => null),
+        /** 未加入 / 访客不请求鉴权点赞态（公开卡片仍显示 likeCount） */
+        me.hasJoined() ? fetchMyParticipationLikes(rec.articleId).catch(() => null) : Promise.resolve(null),
       ])
       await mineTask
 

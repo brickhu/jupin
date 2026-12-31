@@ -166,6 +166,12 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(PAGE).toContain('likeInFlight')
   })
 
+  it('⭐ 未加入 / 访客不请求鉴权点赞态（只显示公开 likeCount）', () => {
+    expect(PAGE).toContain('me.hasJoined()')
+    expect(PAGE).toContain('? fetchMyParticipationLikes(articleId).catch(() => null)')
+    expect(PAGE).toContain(': Promise.resolve(null)')
+  })
+
   it('我的参与状态：已参与 → 最佳战绩页；未参与文案 + 主按钮回首页锁定这一句', () => {
     expect(PAGE).toContain('ROUTES.personalBest.url')
     expect(PAGE).toContain('backToHome(this.articleId)')

@@ -329,6 +329,7 @@ Page({
 
   /** 当前卡点赞状态按需懒拉（与排行榜同口径：liked 只来自鉴权接口） */
   async syncCurrentLike(row: MyCardRow | undefined) {
+    if (!me.hasJoined()) return
     if (!row || this.likedLoaded.has(row.participationId)) return
     this.likedLoaded.add(row.participationId)
     try {

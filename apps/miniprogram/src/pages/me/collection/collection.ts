@@ -1,6 +1,7 @@
 import type { FavoriteItem } from '@jushuo/shared'
 
 import { listFavorites, setFavorite } from '../../../lib/api/client'
+import { AUTH_RETRY_HINT, ensureAuthed } from '../../../lib/auth'
 import { navPadTop } from '../../../lib/nav'
 import { noteMyFavoriteToggle } from '../../../lib/stats'
 import { backToHome } from '../../../lib/route'
@@ -97,6 +98,12 @@ Page({
   async onRemove(e: WechatMiniprogram.CustomEvent) {
     const articleId = String((e.detail as { articleId?: string } | undefined)?.articleId ?? '')
     if (!articleId) return
+    /** ⭐ 动作级门禁：页面入口守卫之外，写操作再做一次身份检查（与首页收藏一致） */
+    const auth = await ensureAuthed()
+    if (auth !== 'joined') {
+      if (auth === 'unknown') wx.showToast({ title: AUTH_RETRY_HINT, icon: 'none' })
+      return
+    }
     const prevRows = this.data.rows
     const prevRaw = this.raw
     this.setData({ rows: prevRows.filter((r) => r.articleId !== articleId) })
