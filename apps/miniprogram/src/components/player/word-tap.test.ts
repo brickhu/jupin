@@ -74,6 +74,19 @@ describe('浏览态短按单词 ⇒ wordplay（只听发音，不弹面板）', 
     expect(events[1]!.detail).toEqual({ kind: 'favorite', articleId: 'a1', fav: true })
   })
 
+  it('⭐ 带逐词时间锚点也只发词：浏览态点词走词典发音，事件不传 startMs / endMs', async () => {
+    await import('./player')
+    const p = make('idle')
+    p.data.scratch.item.wordStartMs = [100]
+    p.data.scratch.item.wordEndMs = [900]
+
+    p.onWordTap({ detail: { index: 1 } })
+
+    expect(events).toEqual([
+      { name: 'wordplay', detail: { articleId: 'a1', word: 'world', index: 1 } },
+    ])
+  })
+
   it('长按仍发 wordtap + 轻震；长按后的补发 tap 被吞掉（不发音）', async () => {
     await import('./player')
     const p = make('idle')
@@ -100,12 +113,10 @@ describe('浏览态短按单词 ⇒ wordplay（只听发音，不弹面板）', 
     ])
   })
 
-  it('前端兜底拆分词块：点/长按用子词查词，但下标仍是原 token；子词不播整 token 原声段', async () => {
+  it('前端兜底拆分词块：点/长按用子词查词，但下标仍是原 token', async () => {
     await import('./player')
     const p = make('idle')
     p.data.scratch.item.words = ['gracefully—and']
-    p.data.scratch.item.wordStartMs = [100]
-    p.data.scratch.item.wordEndMs = [900]
 
     p.onWordTap({ detail: { index: 0, text: 'gracefully' } })
     expect(events).toEqual([

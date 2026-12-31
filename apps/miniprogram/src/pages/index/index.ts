@@ -82,8 +82,6 @@ function flashiesViewsOf(steps: FlowStep[]): FlashiesViewInput[] {
 
 /** 单词发音提示条的兜底收尾时长：onEnded 没回调时也不能让提示条一直挂着 */
 const WORD_SPEAK_MAX_MS = 5000
-/** ⭐ 点词原声：在对齐的 endMs 后再多留一点，别把最后一个音节的尾音硬掐掉（用户 2026-12-27） */
-const WORD_PLAY_TAIL_MS = 120
 
 /** 页面自己的"不参与渲染"的状态（页面实例字段，与 data 分开） */
 function newScratch() {
@@ -535,13 +533,14 @@ Page({
    *
    * · 原声让路：播放中 / 缓冲中暂停（保留位置），加载中取消这一轮加载；
    *   单词播完不自动续播原声 —— 继续只能点句子空白处。
-   * · 音源与词卡的「播放原声」一致：静态词典音频 → 有道直连 → 微信 TTS。
+   * · 音源固定走词典发音（静态词典音频 → 有道直连 → 微信 TTS），
+   *   不再用句子原生逐词时间锚点切标准音（定位不准）。
    * · 同词加载 / 播放中：重复短按直接吞掉（不重复查词、不重播）；换词才开新的一轮，
    *   旧请求在 `isLive` 处作废（同一词 350ms 内的第二下仍是双击收藏，不重播）。
    * · 提示条：短按即显示（标题 = 这个词）→ 加载中是 loading 图标 → 出声后只把图标换成
    *   声波（不消失）→ 播完（onEnded）才收；失败 / 取消 / 离开也收起。
    */
-  async onWordPlay(e: WechatMiniprogram.CustomEvent<{ word?: string; index?: number; startMs?: number; endMs?: number }>) {
+  async onWordPlay(e: WechatMiniprogram.CustomEvent<{ word?: string; index?: number }>) {
     if (this.data.playerState !== 'browsing') return
     const word = String(e.detail?.word || '')
     if (!word) return
@@ -566,39 +565,14 @@ Page({
     stopAudio()
 
     let ok = false
-    /**
-     * ⭐ 有逐词起止 ⇒ 直接播标准音里这个词的原声段（`words[].startMs / endMs`）。
-     *   没有（旧内容）就回退到原来的词典音频 → 有道 → 微信 TTS。
-     */
-    const audio = (this.data.playItemInfo as { audio?: { src?: string; durationMs?: number } | null } | undefined)?.audio
-    const startMs = Number(e.detail?.startMs)
-    const endMs = Number(e.detail?.endMs)
-    if (audio?.src && Number.isFinite(startMs) && Number.isFinite(endMs) && startMs >= 0 && endMs > startMs) {
-      /**
-       * ⭐ 对齐给的 endMs 是词的最后边界；定时器 + seek 有几十毫秒的抖动，
-       *    到点硬停常把最后一个音节 / 尾音掐掉（用户 2026-12-27）。
-       *    → 尾部多留 120ms 缓冲，且不超过整段音频时长（`durationMs` 缺失就不封顶）。
-       */
-      const rawEndMs = endMs + WORD_PLAY_TAIL_MS
-      const durationMs = Number(audio.durationMs)
-      const playEndMs = Number.isFinite(durationMs) && durationMs > 0 ? Math.min(rawEndMs, durationMs) : rawEndMs
-      try {
-        await playAudioUrl(audio.src, COPY.messages.pages.index.onWordPlay, () => this.finishWordSpeak(token), { startMs, endMs: playEndMs })
-        if (isLive() && ws.word === word) ok = true
-      } catch {
-        ok = false
-      }
-    }
-    if (!ok && isLive() && ws.word === word) {
-      try {
-        ok = await playWordPronunciation(word, {
-          isLive,
-          /** 自然播完（onEnded）才收起提示条；token 对不上（换了词 / 已取消）则不动 */
-          onEnded: () => this.finishWordSpeak(token),
-        })
-      } catch {
-        ok = false
-      }
+    try {
+      ok = await playWordPronunciation(word, {
+        isLive,
+        /** 自然播完（onEnded）才收起提示条；token 对不上（换了词 / 已取消）则不动 */
+        onEnded: () => this.finishWordSpeak(token),
+      })
+    } catch {
+      ok = false
     }
     if (!isLive() || ws.word !== word) return
 

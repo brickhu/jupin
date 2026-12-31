@@ -98,9 +98,6 @@ interface Slide {
   wordStress: number[]
   wordPauseAfter: string[]
   wordAfter: string[]
-  /** 默认标准音逐词起止（浏览态点词播原声用；-1 = 没有） */
-  wordStartMs: number[]
-  wordEndMs: number[]
   /** 词与标点分开的渲染数据（下标与 `words` 一一对应） */
   parts: { lead: string; word: string; trail: string; syllables: SyllablePart[] }[]
   /** 词块自身左右内边距（0.15em）换算成 rpx —— 译文/播放行要跟着它缩进才对得齐 */
@@ -178,8 +175,6 @@ function blankSlide(): Slide {
     wordStress: [],
     wordPauseAfter: [],
     wordAfter: [],
-    wordStartMs: [],
-    wordEndMs: [],
     parts: [],
     insetRpx: 0,
     bodyTopRpx: 0,
@@ -1416,8 +1411,6 @@ Component({
         wordStress: info.wordStress && info.wordStress.length === slideWords.length ? info.wordStress : [],
         wordPauseAfter: info.wordPauseAfter && info.wordPauseAfter.length === slideWords.length ? info.wordPauseAfter : [],
         wordAfter: wAfter.length === slideWords.length ? wAfter : [],
-        wordStartMs: info.wordStartMs && info.wordStartMs.length === slideWords.length ? info.wordStartMs : [],
-        wordEndMs: info.wordEndMs && info.wordEndMs.length === slideWords.length ? info.wordEndMs : [],
         parts: slideWords.map((w, i) => {
           const p = splitWordBlock(w)
           return { ...p, syllables: syllablePartsOfWord(p.word, (info.wordSyllables ?? [])[i]) }
@@ -2158,7 +2151,6 @@ Component({
         const rawCore = raw.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || raw
         const tapped = String(e.detail?.text ?? '').trim()
         const clean = (tapped || rawCore).replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || tapped || rawCore
-        const split = tapped !== '' && clean !== rawCore
         /** 双击的判定仍覆盖词块（第二下只收藏，不再重新发音） */
         if (this.noteTap()) {
           this.toggleFavByDoubleTap()
@@ -2166,17 +2158,11 @@ Component({
         }
         /** 单击词块：把上一处空白单击排队的"等双击"取消 —— 这一次只发单词音 */
         this.clearPendingTap()
-        /** ⭐ 有逐词起止就交给页面播标准音里的原声段；没有（老内容）页面回退词典发音 */
-        const startMs = Number(info.wordStartMs?.[wi])
-        const endMs = Number(info.wordEndMs?.[wi])
+        /** ⭐ 只把单词交给页面，发音走词典音源（不传句子原生的逐词时间锚点） */
         this.triggerEvent('wordplay', {
           articleId: info.articleId,
           word: clean,
           index: wi,
-          /** 子块只是兜底拆分、原音频是整 token 的区间：别把整段糊给其中一个词，交给词典单词语音 */
-          ...(!split && Number.isFinite(startMs) && Number.isFinite(endMs) && startMs >= 0 && endMs > startMs
-            ? { startMs, endMs }
-            : {}),
         })
         return
       }

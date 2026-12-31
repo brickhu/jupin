@@ -527,8 +527,6 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         w.pauseAfter && !endsWithPausePunctuation(String(w.text ?? '')) ? String(w.pauseAfter) : '',
       ),
       wordAfter: (detail.words ?? []).map((w) => String(w.after?.type ?? '')),
-      wordStartMs: (detail.words ?? []).map((w) => (typeof w.startMs === 'number' ? w.startMs : -1)),
-      wordEndMs: (detail.words ?? []).map((w) => (typeof w.endMs === 'number' ? w.endMs : -1)),
       recording: null,
     })
     return withLiveData(info)

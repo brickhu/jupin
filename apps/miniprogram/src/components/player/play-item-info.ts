@@ -190,9 +190,6 @@ export interface PlayItemInfo {
   wordPauseAfter?: string[]
   /** ⭐ study v2 读法：词间音变 '' | 'link' | 'unreleased' | ... */
   wordAfter?: string[]
-  /** ⭐ 默认标准音逐词起止（点词播原声段；`-1` = 没有） */
-  wordStartMs?: number[]
-  wordEndMs?: number[]
   /** confirm（出分待确认）界面数据 —— 只有 `state='confirm'` 时用 */
   check?: PlayItemCheck | null
   /** 本机录音（已录 / 检测中播放用） */
@@ -248,8 +245,6 @@ export interface PlayItemInput {
   wordStress?: number[]
   wordPauseAfter?: string[]
   wordAfter?: string[]
-  wordStartMs?: number[]
-  wordEndMs?: number[]
   check?: PlayItemCheck | null
   recording?: PlayItemRecording | null
   /** ⭐ 揭开后是否自动起播（缺省 true，见 PlayItemInfo.autoPlay） */
@@ -298,8 +293,6 @@ export function buildPlayItemInfo(input: PlayItemInput): PlayItemInfo {
     wordStress: Array.isArray(input.wordStress) ? input.wordStress.map((n) => Number(n) || 0) : [],
     wordPauseAfter: Array.isArray(input.wordPauseAfter) ? input.wordPauseAfter.map((x) => String(x ?? '')) : [],
     wordAfter: Array.isArray(input.wordAfter) ? input.wordAfter.map((x) => String(x ?? '')) : [],
-    wordStartMs: Array.isArray(input.wordStartMs) ? input.wordStartMs.map((n) => Number(n)) : [],
-    wordEndMs: Array.isArray(input.wordEndMs) ? input.wordEndMs.map((n) => Number(n)) : [],
     check: input.check ?? null,
     recording: input.recording ?? null,
     autoPlay: input.autoPlay !== false,
