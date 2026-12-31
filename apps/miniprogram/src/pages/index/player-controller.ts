@@ -2171,7 +2171,11 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     flushSeen()
     void flushViews()
     void flushBehaviors()
-    /** 页面卸载：丢掉没提交的录音（缓存里没有 submissionId 的那一份） */
+    /**
+     * 页面卸载：丢掉没提交的录音（缓存里没有 submissionId 的那一份）。
+     * ⚠️ 去加入页不算卸载：加入成功走 navigateBack 保留本页与已录态；只有真正离开
+     *    本页（reLaunch / 返回退出）才清，所以加入页成功路径不能用 reLaunch。
+     */
     if (playerState === 'recording' || playerState === 'recorded') {
       const id = current?.articleId ?? ''
       if (id) clearParticipate(id)

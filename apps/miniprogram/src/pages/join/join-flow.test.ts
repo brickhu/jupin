@@ -7,13 +7,16 @@ const TS = readFileSync(DIR + 'join.ts', 'utf8')
 const WXML = readFileSync(DIR + 'join.wxml', 'utf8')
 
 describe('加入页的提交结果', () => {
-  it('失败统一 toast「加入失败」；成功 reLaunch 回首页并 toast 指定文案', () => {
+  it('失败统一 toast「加入失败」；成功优先返回原首页，不能无条件 reLaunch 抹掉首页现场', () => {
     expect(TS).toContain("wx.showToast({ title: COPY.messages.pages.join.onFailedTitle, icon: 'none' })")
     expect(TS).toContain("wx.showToast({ title: COPY.messages.pages.join.failTitle, icon: 'none' })")
     expect(TS).toContain(
       "wx.showToast({ title: COPY.messages.pages.join.successTitle, icon: 'none', duration: 2500 })",
     )
-    expect(TS).toMatch(/wx\.reLaunch\(\{\s*url: HOME_PAGE,\s*success:/)
+    expect(TS).toContain("joinSuccessReturnMode(getCurrentPages()) === 'back'")
+    expect(TS).toMatch(/wx\.navigateBack\(\{\s*delta: 1,\s*success: announce,\s*fail: backHome,/)
+    expect(TS).not.toMatch(/onSaved\(\) \{\s*wx\.reLaunch\(/)
+    expect(TS).toMatch(/wx\.reLaunch\(\{\s*url: HOME_PAGE,/)
     expect(TS).toContain('onBusyChange')
     expect(TS).toContain('onFailed')
     expect(TS).toContain('onSaved')

@@ -140,6 +140,34 @@ describe('applyProfilePatch —— 保存接口的返回值直接定「已经有
   })
 })
 
+describe('joinSuccessReturnMode —— 加入成功后的去向', () => {
+  it('⭐ 上一页是首页 → 返回原首页，保留已录态与未提交录音', () => {
+    expect(
+      join.joinSuccessReturnMode([
+        { route: 'pages/index/index' },
+        { route: 'pages/join/join' },
+      ]),
+    ).toBe('back')
+  })
+
+  it('上一页不是首页（或没有上一页）→ 重建首页，不返回到只读页 / 空栈', () => {
+    expect(join.joinSuccessReturnMode([{ route: 'pages/join/join' }])).toBe('home')
+    expect(
+      join.joinSuccessReturnMode([
+        { route: 'pages/profile/profile' },
+        { route: 'pages/join/join' },
+      ]),
+    ).toBe('home')
+    expect(
+      join.joinSuccessReturnMode([
+        { route: 'pages/index/index' },
+        { route: 'pages/sentence/index' },
+        { route: 'pages/join/join' },
+      ]),
+    ).toBe('home')
+  })
+})
+
 describe('openJoinPage', () => {
   it('⚠️ 已经在加入页上 → 不再压一层（否则返回要按好几次）', () => {
     stack = [{ route: 'pages/index/index' }, { route: 'pages/join/join' }]
