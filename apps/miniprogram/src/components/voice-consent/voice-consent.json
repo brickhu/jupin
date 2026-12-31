@@ -1,8 +1,0 @@
-{
-  "component": true,
-  "usingComponents": {
-    "half-screen-dialog": "/components/half-screen-dialog/half-screen-dialog",
-    "ui-checkbox": "/components/ui-checkbox/ui-checkbox"
-  },
-  "styleIsolation": "apply-shared"
-}

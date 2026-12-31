@@ -86,12 +86,6 @@
                  bind:voiceerror="onSharedInviteVoiceError"
                  bind:listendenied="onSharedInviteListenDenied" />
 
-  <!-- ⭐ 首次录音前的独立录音采集授权（prd §7.16）：同意才继续；不同意不碰麦克风 -->
-  <voice-consent show="{{voiceConsentVisible}}"
-                 bind:agree="onVoiceConsentAgree"
-                 bind:decline="onVoiceConsentDecline"
-                 bind:close="onVoiceConsentClose" />
-
   <!-- ⭐ 词级评分明细（confirm / 听读挑战邀请共用）：放在 shared-invite 之后，同 z 层才会盖住邀请半屏。 -->
   <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}" submission-id="{{wordScore.submissionId}}"
                     participation-id="{{wordScore.participationId}}" can-listen="{{wordScore.canListen}}"

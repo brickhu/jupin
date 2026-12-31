@@ -42,7 +42,7 @@ import { COPY } from '../../copy/zh-CN'
  * ⚠️ 校验规则住 profile-form-rules.ts：
  *    · 昵称必填且 10 个 Unicode 字符内；超长 / 空白失焦时 label 红
  *    · 加入页必须勾选《录音采集协议》（修改资料页不展示）；年龄选填，由出生日期折算为 6–120 岁
- *    · 协议标题是独立可点的二级页链接；勾选只同意当前版本的录音采集授权，注册成功才记下
+ *    · 协议标题是独立可点的二级页链接；注册成功才记下当前版本同意
  *    · canSubmit=false 时确认按钮 disabled；修改资料页无改动也禁用；saving 时全表单禁用
  *
  * ⚠️ 保存这一步必须共用：头像上传换 fileID → 落库 → 用返回更新全局 state。
@@ -173,7 +173,7 @@ Component({
   },
 
   methods: {
-    /** 把当前昵称 / 授权勾选 / 年龄翻成 label 错误态与按钮 disabled */
+    /** 把当前昵称 / 协议勾选 / 年龄翻成 label 错误态与按钮 disabled */
     refreshValidation() {
       const nickname = String(this.data.nickname ?? '')
       const changed = profileFormDirty(

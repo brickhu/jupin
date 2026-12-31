@@ -108,19 +108,6 @@ export const COPY = {
       nicknamePlaceholder: '10个字内',
       tapToChoose: '点击选择',
     },
-    // components/voice-consent/voice-consent.wxml
-    voiceConsent: {
-      title: '录音采集协议',
-      heading: '开始录音前，请确认录音采集授权',
-      intro: `为了提供英语${TERMS.readAloud}评分和发音反馈，我们需要在你录音前说明并取得你的单独同意。`,
-      point1: `收集：你主动录制的英语${TERMS.readAloud}音频及评分结果。`,
-      point2: '用途：生成发音反馈与成绩；你确认成绩后，本句榜单中的其他用户可收听被采纳的录音。',
-      point3: `说明：仅采集${TERMS.readAloud}录音，不采集、不提取声纹，不用于声纹识别或身份认证；你可以拒绝或之后撤回授权，也可在最佳战绩页逐句选择是否允许别人在榜单收听。`,
-      readFull: '查看《录音采集协议》全文',
-      agreeLabel: '我已阅读并同意《录音采集协议》',
-      agree: '同意并开始录音',
-      decline: '暂不同意',
-    },
     // components/quote-share/quote-share.wxml
     quoteShare: {
       shareQuote: `分享${TERMS.goldQuote}`,
@@ -1073,7 +1060,6 @@ export const COPY = {
         showConfirmFlow: TERMS.streak,
         showConfirmFlowContent: '连续战斗，继续保持',
         showFlashiesWhenReady: 'flashies-three 分包组件未就绪',
-        voiceConsentDeclined: '未同意录音采集协议，暂时不能录音',
       },
       // pages/index/player-controller.ts
       indexPlayerController: {

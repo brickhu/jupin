@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { PlayerControllerHost } from './player-controller'
-import { VOICE_CONSENT_VERSION } from '../../lib/voice-consent'
 
 /**
  * ⚠️ 这组用例盯的是**分层**：首页组件只"报意图"，控制器只"转达"，跳页只归页面。
@@ -31,7 +30,6 @@ beforeAll(async () => {
 function makeHost() {
   const openSentenceDetail = vi.fn()
   const openBestPage = vi.fn()
-  const requestVoiceConsent = vi.fn()
   const toast = vi.fn()
   const host = {
     setData: vi.fn(),
@@ -41,9 +39,8 @@ function makeHost() {
     applyConfirmResult: vi.fn(),
     openSentenceDetail,
     openBestPage,
-    requestVoiceConsent,
   } satisfies PlayerControllerHost
-  return { host, openSentenceDetail, openBestPage, toast, requestVoiceConsent }
+  return { host, openSentenceDetail, openBestPage, toast }
 }
 
 describe('播放控制器 · 句子详情意图转发', () => {
@@ -88,29 +85,5 @@ describe('播放控制器 · 句子详情意图转发', () => {
     const c = mod.createPlayerController(host)
     void c.confirmCheck()
     expect(toast).toHaveBeenCalledWith('没有可确认的成绩')
-  })
-})
-
-describe('播放控制器 · 录音采集授权门禁', () => {
-  it('没有当前版本同意时先请求宿主展示授权，不直接进入麦克风流程', () => {
-    wx.removeStorageSync('jushuo.voiceConsent')
-    const requestVoiceConsent = vi.fn()
-    const { host } = makeHost()
-    host.requestVoiceConsent = requestVoiceConsent
-    const c = mod.createPlayerController(host)
-    c.onStateChange({ kind: 'state', state: 'recording', articleId: 'a1', payload: { startedAt: 1 } })
-    expect(requestVoiceConsent).toHaveBeenCalledTimes(1)
-    expect(typeof requestVoiceConsent.mock.calls[0]?.[0]).toBe('function')
-  })
-
-  it('已有当前版本同意时不弹授权门（继续原录音流程）', () => {
-    wx.setStorageSync('jushuo.voiceConsent', { version: VOICE_CONSENT_VERSION, acceptedAt: 1 })
-    const requestVoiceConsent = vi.fn()
-    const { host } = makeHost()
-    host.requestVoiceConsent = requestVoiceConsent
-    const c = mod.createPlayerController(host)
-    c.onStateChange({ kind: 'state', state: 'recording', articleId: 'a1', payload: { startedAt: 1 } })
-    expect(requestVoiceConsent).not.toHaveBeenCalled()
-    wx.removeStorageSync('jushuo.voiceConsent')
   })
 })

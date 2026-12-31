@@ -23,6 +23,10 @@ const strip = (p: string) =>
 
 const CONTROLLER = strip('./player-controller.ts')
 const PLAYER = strip('../../components/player/player.ts')
+const INDEX_WXML = strip('./index.wxml')
+const INDEX_JSON = JSON.parse(
+  readFileSync(new URL('./index.json', import.meta.url), 'utf-8'),
+) as { usingComponents?: Record<string, string> }
 
 /** 取一个顶层函数体（2 空格缩进，结尾 `\n  }`）；嵌套块的缩进更深，不会误收 */
 function fnBody(src: string, name: string): string {
@@ -41,15 +45,18 @@ function methodBody(src: string, name: string): string {
 }
 
 describe('提交检测链路 —— 录音与提交的边界', () => {
-  it('录音采集授权门禁在请求麦克风权限 / 开始录音之前；没有同意不进入录音流程', () => {
+  it('录音前不再检查录音采集授权 / 弹授权半屏，直接走原录音流程', () => {
     const body = fnBody(CONTROLLER, 'requestRecording')
-    const consent = body.indexOf('hasVoiceConsent()')
-    const request = body.indexOf('host.requestVoiceConsent')
-    const begin = body.indexOf('beginRecording(clickAt)')
-    expect(consent).toBeGreaterThan(-1)
-    expect(request).toBeGreaterThan(consent)
-    expect(begin).toBeGreaterThan(request)
-    expect(body.slice(consent, begin)).toContain('return')
+    expect(body).not.toContain('hasVoiceConsent')
+    expect(body).not.toContain('requestVoiceConsent')
+    expect(body).toContain('beginRecording(clickAt)')
+  })
+
+  it('首页不再挂载录音前授权半屏，也没有授权续跑状态', () => {
+    expect(INDEX_JSON.usingComponents?.['voice-consent']).toBeUndefined()
+    expect(INDEX_WXML).not.toContain('<voice-consent')
+    expect(CONTROLLER).not.toContain('hasVoiceConsent')
+    expect(CONTROLLER).not.toContain('requestVoiceConsent')
   })
 
   it('⭐⭐ 录音落完只报 recorded，不做粗筛 / 不弹判定 / 不提交', () => {
