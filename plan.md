@@ -27,14 +27,6 @@
 
 ## 在做
 
-- [ ] **B560** **推荐权重配置入库 + admin 管理接口 + jupin skill 快捷增删改查**
-  （用户 2026-12-31：不能写死到代码；增加推荐权重配置的管理接口，以后通过 jupin skill 直接增删改查。）
-  · 新增 `playlist_weight_boosts` 表（scope=global/daily、day、articleId、boost，唯一键 scope+day+articleId），迁移把现有全局 `60748a1fa8a9fcc1: 1_000_000` 与 2027-01-01 的 `4f59b30ebfd0bf52: 2_000_000` 落入库；
-  · `services/playlist-weights.ts` 改为从库读取当前生效加成；`playlist.ts` 调 `await loadActiveWeightBoosts(...)`；移除代码里的 `PLAYLIST_WEIGHT_BOOSTS` 常量；
-  · `GET/PUT/DELETE /api/admin/playlist-weights`：按 scope/date/articleId 查询、按唯一键 upsert、按唯一键删除；校验 scope、北京时间日期、正数 boost、句子存在；OpenAPI schema + guard 登记；
-  · jupin skill 新增 `scripts/weights.sh <env> list|get|set|delete`，安装后的 SKILL.md 说明用法，后续可不改代码直接配置；
-  **做完的标志**：admin API 可增删改查权重；playlist 每次从库读取且同日同句取最大值；旧硬编码已删除；jupin skill 支持 4 个操作；测试、typecheck、check:docs 通过并提交 `plan B560`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4435,6 +4427,14 @@
   · 服务端发送前批量取收件人的未读数（只数未读且目录认识的 kind），逐用户传给 `checkinReminderData`；
   · 同步 PRD §7.8.1 模板字段说明；测试补 number2 真实连战天数与 thing3 两种分支 + 20 字上限。
   **做完的标志**：number2 传用户真实当前连战天数（断档旧值不再当成当前连战，不再出现固定 24）；thing3 无未读时显示「好英语的起点就是开口说」、有未读时显示「你有 N 条新通知」；相关测试、typecheck、check:docs 通过并提交 `plan B559`。
+
+- [x] **B560** **推荐权重配置入库 + admin 管理接口 + jupin skill 快捷增删改查**
+  （用户 2026-12-31：不能写死到代码；增加推荐权重配置的管理接口，以后通过 jupin skill 直接增删改查。）
+  · 新增 `playlist_weight_boosts` 表（scope=global/daily、day、articleId、boost，唯一键 scope+day+articleId），迁移把现有全局 `60748a1fa8a9fcc1: 1_000_000` 与 2027-01-01 的 `4f59b30ebfd0bf52: 2_000_000` 落入库；
+  · `services/playlist-weights.ts` 改为从库读取当前生效加成；`playlist.ts` 调 `await loadActiveWeightBoosts(...)`；移除代码里的 `PLAYLIST_WEIGHT_BOOSTS` 常量；
+  · `GET/PUT/DELETE /api/admin/playlist-weights`：按 scope/date/articleId 查询、按唯一键 upsert、按唯一键删除；校验 scope、北京时间日期、正数 boost、句子存在；OpenAPI schema + guard 登记；
+  · jupin skill 新增 `scripts/weights.sh <env> list|get|set|delete`，安装后的 SKILL.md 说明用法，后续可不改代码直接配置；
+  **做完的标志**：admin API 可增删改查权重；playlist 每次从库读取且同日同句取最大值；旧硬编码已删除；jupin skill 支持 4 个操作；测试、typecheck、check:docs 通过并提交 `plan B560`。
 
 - [x] **B561** **首页切换分类：列表加载走 wx.showLoading，列表非空后句子加载锁定 loading；空分类 toast 并保留旧列表**
   （用户 2026-12-31：切换分类后关闭面板仍停在老句子上，应锁定 loading；列表加载用 wx.showLoading，列表已加载出来后再把句子切到 loading；列表 0 条直接 toast、列表维持旧列表。）
