@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
+import { COPY } from '../../copy/zh-CN'
+
 const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf-8')
 const TS = read('./index.ts')
 const WXML = read('./index.wxml')
@@ -8,31 +10,34 @@ const JSON_SRC = JSON.parse(read('./index.json')) as {
   usingComponents?: Record<string, string>
 }
 
-describe('最佳战绩 · 展示我的录音开关', () => {
-  it('默认开启、从全局用户态取值；页面每次显示时对齐，保存中不覆盖', () => {
+describe('最佳战绩 · 允许别人收听这条录音', () => {
+  it('按当前参与记录取值、默认开启，不读账号级全局态', () => {
     expect(TS).toContain('showRecording: true,')
-    expect(TS).toContain('showRecording: me.getState().userInfo?.showRecording !== false')
-    expect(TS).toContain("if (this.data.visibilitySaving) return")
-    expect(WXML).toContain('{{copy.showRecordingHint}}')
+    expect(TS).toContain('showRecording: rec.showRecording !== false')
+    expect(TS).not.toContain('userInfo?.showRecording')
+    expect(TS).not.toContain('applyRecordingVisibility')
   })
 
-  it('开关调用写接口，服务端成功后才更新全局态；失败回滚', () => {
-    expect(TS).toContain('setRecordingVisibility(next)')
-    expect(TS).toContain('me.applyRecordingVisibility(res.showRecording)')
-    expect(TS.indexOf('await setRecordingVisibility(next)')).toBeLessThan(
-      TS.indexOf('me.applyRecordingVisibility(res.showRecording)'),
-    )
+  it('使用原生 switch（不是 checkbox），标签正确，无多余说明文字', () => {
+    expect(WXML).toContain('<switch checked="{{showRecording}}" disabled="{{visibilitySaving}}" color="#F88800"')
+    expect(WXML).toContain('bindchange="onShowRecordingChange"')
+    expect(WXML).not.toContain('showRecordingHint')
+    expect(WXML).not.toContain('ui-checkbox')
+    expect(JSON_SRC.usingComponents?.['ui-checkbox']).toBeUndefined()
+    expect(COPY.pages.personalBestIndex.showRecording).toBe('允许别人收听这条录音')
+    expect('showRecordingHint' in COPY.pages.personalBestIndex).toBe(false)
+  })
+
+  it('保存单条开关：调用写接口，成功落定，失败回滚', () => {
+    expect(TS).toContain('await setRecordingVisibility(this.articleId, next)')
     expect(TS).toContain('this.setData({ showRecording: prev })')
-    expect(JSON_SRC.usingComponents?.['ui-checkbox']).toBe('/components/ui-checkbox/ui-checkbox')
+    expect(TS).toContain("this.data.visibilitySaving")
+    expect(TS).toContain("e.detail?.value === true")
   })
 
-  it('表单展示 uk-checkbox，说明写了默认开启和关闭后的效果', () => {
-    expect(WXML).toContain('<ui-checkbox checked="{{showRecording}}" disabled="{{visibilitySaving}}" bind:change="onShowRecordingChange" />')
-    expect(WXML).toContain('{{copy.showRecording}}')
-  })
-
-  it('关闭展示时，分享菜单不提供带语音项，并在 pick 处再次拦截', () => {
-    expect(WXML).toContain('allow-voice="{{showRecording}}"')
-    expect(TS).toContain('if (d.withVoice === true && !this.data.showRecording) return')
+  it('带语音分享回流不受这条开关影响：分享菜单不读 showRecording，也不拦截 withVoice', () => {
+    expect(WXML).not.toContain('allow-voice')
+    expect(TS).not.toContain('d.withVoice === true && !this.data.showRecording')
+    expect(WXML).toContain('<best-share show="{{bestShare.visible}}" article-id="{{bestShare.articleId}}"')
   })
 })

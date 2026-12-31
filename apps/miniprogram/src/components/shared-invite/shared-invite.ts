@@ -31,6 +31,11 @@ Component({
     ctaText: { type: String, value: '' },
     /** 能不能点听上榜者录音：本句参与者，或分享链接明确带了语音授权 */
     canListen: { type: Boolean, value: false },
+    /**
+     * audio=true 分享详情已下发的音频地址；回流直接播放它，不经过榜单开关拦截。
+     * 普通分享为空，仍按参与者身份从公开参与记录接口取音。
+     */
+    audioSrc: { type: String, value: '' },
   },
 
   methods: {

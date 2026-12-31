@@ -1547,14 +1547,20 @@ export function saveProfile(input: ProfileUpdate): Promise<ProfileUpdateResponse
 }
 
 /**
- * ⭐ 设置是否公开展示被采纳的录音（PRD §7.17）。
- * 关闭后公开榜单 / 分享回流 / 带语音小程序码都不再给出音频；本人仍能回听。
+ * ⭐ 设置某一句的已采纳录音是否允许别人在榜单收听（PRD §7.17）。
+ * 只影响榜单点听；带语音分享的卡片回流不受影响；本人仍能回听。
  */
-export function setRecordingVisibility(showRecording: boolean): Promise<RecordingVisibilityResponse> {
-  return request<RecordingVisibilityResponse>('/api/user/recording-visibility', {
+export function setRecordingVisibility(
+  articleId: string,
+  showRecording: boolean,
+): Promise<RecordingVisibilityResponse> {
+  return request<RecordingVisibilityResponse>(
+    '/api/user/participation/' + encodeURIComponent(articleId) + '/recording-visibility',
+    {
     method: 'POST',
     data: { showRecording },
-  })
+    },
+  )
 }
 
 /**

@@ -46,6 +46,12 @@ Component({
     durationMs: { type: Number, value: 0 },
     /** 参与记录地址：录音用 `GET /api/participation/{id}/audio`（公开可听） */
     participationId: { type: String, value: '' },
+    /**
+     * 带语音分享回流已取得的音频地址（仅回流卡片传）。
+     * 非空且 preferAudioSrc 时直接播放，不再走受榜单开关控制的公开音频接口。
+     */
+    audioSrc: { type: String, value: '' },
+    preferAudioSrc: { type: Boolean, value: false },
     timeText: { type: String, value: '' },
     likeCount: { type: Number, value: 0 },
     liked: { type: Boolean, value: false },
@@ -163,6 +169,11 @@ Component({
 
     onListenDenied() {
       this.triggerEvent('listendenied')
+    },
+
+    /** 这条录音的主人关闭了榜单收听 */
+    onRecordingHidden() {
+      this.triggerEvent('recordinghidden')
     },
 
     /** 单击词块 → 页面播这个词的用户录音 + 显示带分数的 toast */

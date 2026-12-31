@@ -158,6 +158,8 @@ function blankSharedInvite() {
     ctaText: '',
     /** 可点听：本句参与者，或 audio=true 的语音分享授权 */
     canListen: false,
+    /** audio=true 分享详情下发的音频地址（回流直放，不走受榜单开关控制的接口） */
+    audioSrc: '',
   }
 }
 
@@ -224,7 +226,7 @@ Page({
       submissionId: '',
       participationId: '',
       canListen: true,
-      showMineAudio: true,
+      audioSrc: '',
     },
     /** 扫码回流弹层：TA 的战绩（prd §7.11a） */
     sharedInvite: blankSharedInvite(),
@@ -232,8 +234,6 @@ Page({
     quoteShare: blankQuoteShare(),
     /** ⭐ 最佳战绩分享菜单（prd §7.11a）：统一 action-sheet，先选带不带语音 */
     bestShare: { visible: false, articleId: '' },
-    /** 用户级「展示我的录音」开关；关闭时分享菜单不出现带语音项 */
-    showRecording: true,
     /** ⭐ 首次录音前的独立录音采集授权半屏（prd §7.16） */
     voiceConsentVisible: false,
     /**
@@ -565,7 +565,7 @@ Page({
           submissionId: controller?.checkSubmissionId() ?? '',
           participationId: '',
           canListen: true,
-          showMineAudio: true,
+          audioSrc: '',
         },
       })
       return
@@ -857,6 +857,7 @@ Page({
           myText: participated ? standing.text : COPY.messages.pages.index.openSharedInvite,
           ctaText: participated ? COPY.messages.pages.index.openSharedInvite2 : COPY.messages.pages.index.openSharedInvite3,
           canListen: participated || (audio && !!rec.audio),
+          audioSrc: audio && rec.audio ? rec.audio.url : '',
         },
       })
     } catch (err) {
@@ -965,7 +966,7 @@ Page({
         submissionId: '',
         participationId,
         canListen: this.data.sharedInvite.canListen,
-        showMineAudio: card.showRecording !== false,
+        audioSrc: this.data.sharedInvite.audioSrc,
       },
     })
   },
@@ -1056,7 +1057,6 @@ Page({
       | {
           energy?: number
           energyInfiniteUntil?: string | null
-          showRecording?: boolean
           streak?: { streakDays?: number; readToday?: boolean }
         }
       | null
@@ -1069,7 +1069,6 @@ Page({
       energyPct: pct,
       streakDays: Number(user?.streak?.streakDays ?? 0),
       streakDone: !!user?.streak?.readToday,
-      showRecording: user?.showRecording !== false,
     }, done)
   },
 
@@ -1397,7 +1396,6 @@ Page({
     const d = (e.detail || {}) as { articleId?: string; withVoice?: boolean }
     const articleId = String(d.articleId || this.data.bestShare.articleId || '')
     if (!articleId) return
-    if (d.withVoice === true && !this.data.showRecording) return
     shareBestRecordFromPage(this, articleId, d.withVoice === true)
   },
 

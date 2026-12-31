@@ -19,8 +19,8 @@
                         dims="{{card.dims}}" parts="{{card.parts}}" variants="{{card.variants}}"
                         durationMs="{{card.durationMs}}" participationId="{{card.participationId}}"
                         timeText="{{card.timeText}}" likeCount="{{card.likeCount}}" liked="{{card.liked}}"
-                        showRecording="{{card.showRecording}}"
                         canListen="{{canListen}}"
+                        audioSrc="{{audioSrc}}" preferAudioSrc="{{true}}"
                         bind:like="onCardLike" bind:user="onCardUser" bind:wordtap="onCardWordTap"
                         bind:wordlongpress="onCardWordLongPress"
                         bind:voiceerror="onCardVoiceError" bind:listendenied="onCardListenDenied" />

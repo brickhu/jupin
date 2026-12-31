@@ -1310,7 +1310,7 @@ export interface ArticleParticipationRow {
   bestDurationMs: number
   /** ⭐ 这条参与记录的点赞数（公开聚合值） */
   likeCount: number
-  /** ⭐ 是否公开展示被采纳的录音（false ⇒ 卡片不渲染录音播放按钮，公开接口不下发） */
+  /** ⭐ 这条参与的录音是否允许别人在榜单收听（false ⇒ 点击提示未开放；入口仍显示） */
   showRecording: boolean
 }
 
@@ -1516,9 +1516,9 @@ export interface ProfileUpdateResponse {
   bio: string | null
 }
 
-/** `POST /api/user/recording-visibility` 的响应（写入后的权威值） */
+/** `POST /api/user/participation/{articleId}/recording-visibility` 的响应（写入后的权威值） */
 export interface RecordingVisibilityResponse {
-  /** 是否公开展示被采纳的录音；默认 true */
+  /** 是否允许别人在榜单收听这条被采纳的录音；默认 true */
   showRecording: boolean
 }
 
@@ -1537,8 +1537,6 @@ export interface MeResponse {
   age: number | null
   /** 简介（≤200 字）；null = 未填 */
   bio: string | null
-  /** 是否公开展示被采纳的录音（用户级开关，默认 true；关闭后仍不影响本人回听） */
-  showRecording: boolean
   /** 'active' / 'banned'；界面目前只区分「能不能用」 */
   status: string
   /**
@@ -1796,8 +1794,8 @@ export interface ParticipationRecord {
   /** ⭐ 这条参与记录被点赞的次数（公开聚合值；与排行榜行的 likeCount 同一口径） */
   likeCount: number
   /**
-   * ⭐ 是否公开展示被采纳的录音（用户级 `users.show_recording`）。
-   * 公开接口在 false 时即使带 audio=true 也不下发 audio；本人接口不受影响。
+   * ⭐ 这条参与的录音是否允许别人在榜单收听（`participations.show_recording`）。
+   * 只影响榜单点听；带语音分享的 audio=true 回流不受影响；本人接口不受影响。
    */
   showRecording: boolean
   /**
@@ -1818,9 +1816,9 @@ export interface ParticipationRecord {
    * ⭐⭐ **被采纳的那份录音**（= 这句上读得最好那一次的语音）。
    *
    * ⚠️ 全站只留这一份：没被采纳的成绩单，它的语音在确认那一刻就删了。
-   * ⚠️ 公开接口只在用户开启「展示我的录音」且显式带 `audio=true` 时下发 audio；
-   *    关闭后公开详情 / 音频接口 / 带语音码都不再给出录音。
-   *    本人看自己的走 `/api/user/*`，那里不受该展示开关限制。
+   * ⚠️ 分享详情只在显式带 `audio=true` 时下发 audio；榜单音频接口另受该条参与的
+   *    `showRecording` 开关控制，关闭后返回空音频。带语音分享回流直接用详情下发的 URL 播放，
+   *    不受该开关影响。本人看自己的走 `/api/user/*`，那里不受该开关限制。
    *    公开详情在 `audio=false`（默认）时也不下发，避免无授权扩散。
    */
   audio: { url: string; durationMs: number } | null

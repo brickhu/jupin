@@ -12,10 +12,12 @@
       <text class="text-xs leading-tight text-page-on/50 truncate">{{nickname}}</text>
     </view>
     <view class="relative flex-none flex items-center">
-      <user-voice wx:if="{{showRecording}}" reverse="{{true}}" compact="{{true}}" durationMs="{{durationMs}}" participationId="{{participationId}}"
+      <user-voice reverse="{{true}}" compact="{{true}}" durationMs="{{durationMs}}" participationId="{{participationId}}"
+                  src="{{audioSrc}}" prefer-src="{{preferAudioSrc}}"
                   bind:error="onVoiceError" />
-      <!-- 未参与者：透明遮罩接住点击，不触发 user-voice 的播放；只向上抛 listendenied 让页面弹提示 -->
-      <view wx:if="{{showRecording && !canListen}}" class="absolute inset-0 z-10" catchtap="onListenDenied"></view>
+      <!-- 录音主人关闭榜单收听：入口仍显示，透明层只向上抛 recordinghidden；否则未参与者也拦截 -->
+      <view wx:if="{{!showRecording}}" class="absolute inset-0 z-10" catchtap="onRecordingHidden"></view>
+      <view wx:elif="{{!canListen}}" class="absolute inset-0 z-10" catchtap="onListenDenied"></view>
     </view>
   </view>
 

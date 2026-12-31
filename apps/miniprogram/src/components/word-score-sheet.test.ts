@@ -52,6 +52,9 @@ describe('词级评分抽屉组件', () => {
     expect(TS).toContain('lookupWord')
     expect(TS).toContain('wordScoreViewOf')
     expect(TS).toContain('submissionId')
+    expect(TS).toContain("triggerEvent('recordinghidden')")
+    expect(TS).toContain('this.data.audioSrc')
+    expect(TS).toContain('if (!src) {')
   })
 })
 
@@ -61,6 +64,7 @@ describe('确认页 / 最佳战绩页统一使用新抽屉', () => {
     expect(INDEX_WXML).toContain('<word-score-sheet')
     expect(INDEX_WXML).toContain('show="{{wordScore.visible}}"')
     expect(INDEX_WXML).toContain('bind:close="onWordScoreClose"')
+    expect(INDEX_WXML).toContain('audio-src="{{wordScore.audioSrc}}"')
     expect(INDEX_WXML).not.toContain('scoreSheet')
     expect(INDEX_WXML).not.toContain('onScorePlayMine')
     expect(INDEX_TS).not.toContain('openScoreSheet')

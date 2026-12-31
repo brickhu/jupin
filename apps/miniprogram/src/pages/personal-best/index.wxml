@@ -1,6 +1,6 @@
 <!--
   ⭐ 「最佳战绩」二级页（用户 2026-12-11 定；设计稿 2.pages/personal-best/index）。
-  ⚠️ 只读：不在这页重读、不改成绩；动作是「分享最佳战绩」与「展示我的录音」开关（prd §7.17）。
+  ⚠️ 只读：不在这页重读、不改成绩；动作是「分享最佳战绩」与本条录音的收听开关（prd §7.17）。
   ⚠️ 底部分享块是 fixed（卡片再多也能点到），正文底部要给够让位。
 -->
 <view class="min-h-screen box-border" style="padding-top:{{navTop}}px">
@@ -38,13 +38,11 @@
                   bind:itemtap="onWordTap" />
       </view>
 
-      <!-- ⭐ 展示我的录音（PRD §7.17）：默认开启；关闭只影响别人的公开收听，本人仍可回听 -->
+      <!-- ⭐ 允许别人在榜单收听这条录音（PRD §7.17）：单条参与记录，默认开启；不影响分享回流 -->
       <view class="mt-6 rounded-lg bg-page-2 px-4 py-3 flex items-center justify-between gap-3">
-        <view class="flex-1 min-w-0 flex flex-col gap-1">
-          <text class="text-sm leading-tight text-page-on">{{copy.showRecording}}</text>
-          <text class="text-xs leading-[1.55] text-page-on/50">{{copy.showRecordingHint}}</text>
-        </view>
-        <ui-checkbox checked="{{showRecording}}" disabled="{{visibilitySaving}}" bind:change="onShowRecordingChange" />
+        <text class="flex-1 min-w-0 text-sm leading-tight text-page-on">{{copy.showRecording}}</text>
+        <switch checked="{{showRecording}}" disabled="{{visibilitySaving}}" color="#F88800"
+                bindchange="onShowRecordingChange" />
       </view>
 
       <view class="mt-6 h-[1rpx] bg-page-on/10"></view>
@@ -73,7 +71,7 @@
                     bind:close="onWordScoreClose" />
 
   <!-- 分享最佳战绩选项：统一用自研 action-sheet（best-share 封装；不配标题，不显示标题条） -->
-  <best-share show="{{bestShare.visible}}" article-id="{{bestShare.articleId}}" allow-voice="{{showRecording}}"
+  <best-share show="{{bestShare.visible}}" article-id="{{bestShare.articleId}}"
               bind:pick="onBestSharePick" bind:close="onBestShareClose" />
 
   <!-- -- 给改代码的人 -- 战绩分享画布：真实的 canvas 2d，移出屏幕不盖页面。

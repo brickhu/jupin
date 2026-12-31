@@ -64,15 +64,6 @@ export const users = mysqlTable('users', {
   /** 简介：最多 200 字；null = 未填 */
   bio: varchar('bio', { length: 200 }),
 
-  /**
-   * ⭐ 是否公开展示被采纳的录音（用户级，默认开启）。
-   * 关闭后：公开榜单 / 分享回流 / 词级听音都不再下发音频，带语音分享也隐藏；
-   * 本人仍可在最佳战绩、我的跟读里回听。只控制「被采纳的那一份」的对外音频，
-   * 不影响单次提交记录（submission）仅本人可听的规则。
-   */
-  showRecording: boolean('show_recording').notNull().default(true),
-
-
   /** 账号状态：normal | banned | deleted（防刷只有「当日暂停」是不够的，需要长期维度） */
   status: varchar('status', { length: 16 }).notNull().default('normal'),
 
@@ -953,6 +944,12 @@ export const participations = mysqlTable('participations', {
   /** ⭐ **被采纳那份录音**（这句上读得最好那一次；展示用，默认不公开，仅本人可见） */
   audioUrl: varchar('audio_url', { length: 512 }),
   audioDurationMs: int('audio_duration_ms'),
+  /**
+   * ⭐ 是否允许别人在**榜单**里收听这条被采纳的录音（单条参与记录，默认 true）。
+   * 只拦榜单点听；带语音分享回流（audio=true）不受影响；本人始终可听。
+   * ⚠️ 不是派生值：重算/重建参与行时不能覆盖，只有用户设置接口能改。
+   */
+  showRecording: boolean('show_recording').notNull().default(true),
   /**
    * ⭐⭐ **累计薄弱词汇** —— **结构化事实**，由 submissions 的逐词分聚合而来
    * （确定性、可重算；`WeakPoint[]` 见 shared）。

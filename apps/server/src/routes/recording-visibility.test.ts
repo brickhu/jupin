@@ -7,43 +7,47 @@ const PARTICIPATION = read('./participation.ts')
 const SERVICE = read('../services/participations.ts')
 const LIST = read('../services/article-participations.ts')
 const SCHEMA = read('../db/schema.ts')
-const MIGRATION = read('../../drizzle/0110_add_show_recording.sql')
+const MIGRATION = read('../../drizzle/0111_move_show_recording_to_participations.sql')
 const ME_VIEW = read('../services/me-view.ts')
-const OPENAPI = read('../openapi/schemas.ts')
 
-describe('录音展示开关 · 服务端', () => {
-  it('users.show_recording 默认 true，迁移添加 NOT NULL DEFAULT true', () => {
+describe('单条录音的榜单收听开关 · 服务端', () => {
+  it('开关在 participations（不是 users），默认 true；迁移按参与行加列并删掉全局列', () => {
+    expect(SCHEMA.match(/showRecording:/g)?.length).toBe(1)
     expect(SCHEMA).toContain("showRecording: boolean('show_recording').notNull().default(true)")
-    expect(MIGRATION).toContain('ALTER TABLE `users` ADD `show_recording` boolean DEFAULT true NOT NULL')
+    expect(MIGRATION).toContain('ALTER TABLE `participations` ADD `show_recording` boolean DEFAULT true NOT NULL')
+    expect(MIGRATION).toContain('ALTER TABLE `users` DROP COLUMN `show_recording`')
+    expect(ME_VIEW).not.toContain('showRecording')
   })
 
-  it('设置接口在鉴权 /api/user/* 下，只收布尔值并写回 users', () => {
-    expect(USER).toContain("path: '/recording-visibility'")
-    expect(USER).toContain("method: 'post'")
-    expect(USER).toContain('security: [{ userToken: [] }]')
-    expect(USER).toContain('showRecording: z.boolean()')
-    expect(USER).toContain('typeof body?.showRecording !== \'boolean\'')
-    expect(USER).toContain('.set({ showRecording: body.showRecording })')
-    expect(USER).toContain('RecordingVisibilityResponseSchema')
+  it('设置接口按 articleId 定位当前用户的参与记录，只走服务层写 participations', () => {
+    expect(USER).not.toContain("path: '/recording-visibility'")
+    expect(USER).toContain("path: '/participation/{articleId}/recording-visibility'")
+    expect(USER).toContain('setParticipationRecordingVisibility(')
+    expect(USER).toContain('c.req.param(\'articleId\')')
+    expect(USER).not.toContain('users.showRecording')
+    expect(SERVICE).toContain('export async function setParticipationRecordingVisibility(')
+    expect(SERVICE).toContain('.set({ showRecording })')
+    expect(SERVICE).toContain('eq(participations.articleId, articleId)')
   })
 
-  it('MeResponse 带出开关；客户端能读当前值', () => {
-    expect(ME_VIEW).toContain('showRecording: user.showRecording !== false')
-    expect(OPENAPI).toContain('showRecording: z.boolean().openapi(')
+  it('重算 / 重建参与行不覆盖用户设置的 showRecording', () => {
+    const upsert = SERVICE.slice(SERVICE.indexOf('async function upsertOne'), SERVICE.indexOf('export async function syncParticipation'))
+    expect(upsert.length).toBeGreaterThan(0)
+    expect(upsert).not.toContain('showRecording')
   })
 
-  it('关闭展示后，公开详情 / 公开音频 / 榜单行全部按用户设置收住', () => {
-    expect(SERVICE).toContain('showRecording: users.showRecording')
-    expect(SERVICE).toContain('record.showRecording === false')
-    expect(SERVICE).toContain('showRecording: row.showRecording !== false')
-    expect(LIST).toContain('showRecording: users.showRecording')
+  it('全站读取按参与记录：公开详情、本人详情、榜单行都取 participations.showRecording', () => {
+    expect(SERVICE).toContain('showRecording: participations.showRecording')
+    expect(LIST).toContain('showRecording: participations.showRecording')
     expect(LIST).toContain('showRecording: r.showRecording !== false')
-    expect(PARTICIPATION).toContain('record.showRecording !== false')
+    expect(SERVICE).toContain('showRecording: row.showRecording !== false')
   })
 
-  it('关闭展示后，带语音小程序码退化为普通码；本人接口不受影响', () => {
-    expect(PARTICIPATION).toContain("const withAudio = c.req.query('audio') === 'true' && record.showRecording !== false")
-    expect(SERVICE).toContain('const [row] = await db')
-    expect(SERVICE).toContain('participationRecordOf(')
+  it('仅榜单点听被拦；分享回流 audio=true 与带语音小程序码保持原样', () => {
+    expect(PARTICIPATION).toContain('record.showRecording === false')
+    expect(PARTICIPATION).toContain('participationRecordById(id, { withAudio: true })')
+    expect(SERVICE).not.toContain('record.showRecording === false')
+    expect(PARTICIPATION).not.toContain("=== 'true' && record.showRecording")
+    expect(SERVICE).not.toContain('users.showRecording')
   })
 })

@@ -85,6 +85,8 @@ participationRoutes.openapi(detailRoute, async (c) => {
  *    （`/api/challenge/{sid}/audio` 的 owner 判据不动）。
  * ⚠️ 地址要**现场解析**（`participationRecordById(..., {withAudio:true})`）：
  *    落库的 audio_url 可能是过期临时地址；解析不出来 ⇒ audio 为 null（不报错）。
+ * ⚠️ 这条参与的主人关闭榜单收听（`participations.show_recording=false`）时也回 null；
+ *    带语音分享回流不走这个接口（分享详情已直接下发 audio），所以不受影响。
  * ⚠️ 不返回整个参与记录（那还带 words / wordScores 等大字段）—— 这里只给播放要的地址。
  */
 const audioRoute = createRoute({
@@ -100,7 +102,7 @@ const audioRoute = createRoute({
   responses: {
     200: {
       content: { 'application/json': { schema: SubmissionAudioResponseSchema } },
-      description: '成功（audio 为 null = 这条参与没有可播的录音）',
+      description: '成功（audio 为 null = 没有可播的录音，或录音主人关闭了榜单收听）',
     },
     404: errorResponse('地址形状不对（不是 24 位十六进制）'),
   },
@@ -112,7 +114,10 @@ participationRoutes.openapi(audioRoute, async (c) => {
     return c.json({ ok: false as const, error: '这个参与记录不存在' }, 404)
   }
   const record = await participationRecordById(id, { withAudio: true })
-  if (!record?.audio) return c.json({ ok: true as const, data: { audio: null } }, 200)
+  /** ⭐ 只拦榜单点听：关闭后返回空音频；带语音分享回流仍走 detail 的 audio=true */
+  if (!record?.audio || record.showRecording === false) {
+    return c.json({ ok: true as const, data: { audio: null } }, 200)
+  }
   const src = record.audio.url
   return c.json(
     {
@@ -170,8 +175,7 @@ participationRoutes.openapi(wxacodeRoute, async (c) => {
   const record = await participationRecordById(id, { withAudio: false })
   if (!record) return c.json({ ok: false as const, error: '这个参与记录不存在' }, 404)
 
-  /** ⭐ 用户关闭「展示我的录音」后，旧的 audio=true 请求也只是普通码 */
-  const withAudio = c.req.query('audio') === 'true' && record.showRecording !== false
+  const withAudio = c.req.query('audio') === 'true'
   try {
     const base64 = await wxacodeBase64(id, withAudio)
     return c.json({ ok: true as const, data: { base64 } }, 200)

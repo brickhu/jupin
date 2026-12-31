@@ -14,7 +14,6 @@ import { recordTextOf } from '../../lib/share-card'
 import { shareBestRecordFromPage } from '../../lib/share-best'
 import { renderWordColors, wordVariantOf } from '../../lib/word-colors'
 import { wordScoreDetailsOf, type WordScoreDetail } from '../../lib/word-score-detail'
-import * as me from '../../lib/store'
 import { COPY } from '../../copy/zh-CN'
 
 /**
@@ -24,8 +23,8 @@ import { COPY } from '../../copy/zh-CN'
  *
  * 原来首页 player 里那个 `personalBest` 态（分数卡 + 逐词 + 底部 返回/重读/分享）。
  * 现在它**搬成一个只读页面**：首页的「最佳战绩」胶囊跳这里，confirm 确认成功后也跳这里
- * （带 `+N🍪` toast）。播放器里不再有这一态。页面只写一项用户设置：
- * 「展示我的录音」开关（prd §7.17），不重读、不改成绩。
+ * （带 `+N🍪` toast）。播放器里不再有这一态。页面只写一项单条设置：
+ * 「允许别人收听这条录音」开关（prd §7.17），不重读、不改成绩。
  *
  * ## 数据只有两份（都按 articleId 寻址）
  *
@@ -74,7 +73,7 @@ Page({
     subtitle: '',
     /** 「位列第 R，共 M 人参与」 */
     rankText: '',
-    /** 用户级「展示我的录音」开关（默认开启；关闭只影响别人的公开收听，不影响本人回听） */
+    /** 本句的「允许别人收听这条录音」开关（默认开启；仅影响榜单点听，不影响分享回流） */
     showRecording: true,
     visibilitySaving: false,
     /** 逐次成绩卡（旧→新） */
@@ -87,19 +86,9 @@ Page({
   wordDetails: [] as WordScoreDetail[],
 
   onLoad(query: Record<string, string | undefined>) {
-    this.setData({
-      navTop: navPadTop(),
-      showRecording: me.getState().userInfo?.showRecording !== false,
-    })
+    this.setData({ navTop: navPadTop() })
     this.articleId = String(query.articleId ?? '')
     void this.load()
-  },
-
-  /** 从「我的跟读」等页面回来时，重新对齐服务端全局态（在途保存中不覆盖用户刚点的值） */
-  onShow() {
-    if (this.data.visibilitySaving) return
-    const next = me.getState().userInfo?.showRecording !== false
-    if (next !== this.data.showRecording) this.setData({ showRecording: next })
   },
 
   /** 内容滚到导航栏底下时让它落白底（与其它二级页同一条） */
@@ -182,6 +171,7 @@ Page({
       sentenceVariants: wordViews.map((w) => wordVariantOf(w.variant)),
       subtitle: bestSubtitleOf(Number(rec.attempts) || items.length, bestSeq),
       rankText: bestRankTextOf(rec.rank, rec.participantCount),
+      showRecording: rec.showRecording !== false,
       cards,
     }
   },
@@ -207,18 +197,17 @@ Page({
   },
 
   /**
-   * ⭐ 展示 / 隐藏自己的录音（PRD §7.17）。先反显目标值，写入服务端成功后才更新全局态；
-   *    失败回滚，不能出现"界面关了、服务端还开着"的假象。
+   * ⭐ 是否允许别人在榜单收听本句录音（PRD §7.17）。只改本条参与记录；先反显目标值，
+   *    服务端写入成功才落定，失败回滚。带语音分享回流不受这个开关影响。
    */
-  async onShowRecordingChange(e: WechatMiniprogram.CustomEvent<{ checked?: boolean }>) {
+  async onShowRecordingChange(e: WechatMiniprogram.CustomEvent<{ value?: boolean }>) {
     if (this.data.visibilitySaving) return
-    const next = e.detail?.checked === true
+    const next = e.detail?.value === true
     const prev = this.data.showRecording
     if (next === prev) return
     this.setData({ showRecording: next, visibilitySaving: true })
     try {
-      const res = await setRecordingVisibility(next)
-      me.applyRecordingVisibility(res.showRecording)
+      const res = await setRecordingVisibility(this.articleId, next)
       if (res.showRecording !== this.data.showRecording) {
         this.setData({ showRecording: res.showRecording })
       }
@@ -247,7 +236,6 @@ Page({
     const d = (e.detail || {}) as { articleId?: string; withVoice?: boolean }
     const articleId = String(d.articleId || this.articleId || '')
     if (!articleId) return
-    if (d.withVoice === true && !this.data.showRecording) return
     shareBestRecordFromPage(this, articleId, d.withVoice === true)
   },
 

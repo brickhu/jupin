@@ -44,7 +44,6 @@ export async function buildMeView(user: User): Promise<MeResponse> {
     gender: (user.gender ?? null) as 'male' | 'female' | null,
     age: user.age ?? null,
     bio: user.bio ?? null,
-    showRecording: user.showRecording !== false,
     status: user.status,
     // ⭐ **能量余额（百分比）**：每次挑战消耗 20%、每日补足到 100%；
     //    端侧只管展示，不自己算余额。

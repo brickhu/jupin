@@ -65,6 +65,11 @@ Component({
      * 有它时按参与记录地址取**被采纳那一份**的录音（`GET /api/participation/{id}/audio`）。
      */
     participationId: { type: String, value: '' },
+    /**
+     * ⭐ 带语音分享回流：直接使用分享详情已经下发的音频地址，不再走榜单公开接口。
+     * 榜单接口受单条「允许别人收听这条录音」开关控制，分享回流不受它影响。
+     */
+    preferSrc: { type: Boolean, value: false },
     /** 时长（毫秒）—— 0 = 不显示 */
     durationMs: { type: Number, value: 0 },
     /** 右侧跟不跟时长 */
@@ -208,7 +213,7 @@ Component({
          * ⭐ 排行榜卡片：按**参与记录**取被采纳的录音（公开可听）。
          *    ⚠️ 不能走 `fetchSubmissionAudio`：那条接口只放行本人，别人点会 403。
          */
-        if (participationId) {
+        if (participationId && !(this.data.preferSrc && src)) {
           try {
             const r = await fetchParticipationAudio(participationId)
             url = r.audio?.src ?? ''

@@ -400,7 +400,6 @@ function ensureUserInfo(): MeResponse {
       gender: null,
       age: null,
       bio: null,
-      showRecording: true,
       status: 'active',
       energy: 0,
       energyInfiniteUntil: null,
@@ -783,15 +782,6 @@ export function applyProfilePatch(patch: ProfileUpdateResponse): void {
   })
 }
 
-/**
- * ⭐ 只更新「展示我的录音」开关（用户级，PRD §7.17）。
- * 服务端写入成功后才调它；失败时页面回滚自己的开关，不改全局态。
- */
-export function applyRecordingVisibility(showRecording: boolean): void {
-  const base = ensureUserInfo()
-  if (base.showRecording === showRecording) return
-  commit({ ...state, userInfo: { ...base, showRecording } })
-}
 
 /** 换账号 / 清空重置时调用 —— 否则会把上一个人的成绩显示给下一个人 */
 export function reset(): void {

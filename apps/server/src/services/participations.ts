@@ -10,7 +10,7 @@ import { playbackRefOf } from './recording'
 import { confirmedParticipation } from './participation-filter'
 import { addWordStatsForSubmission, rebuildWordStatsForUser } from './word-stats'
 
-import { articles, participationLikes, participations, submissions, users } from '../db/schema'
+import { articles, participationLikes, participations, submissions } from '../db/schema'
 
 /**
  * ⭐⭐ **参与记录的唯一写入方**。
@@ -446,7 +446,7 @@ export interface ParticipationRecordSource {
   bestWordScores?: string | null
   /** ⭐ 录音时长（毫秒） */
   bestDurationMs?: number | null
-  /** ⭐ 用户级「展示我的录音」开关（公开接口据此决定是否下发 audio） */
+  /** ⭐ 这条参与的「允许别人在榜单收听」开关（仅榜单点听受它影响） */
   showRecording?: boolean | null
   /** ⭐ 对外地址（派生值，见 participationIdOf） */
   id: string
@@ -797,12 +797,11 @@ export async function participationRecordById(
       bestSubmissionId: participations.bestSubmissionId,
       bestWordScores: submissions.wordScores,
       bestDimensions: submissions.dimensions,
-      /** ⭐ 用户级「展示我的录音」开关：false 时公开接口一律不下发 audio */
-      showRecording: users.showRecording,
+      /** ⭐ 这条参与的「允许别人收听」开关；仅榜单点听受它影响，分享回流不受影响 */
+      showRecording: participations.showRecording,
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
-    .innerJoin(users, eq(users.id, participations.userId))
     .leftJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
     .where(and(confirmedParticipation, eq(participations.id, participationId)))
     .limit(1)
@@ -823,7 +822,7 @@ export async function participationRecordById(
    * ⚠️ `withAudio:false` 时**连解析都不做**（默认不公开，公开详情不带 token 时用）：
    *    否则每次生成小程序码都要白跑一次对象存储。
    */
-  if (opts.withAudio === false || record.showRecording === false) {
+  if (opts.withAudio === false) {
     record.audio = null
     return record
   }
@@ -833,6 +832,31 @@ export async function participationRecordById(
     record.audio = null
   }
   return record
+}
+
+/**
+ * ⭐ 设置**某一条参与记录**的被采纳录音是否允许别人在榜单收听（PRD §7.17）。
+ *
+ * 只改 `showRecording` 这一列：不重算参与、不碰成绩 / 录音文件。
+ * `participations` 的唯一写入域就在本文件；路由不直接 update 这张表。
+ * 返回 `false` 表示这个用户在这一句上还没有参与记录。
+ */
+export async function setParticipationRecordingVisibility(
+  userId: number,
+  articleId: string,
+  showRecording: boolean,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: participations.id })
+    .from(participations)
+    .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))
+    .limit(1)
+  if (!row) return false
+  await db
+    .update(participations)
+    .set({ showRecording })
+    .where(and(eq(participations.userId, userId), eq(participations.articleId, articleId)))
+  return true
 }
 
 /**
@@ -881,12 +905,11 @@ export async function participationRecordOf(
       bestSubmissionId: participations.bestSubmissionId,
       bestWordScores: submissions.wordScores,
       bestDimensions: submissions.dimensions,
-      /** ⭐ 本人接口也带真实设置；公开与否只影响 audio 是否下发 */
-      showRecording: users.showRecording,
+      /** ⭐ 这条参与自己的榜单收听开关 */
+      showRecording: participations.showRecording,
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
-    .innerJoin(users, eq(users.id, participations.userId))
     .leftJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
     // ⚠️ 必须同时限 userId 与 articleId（见 routes/participation-scope.test.ts）：
     //    只按 articleId 查会把**别人**的那一行当成"我的"

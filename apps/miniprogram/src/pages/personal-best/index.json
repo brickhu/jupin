@@ -6,7 +6,6 @@
     "user-voice": "/components/user-voice/user-voice",
     "score-rings": "/pages/personal-best/components/score-rings/score-rings",
     "sentence": "/components/sentence/sentence",
-    "ui-checkbox": "/components/ui-checkbox/ui-checkbox",
     "word-score-sheet": "/components/word-score-sheet/word-score-sheet",
     "best-share": "/components/best-share/best-share"
   }

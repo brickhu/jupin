@@ -121,7 +121,18 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
     expect(PAGE_WXML).toContain('my-text="{{sharedInvite.myText}}"')
     expect(PAGE_WXML).toContain('cta-text="{{sharedInvite.ctaText}}"')
     expect(PAGE_WXML).toContain('can-listen="{{sharedInvite.canListen}}"')
+    expect(PAGE_WXML).toContain('audio-src="{{sharedInvite.audioSrc}}"')
+    expect(PAGE_WXML).not.toContain('show-recording="{{sharedInvite.card.showRecording}}"')
     expect(PAGE_WXML).not.toContain('has-voice="{{sharedInvite.hasVoice}}"')
     expect(PAGE_WXML).not.toContain('tokens="{{sharedInvite.tokens}}"')
+  })
+
+  it('带语音分享回流直接播放分享详情下发的音频地址，不套用榜单展示开关', () => {
+    expect(PAGE).toContain("audioSrc: audio && rec.audio ? rec.audio.url : ''")
+    expect(PAGE).toContain('canListen: participated || (audio && !!rec.audio)')
+    expect(WXML).toContain('audioSrc="{{audioSrc}}" preferAudioSrc="{{true}}"')
+    expect(WXML).not.toContain('showRecording="{{card.showRecording}}"')
+    expect(PAGE).toContain('audioSrc: this.data.sharedInvite.audioSrc')
+    expect(PAGE_WXML).toContain('audio-src="{{wordScore.audioSrc}}"')
   })
 })

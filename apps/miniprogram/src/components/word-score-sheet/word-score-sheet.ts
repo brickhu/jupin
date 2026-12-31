@@ -49,8 +49,13 @@ Component({
      * false ⇒ 点「听我这一遍」不取音频、不播放，只抛 `listendenied` 事件，由页面弹统一提示。
      */
     canListen: { type: Boolean, value: true },
-    /** 对方关闭「展示我的录音」时为 false：词级面板不渲染「听我这一遍」 */
-    showMineAudio: { type: Boolean, value: true },
+    /**
+     * 带语音分享回流已下发的音频地址：点「听我这一遍」直接用它，不再请求受榜单开关控制的接口。
+     * 普通页面为空，仍按 submissionId / participationId 走原通道。
+     */
+    audioSrc: { type: String, value: '' },
+    /** 这条参与的主人关闭了榜单收听：不取音，抛 `recordinghidden` 由页面提示未开放 */
+    recordingHidden: { type: Boolean, value: false },
   },
 
   data: {
@@ -95,7 +100,10 @@ Component({
 
     /** 只播这个词在「这一遍」录音里的那一段 */
     async onPlayMine() {
-      if (!this.data.showMineAudio) return
+      if (this.data.recordingHidden) {
+        this.triggerEvent('recordinghidden')
+        return
+      }
       if (!this.data.canListen) {
         this.triggerEvent('listendenied')
         return
@@ -114,8 +122,11 @@ Component({
       }
       try {
         /** 排行榜：按参与记录公开点听；其它页面（确认页 / 最佳战绩）仍按 submissionId 走本人通道 */
-        const r = participationId ? await fetchParticipationAudio(participationId) : await fetchSubmissionAudio(sid)
-        const src = r.audio?.src
+        let src = String(this.data.audioSrc || '')
+        if (!src) {
+          const r = participationId ? await fetchParticipationAudio(participationId) : await fetchSubmissionAudio(sid)
+          src = r.audio?.src ?? ''
+        }
         if (!src) throw new Error(COPY.messages.common.recordingGone)
         stopAudio()
         const segment = await refinedWordSegmentOf(src, { startMs: detail.startMs, endMs: detail.endMs })

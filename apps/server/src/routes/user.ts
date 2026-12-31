@@ -7,7 +7,11 @@ import { loadArticleRefText } from '../services/content'
 import { getArenaStatsBatch, getRank } from '../services/leaderboard'
 import { clampLimit, clampOffset } from '../services/article-list'
 import { buildMeView } from '../services/me-view'
-import { participationRecordOf, toParticipationRecord } from '../services/participations'
+import {
+  participationRecordOf,
+  setParticipationRecordingVisibility,
+  toParticipationRecord,
+} from '../services/participations'
 import { readEnergyState } from '../services/energy'
 import { grantAdEnergy } from '../services/ad-energy'
 import { exchangeCookiesForEnergy, readCookieLedger } from '../services/cookies'
@@ -152,12 +156,11 @@ userRoutes.openapi(participationsRoute, async (c) => {
         bestWordScores: submissions.wordScores,
         /** ⭐ 录音时长（毫秒）—— 本地存储没有 audio_url，时长要单独给 */
         bestDurationMs: participations.audioDurationMs,
-        /** ⭐ 用户级「展示我的录音」开关 */
-        showRecording: users.showRecording,
+        /** ⭐ 这条参与的「允许别人收听」开关 */
+        showRecording: participations.showRecording,
     })
     .from(participations)
     .innerJoin(articles, eq(articles.id, participations.articleId))
-    .innerJoin(users, eq(users.id, participations.userId))
     .innerJoin(submissions, eq(submissions.id, participations.bestSubmissionId))
     .where(eq(participations.userId, userId))
     .orderBy(desc(participations.lastAt), desc(participations.id))
@@ -359,18 +362,19 @@ userRoutes.openapi(meRoute, async (c) => {
 })
 
 /**
- * ⭐ **设置是否公开展示被采纳的录音**（PRD §7.17）。
+ * ⭐ **设置这一句的被采纳录音是否允许别人在榜单收听**（PRD §7.17）。
  *
- * 用户级开关，默认开启。关闭后公开榜单 / 分享回流 / 词级听音都不下发音频，
- * 本人页面不受影响。写入口只在这里；值直接回写入库后的真相。
+ * 按参与记录（用户 × 句子）保存，默认开启；只影响榜单点听，带语音分享回流不受影响。
+ * 实际写表在 services/participations.ts（该表的唯一写入域），这里只做鉴权与参数校验。
  */
 const recordingVisibilityRoute = createRoute({
   method: 'post',
-  path: '/recording-visibility',
+  path: '/participation/{articleId}/recording-visibility',
   tags: ['我的'],
-  summary: '设置是否公开展示我的录音',
+  summary: '设置本句被采纳录音是否允许别人在榜单收听',
   security: [{ userToken: [] }],
   request: {
+    params: z.object({ articleId: z.string() }),
     body: {
       content: {
         'application/json': {
@@ -385,6 +389,7 @@ const recordingVisibilityRoute = createRoute({
       description: '成功（写入后的权威值）',
     },
     400: errorResponse('showRecording 必须是布尔值'),
+    404: errorResponse('这一句还没有已确认的战绩'),
   },
 })
 
@@ -393,10 +398,12 @@ userRoutes.openapi(recordingVisibilityRoute, async (c) => {
   if (typeof body?.showRecording !== 'boolean') {
     return c.json({ ok: false as const, error: 'showRecording 必须是布尔值' }, 400)
   }
-  await db
-    .update(users)
-    .set({ showRecording: body.showRecording })
-    .where(eq(users.id, c.get('userId')))
+  const found = await setParticipationRecordingVisibility(
+    c.get('userId'),
+    c.req.param('articleId'),
+    body.showRecording,
+  )
+  if (!found) return c.json({ ok: false as const, error: '这一句还没有已确认的战绩' }, 404)
   return c.json({ ok: true as const, data: { showRecording: body.showRecording } }, 200)
 })
 

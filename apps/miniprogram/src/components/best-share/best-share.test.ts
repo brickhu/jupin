@@ -46,20 +46,6 @@ describe('best-share 的 action-sheet 封装', () => {
     expect(TS).toContain("withVoice: key === 'voice'")
   })
 
-  it('allowVoice=false 时只保留不带语音的菜单，并忽略 voice 选择', () => {
-    const events: Array<{ name: string; detail: unknown }> = []
-    const inst: any = {
-      data: { ...config.data, allowVoice: false, articleId: 'a1' },
-      setData: (patch: Record<string, unknown>) => Object.assign(inst.data, patch),
-      triggerEvent: (name: string, detail: unknown) => events.push({ name, detail }),
-    }
-    for (const [name, fn] of Object.entries(config.methods)) inst[name] = (fn as any).bind(inst)
-    config.properties.allowVoice.observer.call(inst, false)
-    expect(inst.data.menus).toEqual([{ key: 'plain', label: '分享最佳战绩' }])
-    inst.onSelect({ detail: { key: 'voice' } })
-    inst.onSelect({ detail: { key: 'plain' } })
-    expect(events).toEqual([{ name: 'pick', detail: { articleId: 'a1', withVoice: false } }])
-  })
 })
 
 describe('best-share 的事件契约', () => {

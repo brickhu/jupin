@@ -88,8 +88,8 @@ export async function listArticleParticipations(
          *    `/api/user/participation-likes`，公开接口不带「我的」字段。
          */
         likeCount: sql<number>`(select count(*) from ${participationLikes} where ${participationLikes.participationId} = ${participations.id})`,
-        /** ⭐ 用户级「展示我的录音」开关；false ⇒ 卡片不渲染播放按钮 */
-        showRecording: users.showRecording,
+        /** ⭐ 这条参与自己的榜单收听开关（false ⇒ 点击时提示未开放） */
+        showRecording: participations.showRecording,
       })
       .from(participations)
       .leftJoin(users, eq(users.id, participations.userId))

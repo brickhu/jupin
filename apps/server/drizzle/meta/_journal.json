@@ -771,6 +771,13 @@
       "when": 1798695537941,
       "tag": "0110_add_show_recording",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "5",
+      "when": 1798696661160,
+      "tag": "0111_move_show_recording_to_participations",
+      "breakpoints": true
     }
   ]
 }

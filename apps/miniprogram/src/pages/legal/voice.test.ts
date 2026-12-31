@@ -52,14 +52,15 @@ describe('录音采集协议独立页', () => {
     expect(all).toContain('监护人')
     expect(all).toContain('成都如晤科技有限公司')
     expect(all).toContain('不采集、不提取声纹')
-    expect(all).toContain('展示我的录音')
+    expect(all).toContain('允许别人收听这条录音')
+    expect(all).toContain('不受这个开关影响')
     expect(all).toContain('关闭后')
     expect(all).toContain('brickhu@126.com')
   })
 
   it('保留更新与生效日期展示，版本号与本地同意模块同源', () => {
     expect(VOICE_CONSENT_DATE).toBe('2026-12-31')
-    expect(VOICE_CONSENT_VERSION).toBe('2026-12-31.3')
+    expect(VOICE_CONSENT_VERSION).toBe('2026-12-31.4')
     expect(TS).toContain('VOICE_CONSENT_DATE')
     expect(TS).toContain("from '../../lib/voice-consent'")
     expect(legal.updatedLabel).toBe('更新日期：')

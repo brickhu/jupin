@@ -450,7 +450,7 @@ export const ParticipationRecordSchema = z
     reachedAt: z.string(),
     /** ⭐ 这条参与记录被点赞的次数（公开聚合值，与排行榜行同一口径） */
     likeCount: z.number().int(),
-    /** ⭐ 是否公开展示被采纳的录音（用户级开关；false 时公开接口不下发 audio） */
+    /** ⭐ 这条参与的录音是否允许别人在榜单收听（false 时榜单点听提示未开放） */
     showRecording: z.boolean(),
     /**
      * ⭐ 兜底原文 —— **只在词表快照为空（内容缺口）时出现**；正常行没有它，
@@ -462,7 +462,7 @@ export const ParticipationRecordSchema = z
     audio: z
       .object({ url: z.string(), durationMs: z.number().int() })
       .nullable()
-      .openapi({ description: '被采纳的那份录音（公开接口仅在用户展示录音开启且显式授权时下发）；没有就是 null' }),
+      .openapi({ description: '被采纳的那份录音（分享链接显式 audio=true 时下发；榜单点听另看 showRecording）；没有就是 null' }),
     scoreParts: ScorePartsSchema.nullable(),
     /** ⭐ 四维（被采纳那一份；老数据 / 引擎没给就是 null） */
     dimensions: z
@@ -704,7 +704,6 @@ export const MeResponseSchema = okEnvelope(
       gender: GenderSchema.nullable(),
       age: z.number().int().nullable(),
       bio: z.string().nullable(),
-      showRecording: z.boolean().openapi({ description: '是否公开展示被采纳的录音（默认 true）' }),
       status: z.string(),
       energy: z.number(),
       energyInfiniteUntil: z.string().nullable().openapi({
@@ -961,7 +960,7 @@ export const ProfileUpdateResponseSchema = okEnvelope(
     .openapi('ProfileUpdateResponse'),
 )
 
-/** `POST /api/user/recording-visibility` —— 写入后的权威值 */
+/** `POST /api/user/participation/{articleId}/recording-visibility` —— 写入后的权威值 */
 export const RecordingVisibilityResponseSchema = okEnvelope(
   z
     .object({
@@ -1088,7 +1087,7 @@ export const ArticleParticipationRowSchema = z
     bestSubmissionId: z.string(),
     bestDurationMs: z.number().int(),
     likeCount: z.number().int(),
-    showRecording: z.boolean(),
+    showRecording: z.boolean().openapi({ description: '是否允许别人在榜单收听这条录音（单条参与，默认 true）' }),
   })
   .openapi('ArticleParticipationRow')
 

@@ -148,4 +148,22 @@ describe('user-voice · 整块可点与加载态', () => {
     expect(inst.data).toMatchObject({ state: 'unplay' })
     expect(events.some((e) => e.name === 'error')).toBe(true)
   })
+
+  it('带语音分享回流：preferSrc 且有分享音频地址时直接播放，不请求受榜单开关控制的音频接口', async () => {
+    await import('./user-voice')
+    const inst = mount({
+      participationId: 'p1',
+      src: 'https://share.example/adopted.mp3',
+      preferSrc: true,
+      durationMs: 2300,
+    })
+    mocks.playVoice.mockResolvedValue(undefined)
+
+    await (inst.onTap as () => Promise<void>)()
+
+    expect(mocks.fetchParticipationAudio).not.toHaveBeenCalled()
+    expect(mocks.fetchSubmissionAudio).not.toHaveBeenCalled()
+    expect(mocks.playVoice).toHaveBeenCalledWith('https://share.example/adopted.mp3', 0)
+    expect(inst.data).toMatchObject({ state: 'playing' })
+  })
 })

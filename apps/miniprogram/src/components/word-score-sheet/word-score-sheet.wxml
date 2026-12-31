@@ -62,7 +62,7 @@
 
           <!-- A/B 试听：我这一遍 vs 标准 -->
           <view class="flex gap-2">
-            <ui-button wx:if="{{showMineAudio}}" size="sm" variant="ghost" bind:press="onPlayMine">{{copy.listenMine}}</ui-button>
+            <ui-button size="sm" variant="ghost" bind:press="onPlayMine">{{copy.listenMine}}</ui-button>
             <ui-button size="sm" variant="ghost" bind:press="onPlayStd">{{copy.listenStandard}}</ui-button>
           </view>
 
