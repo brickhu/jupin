@@ -1,0 +1,23 @@
+<!-- -- 给改代码的人 --
+  声纹授权协议（独立公开页，PRD §7.16）。
+  ⚠️ 协议正文只从 COPY.pages.legalVoice 取；[version] 与 lib/voice-consent.ts 的版本号同源。
+  ⚠️ 不要在这页放未实现的撤回按钮；当前撤回与删除通过文末联系方式申请。
+-->
+<view class="min-h-[100vh] box-border pb-[60rpx]" style="padding-top:{{navTop}}px">
+  <nav-bar id="nav" title="{{copy.title}}" />
+
+  <view class="px-5 pt-5">
+    <text class="block text-lg font-semibold leading-snug text-page-on">{{copy.title}}</text>
+    <view class="mt-2 flex flex-col gap-1">
+      <text class="text-xs leading-[1.5] text-page-on/45">{{copy.updatedLabel}}{{version}}</text>
+      <text class="text-xs leading-[1.5] text-page-on/45">{{copy.effectiveLabel}}{{version}}</text>
+    </view>
+
+    <text class="block mt-4 text-sm leading-[1.8] text-page-on/70">{{copy.intro}}</text>
+
+    <view wx:for="{{sections}}" wx:key="title" class="mt-6">
+      <text class="block text-md font-medium leading-snug text-page-on">{{item.title}}</text>
+      <text class="block mt-2 text-sm leading-[1.8] text-page-on/70 whitespace-pre-wrap">{{item.body}}</text>
+    </view>
+  </view>
+</view>

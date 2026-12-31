@@ -54,6 +54,7 @@ import type {
 
 import { BRAND } from '@jushuo/shared'
 import { ensureMicPermission, resetMicPermissionCache } from '../../lib/mic'
+import { hasVoiceConsent } from '../../lib/voice-consent'
 
 import {
   ApiError,
@@ -233,6 +234,11 @@ export interface PlayerControllerHost {
    * ⚠️ 可选：不是每个宿主都有这一页（例如将来的复用方）—— 没有就静默不跳。
    */
   openSentenceDetail?: (articleId: string) => void
+  /**
+   * ⭐ 语音评分前没有当前版本的声纹授权时，请求首页展示独立授权半屏。
+   *    回调由首页在用户明确同意后调用；未同意时不要调用。
+   */
+  requestVoiceConsent?: (onAgreed: () => void) => void
 }
 
 /** 控制器对外的方法 */
@@ -1141,6 +1147,22 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
    *    超时就用本地缓存，不因为网络慢把录音按钮卡住。
    */
   async function requestRecording(clickAt: number): Promise<void> {
+    if (destroyed) return
+    /**
+     * ⭐ 声纹授权先于麦克风权限与录音（PRD §7.16）。
+     *    注册同意只是一种通过方式；老用户、换设备、协议更新后，都在这里补一次
+     *    「明确同意当前版本」。没有同意就不继续问麦克风、更不进入录音态。
+     */
+    if (!hasVoiceConsent()) {
+      if (host.requestVoiceConsent) {
+        host.requestVoiceConsent(() => {
+          void requestRecording(clickAt)
+        })
+      } else {
+        host.player()?.setMicChecking?.(false)
+      }
+      return
+    }
     /** 未加入（无身份快照）没有连战可救：不额外等 /me，直接走原录音流程 */
     if (!me.getState().userInfo) {
       beginRecording(clickAt)

@@ -41,6 +41,17 @@ function methodBody(src: string, name: string): string {
 }
 
 describe('提交检测链路 —— 录音与提交的边界', () => {
+  it('声纹授权门禁在请求麦克风权限 / 开始录音之前；没有同意不进入录音流程', () => {
+    const body = fnBody(CONTROLLER, 'requestRecording')
+    const consent = body.indexOf('hasVoiceConsent()')
+    const request = body.indexOf('host.requestVoiceConsent')
+    const begin = body.indexOf('beginRecording(clickAt)')
+    expect(consent).toBeGreaterThan(-1)
+    expect(request).toBeGreaterThan(consent)
+    expect(begin).toBeGreaterThan(request)
+    expect(body.slice(consent, begin)).toContain('return')
+  })
+
   it('⭐⭐ 录音落完只报 recorded，不做粗筛 / 不弹判定 / 不提交', () => {
     const body = methodBody(PLAYER, 'onRecorderDone')
     expect(body).toContain("state: 'recorded'")

@@ -71,6 +71,12 @@
       ]
     },
     {
+      "root": "pages/legal",
+      "pages": [
+        "voice"
+      ]
+    },
+    {
       "root": "subpackages/flashies",
       "pages": [
         "index"

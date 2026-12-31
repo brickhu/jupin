@@ -6,6 +6,8 @@ import { getUserId, register, saveProfile } from '../../lib/api/client'
 import { resolveCloudFileUrl } from '../../lib/cloud-file'
 import { refreshMe } from '../../lib/join'
 import { requireIdentity } from '../../lib/auth'
+import { ROUTES } from '../../lib/app-routes'
+import { markVoiceConsent } from '../../lib/voice-consent'
 import * as me from '../../lib/store'
 import { joinedAtText as formatJoinedAt } from '../../lib/time'
 import {
@@ -23,15 +25,15 @@ import { COPY } from '../../copy/zh-CN'
 /**
  * ⭐ 资料表单 —— 「加入句拼」和「修改资料」共用同一个。
  *
- * 加入页四块：头像 → 输入表单 → 服务条款 → 确认按钮（根布局 gap-8），
- * 两行定位文案固定在底部安全区上方 16px；修改资料页不显示条款和底部文案。
+ * 加入页四块：头像 → 输入表单 → 《声纹授权协议》同意 → 确认按钮（根布局 gap-8），
+ * 两行定位文案固定在底部安全区上方 16px；修改资料页不显示协议与底部文案。
  *
  * ⚠️ 两个页面的差别用属性传进来：
  *    · submitLabel —— 按钮说「确认加入」还是「保存」
  *    · autoFocus   —— 新人要自动聚焦昵称框，来改资料的人不要
  *    · showBio     —— 修改资料页保留简介；加入页不展示简介
  *    · registerMode—— 加入页提交时调 register()；这是全站唯一会建 users 行的地方，
- *                      同时决定是否显示条款与底部 footer（修改资料页都不显示）
+ *                      同时决定是否显示协议与底部 footer（修改资料页都不显示）
  *
  * ⚠️⚠️ 头像有两个字段，别合并：
  *    · avatarSrc  —— 显示用。已有头像先换成临时地址；用户重新选后立即换成本地临时路径。
@@ -39,7 +41,8 @@ import { COPY } from '../../copy/zh-CN'
  *
  * ⚠️ 校验规则住 profile-form-rules.ts：
  *    · 昵称必填且 10 个 Unicode 字符内；超长 / 空白失焦时 label 红
- *    · 加入页条款必须勾选（修改资料页不展示条款）；年龄选填，由出生日期折算为 6–120 岁
+ *    · 加入页必须勾选《声纹授权协议》（修改资料页不展示）；年龄选填，由出生日期折算为 6–120 岁
+ *    · 协议标题是独立可点的二级页链接；勾选只同意当前版本的声纹授权，注册成功才记下
  *    · canSubmit=false 时确认按钮 disabled；修改资料页无改动也禁用；saving 时全表单禁用
  *
  * ⚠️ 保存这一步必须共用：头像上传换 fileID → 落库 → 用返回更新全局 state。
@@ -100,8 +103,10 @@ Component({
     saving: false,
     nicknameTouched: false,
     nicknameError: false,
-    /** 加入页需勾选条款；修改资料页不展示条款，校验时视作已满足 */
+    /** 加入页需勾选《声纹授权协议》；修改资料页不展示协议，校验时视作已满足 */
     agreed: false,
+    /** 《声纹授权协议》的独立公开页（点击标题打开，不切换勾选） */
+    agreementUrl: ROUTES.voiceAgreement.url,
     canSubmit: false,
     /** 定位文案唯一来源：packages/shared/src/brand.ts */
     footerLines: [...BRAND.profileFooter],
@@ -168,7 +173,7 @@ Component({
   },
 
   methods: {
-    /** 把当前昵称 / 条款 / 年龄翻成 label 错误态与按钮 disabled */
+    /** 把当前昵称 / 授权勾选 / 年龄翻成 label 错误态与按钮 disabled */
     refreshValidation() {
       const nickname = String(this.data.nickname ?? '')
       const changed = profileFormDirty(
@@ -306,6 +311,8 @@ Component({
            * ⚠️ 顺序不能反：先注册，才有 uid 用来传头像。
            */
           me.applyProfile(await register(base))
+          /** 注册勾选是同意当前版本；注册成功才记录（失败不伪造同意） */
+          if (this.data.agreed) markVoiceConsent()
         } else {
           await requireIdentity()
         }

@@ -7,6 +7,7 @@
     "word-speak-toast": "/components/word-speak-toast/word-speak-toast",
     "word-score-sheet": "/components/word-score-sheet/word-score-sheet",
     "shared-invite": "/components/shared-invite/shared-invite",
+    "voice-consent": "/components/voice-consent/voice-consent",
     "flashies-three": "/subpackages/flashies/components/flashies-three/index",
     "user-sheet": "/components/user-sheet/user-sheet",
     "category-sheet": "/components/category-sheet/category-sheet",

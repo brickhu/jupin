@@ -98,7 +98,8 @@ export const COPY = {
     // components/profile-form/profile-form.wxml
     profileForm: {
       age: '年龄',
-      agree: '同意',
+      agree: '我已阅读并同意',
+      agreementTitle: '《声纹授权协议》',
       bioLabel: '简介',
       bioPlaceholder: '介绍一下自己（选填）',
       datePlaceholder: '年/月/日',
@@ -106,7 +107,19 @@ export const COPY = {
       nickname: '昵称',
       nicknamePlaceholder: '10个字内',
       tapToChoose: '点击选择',
-      termsTitle: '「句拼服务条款」',
+    },
+    // components/voice-consent/voice-consent.wxml
+    voiceConsent: {
+      title: '声纹授权协议',
+      heading: '开始录音前，请确认声音授权',
+      intro: `为了提供英语${TERMS.readAloud}评分和发音反馈，我们需要在你录音前说明并取得你的单独同意。`,
+      point1: `收集：你主动录制的英语${TERMS.readAloud}音频及评分结果。`,
+      point2: '用途：生成发音反馈与成绩；你确认成绩后，本句榜单中的其他用户可收听被采纳的录音。',
+      point3: '说明：不用于声纹身份识别；你可以拒绝或之后撤回授权。',
+      readFull: '查看《声纹授权协议》全文',
+      agreeLabel: '我已阅读并同意《声纹授权协议》',
+      agree: '同意并开始录音',
+      decline: '暂不同意',
     },
     // components/quote-share/quote-share.wxml
     quoteShare: {
@@ -312,6 +325,29 @@ export const COPY = {
       passwordPlaceholder: '密码',
       title: '审核账号登录',
       usernamePlaceholder: '账号',
+    },
+    // pages/legal/voice.wxml
+    legalVoice: {
+      title: '声纹授权协议',
+      updatedLabel: '更新日期：',
+      effectiveLabel: '生效日期：',
+      intro: '本协议是你与句拼小程序运营者（以下简称“我们”）就你的声音信息处理达成的独立协议。请在使用录音功能前仔细阅读；只有你主动点击录音并同意本协议后，我们才会采集你的声音信息。',
+      s1Title: '一、我们收集的声音信息',
+      s1Body: `你主动开启麦克风后录制的英语${TERMS.readAloud}音频、录音时长，以及基于该音频生成的评分、逐词反馈和成绩。我们不会收集与你使用录音功能无关的通讯录、位置或相册信息。`,
+      s2Title: '二、处理目的与用途',
+      s2Body: `我们仅将声音信息用于提供英语${TERMS.readAloud}评分、生成发音与流利度反馈、保存你的成绩并展示本句榜单；你参与后，本句榜单中的其他用户可收听被采纳的录音。我们不会将声音信息用于声纹身份认证、广告定向或其他与上述目的无关的用途。`,
+      s3Title: '三、收集方式与处理流程',
+      s3Body: '声音信息由你主动点击录音后通过微信麦克风接口采集；点击提交评分后，录音会先上传到我们的服务器，并发送给第三方语音服务商进行转写与发音评分，评分结果会保存到你的账号下。我们不会在未同意、未点击录音的情况下采集声音。',
+      s4Title: '四、保存与删除',
+      s4Body: '我们会使用位于中华人民共和国境内的云服务保存声音信息。被采纳为你的最佳成绩的录音会随该成绩保存；未确认的录音会暂时保留，直到你确认、重新录制或系统清理；已确认但未超过前高的录音、评分失败的录音会按规则删除。你撤回授权或申请删除后，我们会停止相应处理并在核验身份后删除或匿名化；法律法规另有规定的除外。',
+      s5Title: '五、第三方服务',
+      s5Body: '为实现语音转写和评分，我们可能向科大讯飞股份有限公司、阿里云计算有限公司提供你的录音及必要的评分参数；腾讯云提供存储和云服务。我们要求这些服务商仅为上述目的处理声音信息，不得用于其他用途。除本条及法律法规要求外，我们不会向第三方提供你的声音信息。',
+      s6Title: '六、你的权利与撤回方式',
+      s6Body: '你可以通过本协议末尾的联系方式，申请查阅、复制、更正或删除你的声音信息，也可以撤回授权。撤回授权后，在你重新同意前，你将无法继续录音，但可以继续浏览内容、听标准音和查看已有成绩；撤回不影响撤回前基于你的同意已进行的处理。若你未满十四周岁，请在监护人陪同下阅读并在监护人同意后使用录音功能。',
+      s7Title: '七、协议更新',
+      s7Body: '本协议更新后，我们会以页面提示等方式重新征得你的同意；未同意新版本的，不会采集新的声音信息。',
+      s8Title: '八、联系我们',
+      s8Body: '运营者：句拼小程序运营者\n联系邮箱：brickhu@126.com',
     },
     // pages/me/participations/participations.wxml
     meParticipations: {
@@ -1033,6 +1069,7 @@ export const COPY = {
         showConfirmFlow: TERMS.streak,
         showConfirmFlowContent: '连续战斗，继续保持',
         showFlashiesWhenReady: 'flashies-three 分包组件未就绪',
+        voiceConsentDeclined: '未同意声纹授权协议，暂时不能录音',
       },
       // pages/index/player-controller.ts
       indexPlayerController: {

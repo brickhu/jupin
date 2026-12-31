@@ -40,6 +40,7 @@ import { fetchArticleContent } from '../../lib/content'
 import { wordToneOf } from '../../lib/word-colors'
 import * as me from '../../lib/store'
 import { ROUTES, go, openSearchPage } from '../../lib/route'
+import { markVoiceConsent } from '../../lib/voice-consent'
 import { openNotificationsPage } from '../../lib/challenges'
 import { ENV } from '../../config'
 import { pageColors } from '../../lib/page-theme'
@@ -126,6 +127,8 @@ function newScratch() {
     sharedInviteWordDetails: [] as WordScoreDetail[],
     /** 邀请卡的点赞请求在飞（同一条不重入） */
     sharedInviteLikeBusy: false,
+    /** 声音授权半屏同意后要续跑的录音入口（用户没同意时清空，不自动录音） */
+    voiceConsentResume: null as null | (() => void),
     /**
      * 浏览态短按单词的发音状态（只给短按用，不进渲染）。
      * · `word`：正在加载 / 播放的词（空串 = 空闲）；同一词非空时重复短按直接忽略。
@@ -228,6 +231,8 @@ Page({
     quoteShare: blankQuoteShare(),
     /** ⭐ 最佳战绩分享菜单（prd §7.11a）：统一 action-sheet，先选带不带语音 */
     bestShare: { visible: false, articleId: '' },
+    /** ⭐ 首次录音前的独立声纹授权半屏（prd §7.16） */
+    voiceConsentVisible: false,
     /**
      * ⚠️ 不参与渲染的内部状态 —— 放 data 只是因为"组件的类型不会因自定义实例字段整体退化"；
      *    这里直接改它、不 setData，所以不会同步给渲染层。每实例一份（onLoad 里换掉）。
@@ -295,6 +300,14 @@ Page({
        */
       openBestPage: (articleId: string, toast?: string) => {
         this.openBestPage(articleId, toast)
+      },
+      /**
+       * ⭐ 录音前没有当前版本的声纹授权：先弹独立半屏。
+       *    同意前不调用麦克风、不进入录音态；用户同意后把回调续跑。
+       */
+      requestVoiceConsent: (onAgreed: () => void) => {
+        this.data.scratch.voiceConsentResume = onAgreed
+        this.setData({ voiceConsentVisible: true })
       },
     })
     this.data.scratch.controller = controller
@@ -371,6 +384,36 @@ Page({
 
   onUserSheetClose() {
     this.setData({ userSheetVisible: false })
+  },
+
+  /** 声纹授权半屏：同意才记版本并续跑录音；不同意 / 关闭都解锁按钮且不采集 */
+  onVoiceConsentAgree() {
+    this.setData({ voiceConsentVisible: false })
+    if (!markVoiceConsent()) {
+      this.data.scratch.voiceConsentResume = null
+      this.selectComponent('#player')?.setMicChecking?.(false)
+      wx.showToast({ title: COPY.messages.common.operationFailed, icon: 'none' })
+      return
+    }
+    const resume = this.data.scratch.voiceConsentResume
+    this.data.scratch.voiceConsentResume = null
+    resume?.()
+  },
+
+  onVoiceConsentDecline() {
+    this.dismissVoiceConsent()
+  },
+
+  onVoiceConsentClose() {
+    this.dismissVoiceConsent()
+  },
+
+  dismissVoiceConsent() {
+    this.setData({ voiceConsentVisible: false })
+    this.data.scratch.voiceConsentResume = null
+    /** 点录音时播放器已同步上锁；没进入 recording 相位就必须在这里解锁 */
+    this.selectComponent('#player')?.setMicChecking?.(false)
+    wx.showToast({ title: COPY.messages.pages.index.voiceConsentDeclined, icon: 'none' })
   },
 
   /**

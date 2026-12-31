@@ -1,5 +1,5 @@
 /**
- * 资料表单的纯规则 —— 昵称 / 条款 / 年龄日期 / 是否有改动。
+ * 资料表单的纯规则 —— 昵称 / 《声纹授权协议》 / 年龄日期 / 是否有改动。
  *
  * ⚠️ 这里不碰 wx、不碰页面 data：校验口径能被单测钉住，
  *    WXML 只负责把结果显示成 label 红色 / 按钮 disabled。
@@ -69,7 +69,7 @@ export function ageInvalid(age: number | null): boolean {
   return age !== null && (!Number.isInteger(age) || age < AGE_MIN || age > AGE_MAX)
 }
 
-/** 确认按钮能不能点：昵称有效 + 已勾选条款 + 年龄合法（选填） */
+/** 确认按钮能不能点：昵称有效 + 已勾选《声纹授权协议》 + 年龄合法（选填） */
 export function canSubmitProfile(input: {
   nickname: string
   agreed: boolean
