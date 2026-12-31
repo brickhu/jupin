@@ -9,5 +9,3 @@ CREATE TABLE `playlist_weight_boosts` (
 );
 --> statement-breakpoint
 INSERT IGNORE INTO `playlist_weight_boosts` (`scope`, `day`, `article_id`, `boost`) VALUES ('global', '', '60748a1fa8a9fcc1', 1000000);
---> statement-breakpoint
-INSERT IGNORE INTO `playlist_weight_boosts` (`scope`, `day`, `article_id`, `boost`) VALUES ('daily', '2027-01-01', '4f59b30ebfd0bf52', 2000000);

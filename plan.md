@@ -4430,7 +4430,7 @@
 
 - [x] **B560** **推荐权重配置入库 + admin 管理接口 + jupin skill 快捷增删改查**
   （用户 2026-12-31：不能写死到代码；增加推荐权重配置的管理接口，以后通过 jupin skill 直接增删改查。）
-  · 新增 `playlist_weight_boosts` 表（scope=global/daily、day、articleId、boost，唯一键 scope+day+articleId），迁移把现有全局 `60748a1fa8a9fcc1: 1_000_000` 与 2027-01-01 的 `4f59b30ebfd0bf52: 2_000_000` 落入库；
+  · 新增 `playlist_weight_boosts` 表（scope=global/daily、day、articleId、boost，唯一键 scope+day+articleId），迁移只把原先写死的全局 `60748a1fa8a9fcc1: 1_000_000` 带入库；2027-01-01 的 `4f59b30ebfd0bf52` 在接口上线后通过管理接口设置，不写进代码 / 迁移；
   · `services/playlist-weights.ts` 改为从库读取当前生效加成；`playlist.ts` 调 `await loadActiveWeightBoosts(...)`；移除代码里的 `PLAYLIST_WEIGHT_BOOSTS` 常量；
   · `GET/PUT/DELETE /api/admin/playlist-weights`：按 scope/date/articleId 查询、按唯一键 upsert、按唯一键删除；校验 scope、北京时间日期、正数 boost、句子存在；OpenAPI schema + guard 登记；
   · jupin skill 新增 `scripts/weights.sh <env> list|get|set|delete`，安装后的 SKILL.md 说明用法，后续可不改代码直接配置；
