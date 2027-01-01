@@ -12,7 +12,7 @@ const PLAYLIST = read('../services/playlist.ts')
 
 /**
  * ⭐ 关注的人跟读者（prd §7.1c，2026-12-27）：
- *   player 的「飞和其他 N 人跟读」点名数据 —— 按观看者算、批量、最多两位。
+ *   player 的「飞等N人参与」点名数据 —— 按观看者算、批量、最多一位（最后参与）。
  */
 describe('关注的人跟读者 API', () => {
   it('挂在鉴权的 /api/user/followee-readers 下、批量 ≤100', () => {
@@ -36,16 +36,17 @@ describe('关注的人跟读者 API', () => {
     expect(SERVICE).toContain('eq(userFollows.followeeId, participations.userId)')
     expect(SERVICE).toContain('confirmedParticipation')
     expect(SERVICE).toContain('inArray(participations.articleId, ids)')
-    /** 最近首次跟读在前：ORDER BY 里 firstAt desc */
-    expect(SERVICE).toContain('desc(participations.firstAt)')
+    /** 最近一次参与在前：ORDER BY 里 lastAt desc */
+    expect(SERVICE).toContain('desc(participations.lastAt)')
     /** 只查一次数据库，不逐句查 */
     expect(SERVICE.match(/await db/g)?.length).toBe(1)
   })
 
-  it('最多点名两位（同名去重、空昵称跳过）；按 ids 零值补齐', () => {
-    expect(SERVICE).toContain('FOLLOWEE_READERS_MAX = 2')
-    expect(SERVICE).toContain('if (list.length >= FOLLOWEE_READERS_MAX) continue')
-    expect(SERVICE).toContain('if (!name || list.includes(name)) continue')
+  it('只认最后参与的一位；其昵称缺失时退回不点名；按 ids 零值补齐', () => {
+    expect(SERVICE).toContain('FOLLOWEE_READERS_MAX = 1')
+    expect(SERVICE).toContain('if (picked.has(row.articleId)) continue')
+    expect(SERVICE).toContain('if (!name) continue')
+    expect(SERVICE).toContain('[name].slice(0, FOLLOWEE_READERS_MAX)')
     expect(SERVICE).toContain('followeeNames: namesByArticle.get(articleId) ?? []')
     expect(SERVICE).toContain('ids.map((articleId) => ({')
   })

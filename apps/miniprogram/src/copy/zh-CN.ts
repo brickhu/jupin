@@ -912,8 +912,8 @@ export const COPY = {
         readerLabelOf: '暂无人跟读',
         readerLabelOf2: '人跟读',
         readerLabelOf3: '跟读过',
-        readerLabelOf4: '和其他 ',
-        readerLabelOf5: ' 人跟读',
+        readerLabelOf4: '等',
+        readerLabelOf5: '人参与',
       },
       // lib/route.ts
       route: {

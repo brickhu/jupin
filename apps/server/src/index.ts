@@ -329,7 +329,7 @@ app.route('/api/user/participation-likes', participationLikesRoutes)
 /** ⭐ 关注 / 取关（2026-12-25）：单向、幂等 —— 同样在 /api/user/* 下受鉴权保护。 */
 app.route('/api/user/follows', followsRoutes)
 /**
- * ⭐ **关注的人跟读者**（prd §7.1c，2026-12-27）：player「飞和其他 N 人跟读」的批量数据。
+ * ⭐ **关注的人跟读者**（prd §7.1c，2026-12-27）：player「飞等N人参与」的批量数据。
  * `/api/user/*` ⇒ 必须登录；公开统计 `/api/stats` 不掺观看者字段。
  */
 app.route('/api/user/followee-readers', followeeReadersRoutes)

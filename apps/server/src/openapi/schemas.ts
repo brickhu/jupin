@@ -1061,7 +1061,7 @@ export const ArticleStatsResponseSchema = okEnvelope(
 export const FolloweeReadersItemSchema = z
   .object({
     articleId: z.string(),
-    /** 最多 2 个、最近首次跟读在前、同名去重；没人 = [] */
+    /** 最多 1 个、最后一次参与在前、同名去重；没人 = [] */
     followeeNames: z.array(z.string()),
   })
   .openapi('FolloweeReadersItem')

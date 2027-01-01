@@ -1396,7 +1396,7 @@ Component({
       const avaItems: (string | null)[] = Array.from({ length: len }, (_, i) => avatars[i] ?? null)
       const avaLoaded = avaItems.map((u) => !!u && this.data.scratch.avaLoadedUrls[u] === true)
       const best = info.mine.bestScore
-      /** ⭐ 统一走 reader-label：普通 `N人跟读`，有关注的人跟读时点名（最多两位） */
+      /** ⭐ 统一走 reader-label：普通 `N人跟读`，有关注的人跟读时只点名最后参与的一位（`飞等N人参与`） */
       const peopleText = readerLabelOf(participants, info.stats.followeeNames)
       const rank = info.mine.rank ?? 0
       const slideWords = info.words.length > 0 ? info.words : plainWordsOf(info.text)

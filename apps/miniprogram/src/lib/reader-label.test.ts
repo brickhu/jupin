@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { readerLabelOf } from './reader-label'
 
-/** 句屏跟读文案（prd §7.1c）：用户 2026-12-27 定的四种口径 */
+/** 句屏跟读文案（prd §7.1c）：2027-01-01 起只点名最后参与的一位，人数用总数（含好友） */
 describe('readerLabelOf —— N人跟读 / 点名关注的人', () => {
   it('没有关注的人跟读：保持 N人跟读', () => {
     expect(readerLabelOf(12, [])).toBe('12人跟读')
@@ -20,24 +20,24 @@ describe('readerLabelOf —— N人跟读 / 点名关注的人', () => {
     expect(readerLabelOf(1, ['飞'])).toBe('飞跟读过')
   })
 
-  it('飞跟读、总共 9 人 → 飞和其他 8 人跟读', () => {
-    expect(readerLabelOf(9, ['飞'])).toBe('飞和其他 8 人跟读')
+  it('飞跟读、总共 9 人 → 飞等9人参与（N 含好友）', () => {
+    expect(readerLabelOf(9, ['飞'])).toBe('飞等9人参与')
   })
 
-  it('飞、云跟读、总共 12 人 → 飞、云和其他 10 人跟读', () => {
-    expect(readerLabelOf(12, ['飞', '云'])).toBe('飞、云和其他 10 人跟读')
+  it('飞、云跟读、总共 12 人 → 只点名最后参与的飞：飞等12人参与', () => {
+    expect(readerLabelOf(12, ['飞', '云'])).toBe('飞等12人参与')
   })
 
-  it('最多点名两位：多了切掉；同名去重；空名过滤', () => {
-    expect(readerLabelOf(20, ['飞', '云', '星'])).toBe('飞、云和其他 18 人跟读')
-    expect(readerLabelOf(20, ['飞', '飞', '云'])).toBe('飞、云和其他 18 人跟读')
-    expect(readerLabelOf(20, ['', '  ', '飞'])).toBe('飞和其他 19 人跟读')
+  it('只点名一位：多了切掉；同名去重；空名过滤', () => {
+    expect(readerLabelOf(20, ['飞', '云', '星'])).toBe('飞等20人参与')
+    expect(readerLabelOf(20, ['飞', '飞', '云'])).toBe('飞等20人参与')
+    expect(readerLabelOf(20, ['', '  ', '飞'])).toBe('飞等20人参与')
     expect(readerLabelOf(20, ['', '  '])).toBe('20人跟读')
   })
 
-  it('脏数据不让「其他」变负数：总人数 1 却给了两个名字，只点名一个', () => {
+  it('总人数 1：即使给了两个名字也只点名最后参与的那位，保持「飞跟读过」', () => {
     expect(readerLabelOf(1, ['飞', '云'])).toBe('飞跟读过')
-    expect(readerLabelOf(2, ['飞', '云'])).toBe('飞、云跟读过')
+    expect(readerLabelOf(2, ['飞', '云'])).toBe('飞等2人参与')
   })
 
   it('人数未知 → 空文案（不知道就不画；与确认 0 人的「暂无人跟读」分开）', () => {

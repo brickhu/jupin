@@ -9,8 +9,8 @@ import { followeeReadersOf } from '../services/followee-readers'
  * ⭐ **关注的人跟读者**（prd §7.1c，2026-12-27 定）—— 挂在 `/api/user/followee-readers` 下
  * ⇒ 受 `/api/user/*` 的 authMiddleware 保护（**必须登录**：答案是"我关注的人"，不是公开统计）。
  *
- * `GET /?ids=a,b,c`：批量（≤100 句）返回每句最多两位关注者昵称，用于 player 的
- * 「飞和其他 N 人跟读」文案。公开的 `/api/stats/participation` 保持"对所有人一样"，
+ * `GET /?ids=a,b,c`：批量（≤100 句）返回每句最多一位（最后参与）的关注者昵称，用于 player 的
+ * 「飞等N人参与」文案。公开的 `/api/stats/participation` 保持"对所有人一样"，
  * 不掺观看者相关字段。
  */
 export const followeeReadersRoutes = new OpenAPIHono<{ Variables: Variables }>({ defaultHook })

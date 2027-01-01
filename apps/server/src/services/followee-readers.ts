@@ -1,11 +1,12 @@
 /**
- * ⭐ **关注的人跟读者**（prd §7.1c，2026-12-27 定）—— 句屏「飞和其他 N 人跟读」点名的数据源。
+ * ⭐ **关注的人跟读者**（prd §7.1c，2026-12-27 定；2027-01-01 精简）——
+ *    句屏「飞等N人参与」点名的数据源。
  *
  * 只是 `user_follows × participations × users` 的一个**观看者相关读模型**：
  *   · 谁：观看者关注的人（`user_follows.follower_id = viewerId`）；单向关注，不是好友；
  *   · 哪句：该句**已确认**的 participation（`best_submission_id IS NOT NULL`）；
- *   · 排序：最近**首次跟读**（`participations.firstAt`）在前；按 `article_id` 一批查，不逐句查；
- *   · 输出：每句最多 `FOLLOWEE_READERS_MAX` 个昵称（同名去重，空昵称跳过），按请求的 ids 零值补齐。
+ *   · 排序：最近**一次参与**（`participations.lastAt`）在前；按 `article_id` 一批查，不逐句查；
+ *   · 输出：每句最多 `FOLLOWEE_READERS_MAX`（1）个昵称（同名去重，空昵称跳过），按请求的 ids 零值补齐。
  *
  * ⚠️ 这是**全时段**的展示信息；它不参与推荐排序（排序里用的是 `playlist.ts` 的 30 天窗口特征）。
  * ⚠️ 不走公开 `/api/stats/*`：那是"对所有人都一样"的统计；这里是"我关注的人"，
@@ -19,8 +20,8 @@ import { db } from '../db'
 import { participations, userFollows, users } from '../db/schema'
 import { confirmedParticipation } from './participation-filter'
 
-/** 文案最多点名两位（多于两位的并入「其他 N 人」） */
-export const FOLLOWEE_READERS_MAX = 2
+/** 文案只点名最后参与的一位（其余人数并入「等 N 人参与」的总人数） */
+export const FOLLOWEE_READERS_MAX = 1
 
 export async function followeeReadersOf(
   articleIds: string[],
@@ -34,7 +35,7 @@ export async function followeeReadersOf(
     /**
      * 一次 JOIN 查完这一批：`user_follows`（PK 前导 follower_id 命中当前观看者）
      * → `participations`（确认参与）→ `users`（昵称）。
-     * ORDER BY 让每个 article 内最近的首次跟读排在前面；JS 只收前两位。
+     * ORDER BY 让每个 article 内最后一次参与排在前面；JS 只收第一位。
      */
     const rows = await db
       .select({
@@ -52,15 +53,16 @@ export async function followeeReadersOf(
       )
       .innerJoin(users, eq(users.id, participations.userId))
       .where(and(inArray(participations.articleId, ids), confirmedParticipation))
-      .orderBy(asc(participations.articleId), desc(participations.firstAt), asc(participations.userId))
+      .orderBy(asc(participations.articleId), desc(participations.lastAt), asc(participations.userId))
 
+    const picked = new Set<string>()
     for (const row of rows) {
-      const list = namesByArticle.get(row.articleId) ?? []
-      if (list.length >= FOLLOWEE_READERS_MAX) continue
+      /** 每句只认排序第一的那位关注者；昵称缺失时不改用更早的人，退回 N人跟读 */
+      if (picked.has(row.articleId)) continue
+      picked.add(row.articleId)
       const name = (row.nickname ?? '').trim()
-      if (!name || list.includes(name)) continue
-      list.push(name)
-      namesByArticle.set(row.articleId, list)
+      if (!name) continue
+      namesByArticle.set(row.articleId, [name].slice(0, FOLLOWEE_READERS_MAX))
     }
   }
 

@@ -1477,7 +1477,7 @@ export function fetchArticleStats(ids: string[]): Promise<ArticleStatsResponse> 
 
 /**
  * ⭐ **我关注的人里跟读过这几句的人**（`GET /api/user/followee-readers?ids=`，**鉴权**）——
- * player「飞和其他 N 人跟读」的点名数据。
+ * player「飞等N人参与」的点名数据（只返回最后参与的那一位关注者昵称）。
  *
  * ⚠️ 与 `fetchArticleStats` 分开、也**不混进公开统计**：它按观看者算（关注关系），
  *    匿名不可调；按 ids 批量（≤100）、最多返回两个昵称；没人的句子回 []。

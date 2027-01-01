@@ -1258,7 +1258,7 @@ export interface ArticleStatsResponse {
 export interface FolloweeReadersItem {
   articleId: string
   /**
-   * 我关注的人里**已确认跟读**过这一句的昵称，最多 2 个；最近首次跟读（`participations.firstAt`）在前，
+   * 我关注的人里**已确认跟读**过这一句的昵称，最多 1 个；最近一次参与（`participations.lastAt`）在前，
    * 同名去重（避免"飞、飞"）。匿名 / 没关注任何人 / 没有 = []。
    */
   followeeNames: string[]

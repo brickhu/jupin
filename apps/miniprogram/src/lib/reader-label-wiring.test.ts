@@ -11,7 +11,7 @@ const PLAY_ITEM_INFO = read('../components/player/play-item-info.ts')
 const PLAYER = read('../components/player/player.ts')
 const PEOPLE = read('../components/player-people/player-people.wxml')
 
-/** `飞和其他 N 人跟读` 的数据链路（prd §7.1c）：已加入才拉、随统计并行、不落盘、进 player */
+/** `飞等N人参与` 的数据链路（prd §7.1c）：已加入才拉、随统计并行、不落盘、进 player */
 describe('关注者点名链路', () => {
   it('客户端：批量鉴权接口 + 与参与统计并行拉；未加入不调；并发去重', () => {
     expect(CLIENT).toContain("'/api/user/followee-readers?ids='")
@@ -31,6 +31,7 @@ describe('关注者点名链路', () => {
     expect(STORE).toContain('followeeNames: Record<string, string[]>')
     expect(STORE).toContain('export function getFolloweeNames(')
     expect(STORE).toContain('export function applyFolloweeNames(')
+    expect(STORE).toContain('slice(0, 1)')
     expect(STORE).toContain('delete snapshot.followeeNames')
     expect(STORE).toContain('userInfo: null, participation: {}, followeeNames: {}')
   })

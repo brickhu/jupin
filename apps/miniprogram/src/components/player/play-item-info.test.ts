@@ -36,7 +36,7 @@ describe('PlayItemInfo 契约', () => {
     })
     expect(info.stats.participants).toBe(0)
     expect(info.stats.favorites).toBe(0)
-    expect(info.stats.followeeNames).toEqual(['飞', '云'])
+    expect(info.stats.followeeNames).toEqual(['飞'])
   })
 
   it('⚠️ autoPlay 缺省 true；只有显式 false 才是 false（分享链接首屏不自动播）', () => {

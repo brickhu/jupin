@@ -148,7 +148,7 @@ export interface MeState {
    * ⭐ 句子 → 我关注的人里跟读者昵称（`GET /api/user/followee-readers?ids=`）。
    *
    * ⚠️ **按观看者算**（关注关系）：会话级、**不落 storage**（与统计同理，且串账号会露出上一个人的关注对象）；
-   *    键不存在或 [] = 没有可点名的 → 文案退回 `N人跟读`。
+   *    键不存在或 [] = 没有可点名的 → 文案退回 `N人跟读`；有值时只放最后参与的一位。
    * ⚠️ 公开的 `articleStats` 里不放这个字段：它答"大家"，这里答"我关注的人"。
    */
   followeeNames: Record<string, string[]>
@@ -554,7 +554,7 @@ export function applyFolloweeNames(items: FolloweeReadersItem[]): void {
   const followeeNames = { ...state.followeeNames }
   let changed = false
   for (const it of items) {
-    const next = Array.isArray(it.followeeNames) ? it.followeeNames.slice(0, 2) : []
+    const next = Array.isArray(it.followeeNames) ? it.followeeNames.slice(0, 1) : []
     const prev = followeeNames[it.articleId]
     const same =
       !!prev && prev.length === next.length && prev.every((name, i) => name === next[i])

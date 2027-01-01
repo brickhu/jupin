@@ -57,7 +57,7 @@ export interface PlayItemMine {
 export interface PlayItemStats {
   participants: number | null
   favorites: number | null
-  /** ⭐ 我关注的人里跟读者昵称（按观看者；最多 2 个，最近首次跟读在前）—— 文案点名用 */
+  /** ⭐ 我关注的人里跟读者昵称（按观看者；最多 1 个，最后参与在前）—— 文案点名用 */
   followeeNames: string[]
 }
 
@@ -281,7 +281,7 @@ export function buildPlayItemInfo(input: PlayItemInput): PlayItemInfo {
     stats: {
       participants: typeof stats.participants === 'number' ? stats.participants : null,
       favorites: typeof stats.favorites === 'number' ? stats.favorites : null,
-      followeeNames: Array.isArray(stats.followeeNames) ? stats.followeeNames.slice(0, 2) : [],
+      followeeNames: Array.isArray(stats.followeeNames) ? stats.followeeNames.slice(0, 1) : [],
     },
     avatars: Array.isArray(input.avatars) ? input.avatars.slice(0, 4) : [],
     fav: input.fav === true,

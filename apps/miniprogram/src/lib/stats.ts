@@ -12,7 +12,7 @@ import * as me from './store'
  *    · `GET /api/stats/favorite-count?ids=a,b,c` —— 每句被多少人收藏
  *    两条**形状一样**（`{items:[{articleId,…}]}`、按 ids 零值补齐）。
  *    · 关注的人跟读者（可选，只有句屏要）：`GET /api/user/followee-readers?ids=` ——
- *      按观看者返回最多两位昵称；**不是公开统计**，只给已加入用户（`me.hasJoined()`）拉。
+ *      按观看者返回最多一位昵称（最后参与）；**不是公开统计**，只给已加入用户（`me.hasJoined()`）拉。
  *
  * ⚠️⚠️ **取数走这里、存数进 store、读数也走 store**（这一层不自己留副本）：
  *    页面读 `statsOf(articleId)`（或 `me.getArticleStats` / `me.getFavoriteCount`），
