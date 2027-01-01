@@ -83,14 +83,13 @@
                  bind:user="onSharedInviteUser"
                  bind:wordtap="onSharedInviteWordTap"
                  bind:wordlongpress="onSharedInviteWordTap"
-                 bind:voiceerror="onSharedInviteVoiceError"
-                 bind:listendenied="onSharedInviteListenDenied" />
+                 bind:voiceerror="onSharedInviteVoiceError" />
 
   <!-- ⭐ 词级评分明细（confirm / 听读挑战邀请共用）：放在 shared-invite 之后，同 z 层才会盖住邀请半屏。 -->
   <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}" submission-id="{{wordScore.submissionId}}"
                     participation-id="{{wordScore.participationId}}" can-listen="{{wordScore.canListen}}"
-                    audio-src="{{wordScore.audioSrc}}"
-                    bind:close="onWordScoreClose" bind:listendenied="onSharedInviteListenDenied" />
+                    recording-hidden="{{wordScore.recordingHidden}}" audio-src="{{wordScore.audioSrc}}"
+                    bind:close="onWordScoreClose" />
 
   <!-- 确认结果的全屏 Three 闪屏：flashies-three 常驻挂载，页面 selectComponent('#flashies-flow') 调 show/translate/hide；
        全屏层显隐与 canvas 卸载由组件按自己的 open 管（不 wx:if，也不传 show/steps）；clicked 里由页面决定下一屏或 hide -->

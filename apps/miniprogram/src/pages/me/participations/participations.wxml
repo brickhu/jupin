@@ -46,10 +46,10 @@
                               avatar="{{item.avatar}}" scoreInt="{{item.scoreInt}}" scoreDec="{{item.scoreDec}}"
                               dims="{{item.dims}}" parts="{{item.parts}}" variants="{{item.variants}}"
                               durationMs="{{item.durationMs}}" participationId="{{item.participationId}}"
+                              submissionId="{{item.submissionId}}"
                               timeText="{{item.timeText}}" likeCount="{{item.likeCount}}" liked="{{item.liked}}"
                               canListen="{{true}}"
                               bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError"
-                              bind:listendenied="onListenDenied"
                               bind:wordtap="onWordPlay" bind:wordlongpress="onWordLongPress" />
           </view>
         </swiper-item>
@@ -84,7 +84,7 @@
   <!-- 点词块：统一的词级评分明细面板（与排行榜 / 确认页共用 word-score-sheet） -->
   <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}"
                     participation-id="{{wordScore.participationId}}" can-listen="{{wordScore.canListen}}"
-                    bind:close="onWordScoreClose" bind:listendenied="onListenDenied" />
+                    submission-id="{{wordScore.submissionId}}" bind:close="onWordScoreClose" />
 
   <!-- ⭐ 单击词块：这一句自己录音里该词的片段提示条（同排行榜样式） -->
   <word-speak-toast show="{{wordSpeakToast.visible}}" word="{{wordSpeakToast.word}}"

@@ -607,7 +607,7 @@ export const COPY = {
       operationsAdjustment: '运营调整',
       ordinalPrefixSpace: '第 ',
       originalAudioFailed: '原声加载失败',
-      participantsOnlyAudio: '仅限参与者可收听上榜者语音',
+      participantsOnlyAudio: '需要参与后才能收听',
       payDeviceUnsupported: '当前设备暂不支持小程序虚拟支付，请改用 iPhone、Android 或 Windows 微信',
       payFailed: '支付失败',
       payIosSandboxUnsupported: 'iPhone 暂不支持虚拟支付沙箱环境，请使用 Android / Windows 开发版测试，或在 iPhone 上使用正式支付环境',

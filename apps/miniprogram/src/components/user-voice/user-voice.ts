@@ -7,17 +7,26 @@ import { fetchParticipationAudio, fetchSubmissionAudio } from '../../lib/api/cli
  *    不会再出现"停标准音把录音也停了"或"两路声音同时响"。
  *    低版本没有 Web Audio 时回退到原来的 InnerAudioContext 实现。
  */
-import { playAudioUrl, pauseAudio, resumeAudio, stopAudio, playbackTime } from '../../lib/audio/play'
+import { playAudioUrl, pauseAudio, resumeAudio, playbackTime } from '../../lib/audio/play'
 import {
   pauseVoice,
   playVoice,
   setVoiceEndedHandler,
   resumeVoice,
-  stopVoice,
   voiceElapsedMs,
   voicePlayerStatus,
   webAudioAvailable,
 } from '../../lib/audio/webaudio'
+import {
+  claimUserVoice,
+  isUserVoiceOwner,
+  releaseUserVoice,
+} from '../../lib/audio/user-voice-channel'
+import {
+  recordingAccessMessageOf,
+  recordingAccessOf,
+  showRecordingBlockedToast,
+} from '../../lib/recording-access'
 import { COPY } from '../../copy/zh-CN'
 
 /** 旁路通道当前位置（秒） */
@@ -38,38 +47,44 @@ function progressText(ms: number): string {
 }
 
 /**
+ * ⭐ 每个组件实例一个递增编号；共享播放通道的 owner / token 在
+ *    `lib/audio/user-voice-channel.ts`（页面也能调它立即作废在途取音）。
+ */
+let nextInstanceId = 1
+
+/**
  * ⭐⭐ **用户声音播放条** —— 全站用户录音的播放按钮统一用它。
  *
- * 两路来源（同一颗钮）：
- *   · `src`：本机的临时录音（刚录完 / 录音落地的这一段，不走网络）；
- *   · `submissionId`：已经提交过的那一段（地址按需向服务端要，见 user-voice）。
+ * ## 属性（页面只传数据，不叠透明拦截层）
+ *   · **音源**（优先级从高到低）：`src` 直接可播地址（本机录音 / 带语音分享回流）→
+ *     `submissionId` 本人提交 → `participationId` 榜单公开参与记录。
+ *     有 `src` 就直接播，不再先向服务端取址（本机 / 授权地址）。
+ *   · **收听权限**：`recordingHidden`（主人关闭收听）→ 锁图标 + toast；
+ *     `canListen=false`（排行榜未参与）→ 保持波形图标 + toast「需要参与后才能收听」。
+ *   · **自动播放**：`autoplay=true` 且允许收听时，挂载 / 当前卡切到它即进入 loading，
+ *     加载完成自动播放；`autoplay=false` / 页面隐藏 / 卸载时停止并作废在途请求。
  *
- * ⚠️ 为什么把「播放/停止/取音/时长」收在一个组件里：首页的 recorded / checking / checked
- *    三个态顶部都是**同一颗按钮**，各写一遍必然分叉（时长格式、播放状态、失败说法）。
- * ⚠️ 远程取址 / 下载 / 解码期间（state === 'loading'）图标显示 spinner；真正出声后的
- *    playing 态才显示 <user-voice> 波形图标并用强调色闪烁。失败回到 unplay 可重试。
- * ⚠️ 图标与时长在同一个 catchtap 区域里：点整块（含时长）都走 onTap。
- * ⚠️ 全站共用一个播放器（lib/audio/play.ts）：同时只可能响一段。
+ * ## 事件
+ *   · `playing({ playing })`：播放 / 暂停 / 自然播完（页面用它让出分音效让路）；
+ *   · `error({ message })`：播放失败（页面 toast）；
+ *   · `unavailable({ reason, message })`：无收听权限（组件已统一 toast，页面一般不用接）。
+ *
+ * ## 关键交互
+ *   · 第一次点击在同步调用里进入 `loading`（spinner 替换图标），再取址 / 解码；
+ *     loading 中重复点击直接忽略，防止双击发两次请求；
+ *   · 图标 + 时长 + 外围留白在同一个 `catchtap` 容器里，点整块都触发同一动作；
+ *   · 失败回落停止态可重试，不会停在一直转的 spinner 上。
  */
 Component({
   options: { styleIsolation: 'apply-shared' },
 
   properties: {
-    /** 本机录音地址（优先） */
+    /** 直接可播地址（优先级最高）：本机录音 / 分享回流已授权音频 */
     src: { type: String, value: '' },
-    /** 已提交的那一段（没有 src 时用） */
+    /** 本人的提交 id（`GET /api/challenge/{sid}/audio`，只放行本人） */
     submissionId: { type: String, value: '' },
-    /**
-     * ⭐ **排行榜卡片上的参与记录 id**（公开可点听，2026-12-18）——
-     * 与 submissionId 的区别：submissionId 那条路只放行本人，不能拿来听别人的录音。
-     * 有它时按参与记录地址取**被采纳那一份**的录音（`GET /api/participation/{id}/audio`）。
-     */
+    /** 榜单参与记录 id（`GET /api/participation/{id}/audio`，公开、受单条收听开关控制） */
     participationId: { type: String, value: '' },
-    /**
-     * ⭐ 带语音分享回流：直接使用分享详情已经下发的音频地址，不再走榜单公开接口。
-     * 榜单接口受单条「允许别人收听这条录音」开关控制，分享回流不受它影响。
-     */
-    preferSrc: { type: Boolean, value: false },
     /** 时长（毫秒）—— 0 = 不显示 */
     durationMs: { type: Number, value: 0 },
     /** 右侧跟不跟时长 */
@@ -81,34 +96,85 @@ Component({
     compact: { type: Boolean, value: false },
     /**
      * ⭐ **倒序**：时长在左、波形在右（设计稿「最佳战绩」页头部的排法）。
-     *    ⚠️ 只改这一处的排布，播放/暂停的交互与尺寸都不变。
+     *    ⚠️ 只改这一处的排布，播放 / 暂停的交互与尺寸都不变。
      */
     reverse: { type: Boolean, value: false },
+    /** 允许收听时为 true：挂载 / 当前卡切到它立即 loading → 自动播放；false 立即停止 */
+    autoplay: { type: Boolean, value: false },
+    /** 是否允许收听（false = 单句排行榜里当前用户未参与；图标不变锁，点击 toast） */
+    canListen: { type: Boolean, value: true },
+    /** 录音主人关闭了榜单收听（true = 锁图标，点击 toast；不请求、不自动播） */
+    recordingHidden: { type: Boolean, value: false },
   },
 
   data: {
-    /** unplay = 没在播（显示总时长）；playing = 正在播；paused = 暂停（显示暂停处） */
-    state: 'unplay' as 'unplay' | 'loading' | 'playing' | 'paused',
+    /** idle 停止（显示总时长）；loading 取址 / 下载 / 解码；playing 正在播；paused 暂停 */
+    state: 'idle' as 'idle' | 'loading' | 'playing' | 'paused',
     durationText: '',
     /** ⭐ 播放计时器（放 data 只因 Component 不接受顶层自定义字段；从不 setData 它） */
     tickTimer: null as ReturnType<typeof setInterval> | null,
     /** 播放代次：stop 后让还在 await 的 onTap 收尾时不把录音又播起来 */
     playSeq: 0,
+    /** 实例编号：共享播放通道用它判断"当前是不是我在播" */
+    instanceId: 0,
+    /** 本次取音 / 播放的 token（与 user-voice-channel 的当前 token 对应） */
+    ownerToken: 0,
+    /** 同步防重入标记（setData 的视图刷新是异步的，但 data 更新是同步的） */
+    starting: false,
+    /** 自动播放是否由本实例发起 */
+    autoActive: false,
+    /** 上一次自动播放的入参签名，避免无关属性刷新反复重启 */
+    autoKey: '',
+    /** 组件是否已 ready（observer 在 attach 前也会触发） */
+    ready: false,
   },
 
   observers: {
     durationMs(v: number) {
       this.setData({ durationText: Number(v) > 0 ? formatDuration(Number(v)) : '' })
     },
+    /**
+     * 自动播放 / 音源 / 权限变化：只对真正变化的组合做一次动作。
+     * ⚠️ 排行榜 swiper 的 current 变化会让所有卡片的 autoplay 一起翻转：
+     *    旧卡 stop（不碰新卡已接管的通道），新卡立即 loading → 播放。
+     */
+    'autoplay, src, submissionId, participationId, canListen, recordingHidden'() {
+      this.syncAutoPlay()
+    },
   },
 
   lifetimes: {
+    attached() {
+      if (!this.data.instanceId) this.data.instanceId = nextInstanceId++
+    },
+    ready() {
+      this.data.ready = true
+      this.data.autoKey = ''
+      this.syncAutoPlay()
+    },
     detached() {
       this.stop()
     },
   },
 
+  pageLifetimes: {
+    hide() {
+      this.stop()
+    },
+  },
+
   methods: {
+    access() {
+      return recordingAccessOf({
+        recordingHidden: this.data.recordingHidden,
+        canListen: this.data.canListen,
+      })
+    },
+
+    hasSource(): boolean {
+      return !!(this.data.src || this.data.submissionId || this.data.participationId)
+    },
+
     /**
      * ⭐⭐ 时长显示规则（用户 2026-12-04 定）：
      *    · **停止态**：总时长（如 00:08）；
@@ -121,18 +187,49 @@ Component({
       return v > 0 ? formatDuration(v) : ''
     },
 
+    isOwnerToken(token: number): boolean {
+      return isUserVoiceOwner(this.data.instanceId, token)
+    },
+
+    /** 领本次播放的 token，并立即停掉上一段（切卡 / 新请求先让旧声停下来） */
+    claimVoice(): number {
+      if (!this.data.instanceId) this.data.instanceId = nextInstanceId++
+      const token = claimUserVoice(this.data.instanceId)
+      this.data.ownerToken = token
+      return token
+    },
+
+    /** 释放自己持有的通道（不影响另一个实例刚接管的播放） */
+    releaseOwnedVoice(): boolean {
+      const token = this.data.ownerToken
+      this.data.ownerToken = 0
+      return token ? releaseUserVoice(this.data.instanceId, token) : false
+    },
+
     /** ⭐ 播放计时器：每 200ms 把时长换成当前播放位置 */
-    startTick() {
+    startTick(seq: number, token: number) {
       this.stopTick()
       this.data.tickTimer = setInterval(() => {
         if (this.data.state !== 'playing') return
+        /** 自己已被停止 / 被别的按钮接管：只复位本组件，不碰全局通道 */
+        if (seq !== this.data.playSeq || !this.isOwnerToken(token)) {
+          this.stopTick()
+          if (seq === this.data.playSeq) {
+            this.data.starting = false
+            this.setData({ state: 'idle', durationText: this.totalText() })
+            this.triggerEvent('playing', { playing: false })
+          }
+          return
+        }
         /**
          * ⚠️ 被**外部**停掉（页面切屏 / 打开浮层会调 stopAllSound）时，
          *    播放器已经不在出声了但组件不知道 ⇒ 这里自查一次，回到停止态、显示总时长。
          */
         if (webAudioAvailable() && voicePlayerStatus() === 'idle') {
           this.stopTick()
-          this.setData({ state: 'unplay', durationText: this.totalText() })
+          this.data.ownerToken = 0
+          releaseUserVoice(this.data.instanceId, token)
+          this.setData({ state: 'idle', durationText: this.totalText() })
           this.triggerEvent('playing', { playing: false })
           return
         }
@@ -150,27 +247,200 @@ Component({
 
     stop() {
       this.data.playSeq += 1
+      this.data.starting = false
       this.stopTick()
-      if (webAudioAvailable()) {
-        setVoiceEndedHandler(null)
-        stopVoice()
-      }
-      else stopAudio()
-      this.setData({ state: 'unplay', durationText: this.totalText() })
+      const was = this.data.state
+      this.releaseOwnedVoice()
+      this.setData({ state: 'idle', durationText: this.totalText() })
+      if (was === 'playing' || was === 'paused') this.triggerEvent('playing', { playing: false })
     },
 
     /**
-     * ⭐ 进入 recorded 后由 player 自动调用：只从「未播」启动一次。
-     * 用户已经手动点了播放 / 暂停 / loading 时不要抢状态（否则再调 onTap 会把播放暂停）。
+     * 自动播放入口：
+     *    · 仅 `autoplay=true` 且允许收听时启动；
+     *    · 权限 / 音源 / 开关变化时作废旧请求；
+     *    · 页面隐藏 / 半屏关闭由 `autoplay=false` 触发停止。
+     */
+    syncAutoPlay() {
+      if (!this.data.ready) return
+      const key = [
+        this.data.autoplay ? '1' : '0',
+        this.data.src,
+        this.data.submissionId,
+        this.data.participationId,
+        this.data.canListen ? '1' : '0',
+        this.data.recordingHidden ? '1' : '0',
+      ].join('|')
+      if (key === this.data.autoKey) return
+      this.data.autoKey = key
+      if (!this.data.autoplay || this.access() !== 'allowed') {
+        if (this.data.autoActive || this.data.state !== 'idle' || this.data.starting) {
+          this.data.autoActive = false
+          this.stop()
+        }
+        return
+      }
+      /** 自动播的源 / 入参变了：先彻底收掉上一段，再开始新的 loading */
+      if (this.data.state !== 'idle' || this.data.starting) this.stop()
+      this.data.autoActive = true
+      this.autoPlay()
+    },
+
+    /**
+     * 进入已录态后由 player 自动调用（或组件自己的 autoplay）。
+     * 只从「未播」启动一次；用户已手动点击（loading / paused）时不抢状态。
      */
     autoPlay(): void {
-      if (this.data.state !== 'unplay') return
-      void this.onTap()
+      if (this.access() !== 'allowed') return
+      if (!this.hasSource()) return
+      if (this.data.state !== 'idle' || this.data.starting) return
+      this.startPlay()
+    },
+
+    /** 同步切 loading 并领取播放通道；取址 / 解码都在 async 里做 */
+    startPlay() {
+      if (this.data.starting || this.data.state === 'loading') return
+      this.data.starting = true
+      const seq = ++this.data.playSeq
+      this.setData({ state: 'loading' })
+      const token = this.claimVoice()
+      void this.runPlay(seq, token)
+    },
+
+    /** 当前请求是否仍是有效的播放请求 */
+    isLive(seq: number, token: number): boolean {
+      return seq === this.data.playSeq && this.isOwnerToken(token)
+    },
+
+    /**
+     * 取音地址优先级：直接地址 → 本人提交 → 榜单参与记录。
+     * ⚠️ 有 `src`（本机 / 已授权分享音频）时不再走服务端：本机录音零网络等待，
+     *    分享音频直放且不受榜单开关影响。
+     */
+    async resolveUrl(): Promise<string> {
+      const src = String(this.data.src || '')
+      if (src) return src
+      const submissionId = String(this.data.submissionId || '')
+      if (submissionId) {
+        const r = await fetchSubmissionAudio(submissionId)
+        return r.audio?.src ?? ''
+      }
+      const participationId = String(this.data.participationId || '')
+      if (participationId) {
+        const r = await fetchParticipationAudio(participationId)
+        return r.audio?.src ?? ''
+      }
+      return ''
+    },
+
+    /** 直接地址播放失败时，若还有 id 通道再按优先级兜底解析一次 */
+    async fallbackUrlOf(used: string): Promise<string> {
+      if (used !== String(this.data.src || '')) return ''
+      const submissionId = String(this.data.submissionId || '')
+      if (submissionId) {
+        try {
+          const r = await fetchSubmissionAudio(submissionId)
+          if (r.audio?.src) return r.audio.src
+        } catch {
+          /* 继续尝试参与记录通道 */
+        }
+      }
+      const participationId = String(this.data.participationId || '')
+      if (participationId) {
+        try {
+          const r = await fetchParticipationAudio(participationId)
+          if (r.audio?.src) return r.audio.src
+        } catch {
+          /* 下面统一报播放失败 */
+        }
+      }
+      return ''
+    },
+
+    async runPlay(seq: number, token: number) {
+      try {
+        const url = await this.resolveUrl()
+        if (!this.isLive(seq, token)) return this.abandonStale(seq)
+        if (!url) throw new Error(COPY.messages.components.userVoice.onTapMessage2)
+        let playedUrl = url
+        try {
+          await this.playResolved(playedUrl, seq, token)
+        } catch (firstErr) {
+          /** 本机临时文件可能已被清理：按 id 兜底再试一次（只在还有 id 时） */
+          const fallback = await this.fallbackUrlOf(playedUrl)
+          if (!this.isLive(seq, token)) return this.abandonStale(seq)
+          if (!fallback || fallback === playedUrl) throw firstErr
+          playedUrl = fallback
+          await this.playResolved(playedUrl, seq, token)
+        }
+        if (!this.isLive(seq, token)) return this.abandonStale(seq)
+        this.data.starting = false
+        this.setData({ state: 'playing', durationText: progressText(0) })
+        this.startTick(seq, token)
+        this.triggerEvent('playing', { playing: true })
+      } catch {
+        if (!this.isLive(seq, token)) return this.abandonStale(seq)
+        this.data.starting = false
+        this.releaseOwnedVoice()
+        if (webAudioAvailable()) setVoiceEndedHandler(null)
+        this.setData({ state: 'idle', durationText: this.totalText() })
+        this.triggerEvent('error', { message: COPY.messages.common.recordingPlayFailed })
+      }
+    },
+
+    /** 请求已过时：若只是被别的按钮接管（playSeq 没变），把自己的 loading 收回 idle */
+    abandonStale(seq: number) {
+      if (seq !== this.data.playSeq) return
+      this.data.starting = false
+      if (this.data.state === 'loading') {
+        this.setData({ state: 'idle', durationText: this.totalText() })
+      }
+    },
+
+    async playResolved(url: string, seq: number, token: number): Promise<void> {
+      if (webAudioAvailable()) {
+        /**
+         * ⭐ 旁路通道播放：自然播完由 `onended` 回调（`setVoiceEndedHandler` 在别处订阅）。
+         * ⚠️ 这里不 await 到"播完"（那要等整段录音）—— 只要起播成功就进入播放态。
+         */
+        setVoiceEndedHandler(() => {
+          if (!this.isLive(seq, token) || this.data.state === 'idle') return
+          this.releaseOwnedVoice()
+          this.stopTick()
+          this.setData({ state: 'idle', durationText: this.totalText() })
+          this.triggerEvent('playing', { playing: false })
+        })
+        await playVoice(url, 0)
+      } else {
+        await playAudioUrl(url, COPY.messages.components.userVoice.onTap, () => {
+          if (!this.isLive(seq, token) || this.data.state === 'idle') return
+          this.releaseOwnedVoice()
+          this.stopTick()
+          this.setData({ state: 'idle', durationText: this.totalText() })
+          this.triggerEvent('playing', { playing: false })
+        })
+      }
     },
 
     async onTap() {
-      // 播放中再点 = **暂停**（停在当前位置，时长停在暂停处）
+      const access = this.access()
+      if (access !== 'allowed') {
+        /** 不允许收听：统一由组件 toast 原因（不取音、不进入 loading） */
+        showRecordingBlockedToast(access)
+        this.triggerEvent('unavailable', {
+          reason: access,
+          message: recordingAccessMessageOf(access),
+        })
+        return
+      }
+      /** 播放中再点 = **暂停**（停在当前位置，时长停在暂停处） */
       if (this.data.state === 'playing') {
+        /** 通道已被别的按钮接管：本组件只是还没到下一次 tick，不要误暂停别人 */
+        if (!this.isOwnerToken(this.data.ownerToken)) {
+          this.setData({ state: 'idle', durationText: this.totalText() })
+          this.startPlay()
+          return
+        }
         if (webAudioAvailable()) pauseVoice()
         else pauseAudio()
         this.stopTick()
@@ -178,97 +448,37 @@ Component({
         this.triggerEvent('playing', { playing: false })
         return
       }
-      // 暂停中再点 = **继续**（从暂停处接着播，计时器接着走）
+      /** 暂停中再点 = **继续**（从暂停处接着播，计时器接着走） */
       if (this.data.state === 'paused') {
-        if (webAudioAvailable()) void resumeVoice()
-        else resumeAudio()
+        if (webAudioAvailable()) {
+          /** 暂停期间被外部停掉 / 被别的按钮接管 ⇒ 从头发起一轮新的 loading */
+          if (!this.isOwnerToken(this.data.ownerToken) || voicePlayerStatus() !== 'paused') {
+            this.startPlay()
+            return
+          }
+          try {
+            await resumeVoice()
+          } catch {
+            this.setData({ state: 'idle', durationText: this.totalText() })
+            this.triggerEvent('error', { message: COPY.messages.common.recordingPlayFailed })
+            return
+          }
+        } else resumeAudio()
         this.setData({ state: 'playing' })
-        this.startTick()
+        this.startTick(this.data.playSeq, this.data.ownerToken)
         this.triggerEvent('playing', { playing: true })
         return
       }
-      // 取音途中再点 = 忽略（还没出声）
-      if (this.data.state === 'loading') return
-      const src = this.data.src
-      const submissionId = this.data.submissionId
-      const participationId = this.data.participationId
-      /** ⚠️ 没有音源就**明说**（静默返回在真机上看起来就是"点了没反应"） */
-      if (!src && !submissionId && !participationId) {
+      /** 取音途中再点 = 忽略（还没出声；同步 starting 防止双击） */
+      if (this.data.state === 'loading' || this.data.starting) return
+      if (!this.hasSource()) {
+        /** 没有音源就**明说**（静默返回在真机上看起来就是"点了没反应"） */
         this.triggerEvent('error', { message: COPY.messages.components.userVoice.onTapMessage })
         return
       }
-
-      this.setData({ state: 'loading' })
-      const seq = this.data.playSeq
-      try {
-        let url = ''
-        /**
-         * ⭐⭐ **有 submissionId 就先问服务端**（用户 2026-12-09：dev 真机 PB 播不出来）。
-         *    PB 页面带过来的 `src` 是参与记录里落库的地址 —— 客户端拿到的可能已经过期
-         *    （云端是临时地址）或指向已被清理的文件。
-         *    服务端 `/api/challenge/:id/audio` 会**现场解析**成当前可播地址，
-         *    所以只要知道是哪一条提交，就优先用它；失败再退回传进来的 src。
-         */
-        /**
-         * ⭐ 排行榜卡片：按**参与记录**取被采纳的录音（公开可听）。
-         *    ⚠️ 不能走 `fetchSubmissionAudio`：那条接口只放行本人，别人点会 403。
-         */
-        if (participationId && !(this.data.preferSrc && src)) {
-          try {
-            const r = await fetchParticipationAudio(participationId)
-            url = r.audio?.src ?? ''
-          } catch {
-            /* 没有可播录音 ⇒ 走下面的兜底 */
-          }
-        }
-        if (!url && submissionId) {
-          try {
-            const r = await fetchSubmissionAudio(submissionId)
-            url = r.audio?.src ?? ''
-          } catch {
-            /* 服务端解析失败 ⇒ 下面用 src 兜底 */
-          }
-        }
-        if (!url) url = src
-        if (!url && !participationId) {
-          const r = await fetchSubmissionAudio(submissionId)
-          url = r.audio?.src ?? ''
-        }
-        if (seq !== this.data.playSeq) return
-        if (!url) {
-          this.setData({ state: 'unplay' })
-          this.triggerEvent('error', { message: COPY.messages.components.userVoice.onTapMessage2 })
-          return
-        }
-        if (webAudioAvailable()) {
-          /**
-           * ⭐ 旁路通道播放：自然播完由 `onended` 回调（`setVoiceEndedHandler` 在别处订阅）。
-           * ⚠️ 这里不 await 到"播完"（那要等整段录音）—— 只要起播成功就进入播放态。
-           */
-          /** ⭐ 自然播完：回到停止态、时长恢复总时长（与回退路径同一套收尾） */
-          setVoiceEndedHandler(() => {
-            this.stopTick()
-            this.setData({ state: 'unplay', durationText: this.totalText() })
-            this.triggerEvent('playing', { playing: false })
-          })
-          await playVoice(url, 0)
-        } else {
-          await playAudioUrl(url, COPY.messages.components.userVoice.onTap, () => {
-            /** ⭐ 播完：回到停止态，时长恢复总时长 */
-            this.stopTick()
-            this.setData({ state: 'unplay', durationText: this.totalText() })
-            this.triggerEvent('playing', { playing: false })
-          })
-        }
-        if (seq !== this.data.playSeq) return
-        this.setData({ state: 'playing', durationText: progressText(0) })
-        this.startTick()
-        this.triggerEvent('playing', { playing: true })
-      } catch {
-        if (seq !== this.data.playSeq) return
-        this.setData({ state: 'unplay' })
-        this.triggerEvent('error', { message: COPY.messages.common.recordingPlayFailed })
-      }
+      /** 手动点击：即使不是当前卡的自动播放，也让该按钮开始 loading 并播放 */
+      this.data.autoActive = false
+      this.startPlay()
     },
   },
 })

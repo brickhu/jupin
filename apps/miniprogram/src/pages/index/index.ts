@@ -34,6 +34,7 @@ import {
   setParticipationLike,
 } from '../../lib/api/client'
 import { playAudioUrl, playerState as playbackState, stopAudio } from '../../lib/playback'
+import { stopUserVoiceChannel } from '../../lib/audio/user-voice-channel'
 import { playWordPronunciation } from '../../lib/audio/word-pronounce'
 import { refinedWordSegmentOf } from '../../lib/audio/word-segment'
 import { fetchArticleContent } from '../../lib/content'
@@ -221,6 +222,7 @@ Page({
       submissionId: '',
       participationId: '',
       canListen: true,
+      recordingHidden: false,
       audioSrc: '',
     },
     /** 扫码回流弹层：TA 的战绩（prd §7.11a） */
@@ -345,6 +347,7 @@ Page({
   onHide() {
     this.onFlashiesInterrupt()
     this.cancelWordSpeak()
+    stopUserVoiceChannel()
     this.data.scratch.controller?.onHide()
   },
 
@@ -356,6 +359,7 @@ Page({
     if (s.bootTimer !== null) clearTimeout(s.bootTimer)
     s.bootTimer = null
     this.cancelWordSpeak()
+    stopUserVoiceChannel()
     this.data.scratch.controller?.onUnload()
     this.data.scratch.controller = null
   },
@@ -520,6 +524,7 @@ Page({
           submissionId: controller?.checkSubmissionId() ?? '',
           participationId: '',
           canListen: true,
+          recordingHidden: false,
           audioSrc: '',
         },
       })
@@ -720,7 +725,8 @@ Page({
    *
    * ⚠️ audio=true 是分享者显式开放的语音授权：非参与者也能点听（仅该链接）；
    *    其它情况只有本句参与者能听（与排行榜同一套 canListen）。
-   * ⚠️ 面板出现**不自动播放**任何声音（默认列表的 autoplay 关了，分享语音也由用户点才播）。
+   * ⚠️ 面板出现后：标准音仍不自动播；半屏里的分享录音在允许收听时由 user-voice 自动进入 loading，
+   *    加载完成即播放（关闭半屏 / 离开页面立即停止）。
    */
   async openSharedInvite(participationId: string, audio = false): Promise<void> {
     /** 要在浏览态上盖浮层：在途的短按发音先作废，别让查词晚到后在浮层里出声 */
@@ -800,6 +806,7 @@ Page({
   onSharedInviteClose(): void {
     this.setData({ 'sharedInvite.visible': false })
     this.cancelWordSpeak()
+    stopUserVoiceChannel()
   },
 
   /**
@@ -811,6 +818,7 @@ Page({
     const articleId = this.data.sharedInvite.articleId
     this.setData({ 'sharedInvite.visible': false })
     this.cancelWordSpeak()
+    stopUserVoiceChannel()
     if (articleId) this.data.scratch.controller?.locate(articleId)
   },
 
@@ -833,16 +841,6 @@ Page({
   onSharedInviteVoiceError(e: WechatMiniprogram.CustomEvent<{ message?: string }>): void {
     const msg = String(e.detail?.message || '')
     if (msg) wx.showToast({ title: msg, icon: 'none' })
-  },
-
-  /** 听音限制（与排行榜同一句文案）：未参与者点录音时才走到这里 */
-  onSharedInviteListenDenied(): void {
-    wx.showModal({
-      title: COPY.messages.common.cannotListenRecording,
-      content: COPY.messages.common.participantsOnlyAudio,
-      showCancel: false,
-      confirmText: COPY.messages.common.iGotIt,
-    })
   },
 
   /** 邀请卡点赞：同排行榜那条参与记录的 like 开关（乐观更新，服务端 likeCount 为准） */
@@ -897,6 +895,9 @@ Page({
         submissionId: '',
         participationId,
         canListen: this.data.sharedInvite.canListen,
+        recordingHidden:
+          !this.data.sharedInvite.audioSrc &&
+          this.data.sharedInvite.card?.showRecording === false,
         audioSrc: this.data.sharedInvite.audioSrc,
       },
     })

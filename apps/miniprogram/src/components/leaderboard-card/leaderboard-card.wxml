@@ -2,7 +2,7 @@
   ⭐ 排行榜参与卡（设计稿 1551:5201 的 participation-card）。
   一张卡 = 一位用户在这一句上的**最佳参与**。
   ⚠️ 分值 / 维度条用现成 score-bar（compact 档），句子用 sentence 组件（逐词上色），
-     录音用 user-voice（走参与记录的公开点听，不是 submissionId 的本人通道）。
+     录音用 user-voice：榜单 / 分享回流走参与记录的公开点听；我的跟读传本人 submissionId。
   ⚠️ 卡片本身不取数：所有内容由页面映射好（leaderboard-view.ts）。
 -->
 <view class="h-full min-h-0 box-border rounded-lg bg-page-2 px-[38rpx] py-4 flex flex-col text-page-on">
@@ -11,13 +11,12 @@
       <image class="w-[46rpx] h-[46rpx] rounded-full flex-none bg-page-2" src="{{avatar}}" mode="aspectFill" />
       <text class="text-xs leading-tight text-page-on/50 truncate">{{nickname}}</text>
     </view>
-    <view class="relative flex-none flex items-center">
+    <view class="flex-none flex items-center">
       <user-voice reverse="{{true}}" compact="{{true}}" durationMs="{{durationMs}}" participationId="{{participationId}}"
-                  src="{{audioSrc}}" prefer-src="{{preferAudioSrc}}"
+                  submissionId="{{submissionId}}"
+                  src="{{audioSrc}}" recording-hidden="{{!showRecording}}" can-listen="{{canListen}}"
+                  autoplay="{{autoplay}}"
                   bind:error="onVoiceError" />
-      <!-- 录音主人关闭榜单收听：入口仍显示，透明层只向上抛 recordinghidden；否则未参与者也拦截 -->
-      <view wx:if="{{!showRecording}}" class="absolute inset-0 z-10" catchtap="onRecordingHidden"></view>
-      <view wx:elif="{{!canListen}}" class="absolute inset-0 z-10" catchtap="onListenDenied"></view>
     </view>
   </view>
 

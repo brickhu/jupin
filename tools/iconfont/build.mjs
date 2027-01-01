@@ -47,6 +47,7 @@ const ICONS = [
    *    · 不再有 `tools/iconfont/local/*.svg` 第二份源。
    */
   { name: 'local:user-voice', use: '用户声音播放（<user-voice> 组件；图标来自 .icons.json）' },
+  { name: 'mdi:lock', use: '录音锁定（主人关闭「允许别人收听这条录音」）' },
   { name: 'local:favarite-outline', use: '句子屏 收藏（未收藏）' },
   { name: 'local:favirite-fill', use: '句子屏 收藏（已收藏）' },
   { name: 'local:info', use: '句子屏 详情' },

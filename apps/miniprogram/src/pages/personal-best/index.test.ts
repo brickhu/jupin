@@ -40,4 +40,10 @@ describe('最佳战绩 · 允许别人收听这条录音', () => {
     expect(TS).not.toContain('d.withVoice === true && !this.data.showRecording')
     expect(WXML).toContain('<best-share show="{{bestShare.visible}}" article-id="{{bestShare.articleId}}"')
   })
+
+  it('本人点听优先用接口现成的录音地址，失效时组件按 submissionId 兜底', () => {
+    expect(TS).toContain("audioSrc: rec.audio?.url ?? ''")
+    expect(WXML).toContain('src="{{audioSrc}}" submissionId="{{submissionId}}"')
+    expect(TS).not.toContain('recordingHidden')
+  })
 })

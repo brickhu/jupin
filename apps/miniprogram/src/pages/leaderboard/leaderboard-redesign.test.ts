@@ -74,7 +74,11 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(CARD).toContain('compact="{{true}}"')
     expect(CARD).toContain('<user-voice')
     expect(CARD).toContain('participationId="{{participationId}}"')
-    expect(CARD_NO_COMMENT).not.toContain('submissionId')
+    /** 我的跟读等本人页面会传 submissionId（走本人通道）；公开榜单不传 */
+    expect(CARD_NO_COMMENT).toContain('submissionId="{{submissionId}}"')
+    expect(CARD_NO_COMMENT).toContain('recording-hidden="{{!showRecording}}"')
+    expect(CARD_NO_COMMENT).toContain('can-listen="{{canListen}}"')
+    expect(CARD_NO_COMMENT).toContain('autoplay="{{autoplay}}"')
     expect(BAR).toContain('compact')
   })
 
@@ -107,26 +111,30 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(VOICE).toContain('fetchSubmissionAudio')
   })
 
-  it('未参与者 / 已关闭榜单收听的录音：透明层拦住播放并抛对应事件', () => {
-    expect(CARD_NO_COMMENT).toContain('wx:if="{{!showRecording}}"')
-    expect(CARD_NO_COMMENT).toContain('wx:elif="{{!canListen}}"')
-    expect(CARD_NO_COMMENT).toContain('catchtap="onRecordingHidden"')
-    expect(CARD_NO_COMMENT).toContain('<user-voice')
+  it('收听限制统一交给 user-voice：锁图标 / 原因 toast，不再叠透明层或各自弹 modal', () => {
+    expect(CARD_NO_COMMENT).not.toContain('catchtap="onRecordingHidden"')
+    expect(CARD_NO_COMMENT).not.toContain('catchtap="onListenDenied"')
     expect(CARD_NO_COMMENT).not.toContain('<user-voice wx:if')
-    expect(CARD_NO_COMMENT).toContain('src="{{audioSrc}}" prefer-src="{{preferAudioSrc}}"')
-    expect(CARD_NO_COMMENT).toContain('catchtap="onListenDenied"')
-    expect(CARD_TS).toContain("triggerEvent('recordinghidden')")
-    expect(CARD_TS).toContain("triggerEvent('listendenied')")
+    expect(CARD_TS).not.toContain("triggerEvent('recordinghidden')")
+    expect(CARD_TS).not.toContain("triggerEvent('listendenied')")
     expect(WXML).toContain('canListen="{{participated}}"')
-    expect(WXML).toContain('bind:listendenied="onListenDenied"')
-    expect(WXML).toContain('bind:recordinghidden="onRecordingHidden"')
+    expect(WXML).not.toContain('bind:listendenied')
+    expect(WXML).not.toContain('bind:recordinghidden')
     expect(WXML).toContain('recording-hidden="{{wordScore.recordingHidden}}"')
-    expect(WXML).toContain('bind:recordinghidden="onRecordingHidden"')
     expect(PAGE).toContain('recordingHidden: row?.showRecording === false')
-    expect(PAGE).toContain('title: COPY.messages.common.cannotListenRecording')
-    expect(PAGE).toContain('content: COPY.messages.common.participantsOnlyAudio')
-    expect(PAGE).toContain('showCancel: false')
-    expect(PAGE).toContain('confirmText: COPY.messages.common.iGotIt')
+    expect(PAGE).toContain('recordingAccessOf({')
+    expect(PAGE).toContain('showRecordingBlockedToast(access)')
+    expect(PAGE).not.toContain('onListenDenied')
+    expect(PAGE).not.toContain('onRecordingHidden')
+    expect(PAGE).not.toContain('wx.showModal')
+  })
+
+  it('⭐ 允许收听时自动加载并播放：滑屏一开始就换 current，旧卡停、新卡 loading → 播放', () => {
+    expect(WXML).toContain('bindtransition="onSwiperTransition"')
+    expect(WXML).toContain('autoplay="{{current === index}}"')
+    expect(PAGE).toContain('onSwiperTransition(')
+    expect(PAGE).toContain('applyCurrentCard(')
+    expect(PAGE).toContain('this.setData({ current })')
   })
 
   it('⭐ 单击词块：播这个用户自己录音里该词的片段 + 同款提示条（带分值色和分数）', () => {
@@ -158,9 +166,12 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(PAGE).toContain('onWordScoreClose()')
   })
 
-  it('词级面板的「听我这一遍」在排行榜走公开的参与录音；未参与者仍抛 listendenied', () => {
+  it('词级面板的「听我这一遍」在排行榜走公开的参与录音；未参与 / 锁定统一 toast', () => {
     expect(SHEET_TS).toContain('fetchParticipationAudio(participationId)')
-    expect(SHEET_TS).toContain("this.triggerEvent('listendenied')")
+    expect(SHEET_TS).toContain('recordingAccessOf({')
+    expect(SHEET_TS).toContain('showRecordingBlockedToast(access)')
+    expect(SHEET_TS).not.toContain("this.triggerEvent('listendenied')")
+    expect(SHEET_TS).not.toContain("this.triggerEvent('recordinghidden')")
     expect(SHEET_TS).toContain('canListen')
     expect(WXML).toContain('can-listen="{{wordScore.canListen}}"')
     expect(WXML).toContain('bind:close="onWordScoreClose"')

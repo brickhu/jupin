@@ -5,6 +5,7 @@ import { speak } from '../../lib/audio/tts'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
 import { refinedWordSegmentOf } from '../../lib/audio/word-segment'
 import { wordScoreViewOf, type WordScoreDetail } from '../../lib/word-score-detail'
+import { recordingAccessOf, showRecordingBlockedToast } from '../../lib/recording-access'
 import { COPY } from '../../copy/zh-CN'
 
 /**
@@ -46,7 +47,7 @@ Component({
     participationId: { type: String, value: '' },
     /**
      * 当前用户能不能听这段「上榜者语音」（排行榜口径：仅本句参与者可听）。
-     * false ⇒ 点「听我这一遍」不取音频、不播放，只抛 `listendenied` 事件，由页面弹统一提示。
+     * false ⇒ 点「听我这一遍」不取音频、不播放，由组件统一 toast「需要参与后才能收听」。
      */
     canListen: { type: Boolean, value: true },
     /**
@@ -54,7 +55,7 @@ Component({
      * 普通页面为空，仍按 submissionId / participationId 走原通道。
      */
     audioSrc: { type: String, value: '' },
-    /** 这条参与的主人关闭了榜单收听：不取音，抛 `recordinghidden` 由页面提示未开放 */
+    /** 这条参与的主人关闭了榜单收听：不取音，统一 toast「用户未开放这条语音」 */
     recordingHidden: { type: Boolean, value: false },
   },
 
@@ -100,14 +101,11 @@ Component({
 
     /** 只播这个词在「这一遍」录音里的那一段 */
     async onPlayMine() {
-      if (this.data.recordingHidden) {
-        this.triggerEvent('recordinghidden')
-        return
-      }
-      if (!this.data.canListen) {
-        this.triggerEvent('listendenied')
-        return
-      }
+      const access = recordingAccessOf({
+        recordingHidden: this.data.recordingHidden,
+        canListen: this.data.canListen,
+      })
+      if (showRecordingBlockedToast(access)) return
       const detail = this.data.detail as WordScoreDetail | null
       if (!detail) return
       if (!(detail.endMs > detail.startMs)) {
@@ -121,10 +119,13 @@ Component({
         return
       }
       try {
-        /** 排行榜：按参与记录公开点听；其它页面（确认页 / 最佳战绩）仍按 submissionId 走本人通道 */
+        /**
+         * 音源优先级：分享回流已下发地址 → 本人提交（确认页 / 最佳战绩 / 我的跟读）→
+         * 榜单公开参与记录（别人的录音）。
+         */
         let src = String(this.data.audioSrc || '')
         if (!src) {
-          const r = participationId ? await fetchParticipationAudio(participationId) : await fetchSubmissionAudio(sid)
+          const r = sid ? await fetchSubmissionAudio(sid) : await fetchParticipationAudio(participationId)
           src = r.audio?.src ?? ''
         }
         if (!src) throw new Error(COPY.messages.common.recordingGone)

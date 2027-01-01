@@ -68,8 +68,5 @@ Component({
     onCardVoiceError(e: WechatMiniprogram.CustomEvent<{ message?: string }>) {
       this.triggerEvent('voiceerror', e.detail || {})
     },
-    onCardListenDenied() {
-      this.triggerEvent('listendenied')
-    },
   },
 })

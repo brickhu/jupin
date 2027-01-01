@@ -13,10 +13,12 @@ import { fetchArticleContent } from '../../lib/content'
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { loadParticipation } from '../../lib/participation'
 import { playAudioUrl, stopAudio } from '../../lib/playback'
+import { stopUserVoiceChannel } from '../../lib/audio/user-voice-channel'
 import { refinedWordSegmentOf } from '../../lib/audio/word-segment'
 import { ROUTES, backToHome, go } from '../../lib/route'
 import * as me from '../../lib/store'
 import { wordScoreDetailsOf, type WordScoreDetail } from '../../lib/word-score-detail'
+import { recordingAccessOf, showRecordingBlockedToast } from '../../lib/recording-access'
 
 import {
   leaderboardCardOf,
@@ -117,10 +119,12 @@ Page({
   /** 离页 / 返回：在途词音与提示条一起收掉 */
   onHide() {
     this.cancelWordSpeak()
+    stopUserVoiceChannel()
   },
 
   onUnload() {
     this.cancelWordSpeak()
+    stopUserVoiceChannel()
   },
 
   onPageScroll(e: WechatMiniprogram.Page.IPageScrollOption) {
@@ -232,16 +236,36 @@ Page({
     }
   },
 
+  /**
+   * ⭐ 滑屏一开始就换 current：旧卡的 `autoplay` 立即变 false（停声 + 作废在途取音），
+   *    新卡的 `autoplay` 立即变 true（进入 loading → 加载完成自动播放）。
+   *    ⚠️ 只停词音不够：用户战绩录音的自动播放由 user-voice 的 autoplay 驱动。
+   */
+  onSwiperTransition(e: WechatMiniprogram.CustomEvent<{ current?: number }>) {
+    const current = Number(e.detail?.current)
+    if (!Number.isFinite(current)) return
+    if (current < 0 || current >= this.data.rows.length) return
+    if (current === this.data.current) return
+    /** 真的换卡：滑屏一开始就换 current（apply 内立即停上一张并作废在途取音） */
+    this.applyCurrentCard(current)
+  },
+
   /** swiper 翻到下一张（swiper 自己的滑动 + 顶部箭头都走同一条 current） */
   onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current?: number }>) {
     const current = Number(e.detail?.current) || 0
-    if (current !== this.data.current) {
-      /** 换到另一张卡：上一张卡的词音 / 提示条先收掉 */
-      this.cancelWordSpeak()
-      this.setData({ current })
-    }
+    this.applyCurrentCard(current)
     /** 滑到离已加载末尾 3 张以内就去取下一批 —— 用户感觉不到「页」的存在 */
     if (current >= this.data.rows.length - 3) void this.loadMore()
+  },
+
+  /** 换到另一张卡：上一张卡的词音 / 提示条先收掉；current 变化驱动两张卡片的 autoplay */
+  applyCurrentCard(current: number) {
+    if (current === this.data.current) return
+    if (current < 0 || current >= this.data.rows.length) return
+    this.cancelWordSpeak()
+    /** 立即停掉上一张录音并作废其取音；新卡的 autoplay 随 current 翻转进入 loading */
+    stopUserVoiceChannel()
+    this.setData({ current })
   },
 
   /** 顶部指示的左 / 右箭头：一次翻一张 */
@@ -299,25 +323,6 @@ Page({
     if (msg) wx.showToast({ title: msg, icon: 'none' })
   },
 
-  /**
-   * 未参与者点卡片顶部的录音按钮：不播放、不发音频请求，按产品口径弹提示。
-   * ⚠️ 拦截发生在 leaderboard-card 的透明遮罩上（user-voice 的 catchtap 会吞掉冒泡，
-   *    所以不能靠在父级 bindtap 上拦）。
-   */
-  onListenDenied() {
-    wx.showModal({
-      title: COPY.messages.common.cannotListenRecording,
-      content: COPY.messages.common.participantsOnlyAudio,
-      showCancel: false,
-      confirmText: COPY.messages.common.iGotIt,
-    })
-  },
-
-  /** 榜单卡片上这条录音的主人关闭了「允许别人收听」 */
-  onRecordingHidden() {
-    wx.showToast({ title: COPY.messages.common.recordingHidden, icon: 'none' })
-  },
-
   /** 按参与 id 取按词下标对齐的完整逐词明细（按参与 id 缓存；请求失败向上抛） */
   async ensureWordDetails(participationId: string): Promise<WordScoreDetail[] | null> {
     const cached = this.wordDetailCache.get(participationId)
@@ -339,7 +344,7 @@ Page({
    *
    * · 加载中 → 出声后 loading 图标换声波图标 → 播完（onEnded）才收；
    * · 同一词加载 / 播放中重复短按直接忽略；换词旧请求按 token 作废；
-   * · 未参与者仍按既有口径不能听上榜者语音（走 onListenDenied）。
+   * · 未参与者 / 主人关闭收听：与录音按钮同一套判定，统一 toast 原因（不取音）。
    */
   async onWordPlay(e: WechatMiniprogram.CustomEvent<{ index?: number; participationId?: string }>) {
     const index = Number(e.detail?.index)
@@ -347,14 +352,11 @@ Page({
     if (!Number.isFinite(index) || index < 0 || !participationId) return
     const row = this.data.rows.find((r) => r.participationId === participationId)
     if (!row) return
-    if (row.showRecording === false) {
-      this.onRecordingHidden()
-      return
-    }
-    if (!this.data.participated) {
-      this.onListenDenied()
-      return
-    }
+    const access = recordingAccessOf({
+      recordingHidden: row.showRecording === false,
+      canListen: this.data.participated,
+    })
+    if (showRecordingBlockedToast(access)) return
 
     const piece = row.parts?.[index]
     const rawWord = String(piece?.word || '')

@@ -5,6 +5,7 @@ import {
   fetchParticipationAudio,
   fetchParticipationDetail,
   fetchParticipations,
+  fetchSubmissionAudio,
   setParticipationLike,
 } from '../../../lib/api/client'
 import { AUTH_RETRY_HINT, ensureAuthed } from '../../../lib/auth'
@@ -40,6 +41,8 @@ const PAGE_SIZE = 20
 
 type MyCardRow = LeaderboardCardView & {
   articleId: string
+  /** 本人提交 id：我的录音始终走本人通道（不受单条榜单收听开关影响） */
+  submissionId: string
   /** 「你的最佳得分 X，位列第 N」—— 当前卡对应的战绩状态行 */
   myText: string
 }
@@ -76,7 +79,12 @@ function cardOf(r: ParticipationRecord, profile: { nickname: string; avatarSrc: 
 function rowsOf(items: readonly ParticipationRecord[], profile: { nickname: string; avatarSrc: string }): MyCardRow[] {
   return items.map((r) => {
     const card = cardOf(r, profile)
-    return { ...card, articleId: r.articleId, myText: myStandingOf(r).text }
+    return {
+      ...card,
+      articleId: r.articleId,
+      myText: myStandingOf(r).text,
+      submissionId: r.bestSubmissionId ?? '',
+    }
   })
 }
 
@@ -114,6 +122,7 @@ Page({
       visible: false,
       detail: null as WordScoreDetail | null,
       participationId: '',
+      submissionId: '',
       canListen: true,
     },
     /** 长按词块后取该词的完整明细（页面级 spinner，不用 wx.showLoading toast） */
@@ -367,15 +376,6 @@ Page({
     if (msg) wx.showToast({ title: msg, icon: 'none' })
   },
 
-  onListenDenied() {
-    wx.showModal({
-      title: COPY.messages.common.cannotListenRecording,
-      content: COPY.messages.common.participantsOnlyAudio,
-      showCancel: false,
-      confirmText: COPY.messages.common.iGotIt,
-    })
-  },
-
   /** 按参与 id 取按词下标对齐的完整逐词明细（按参与 id 缓存；请求失败向上抛） */
   async ensureWordDetails(participationId: string): Promise<WordScoreDetail[] | null> {
     const cached = this.wordDetailCache.get(participationId)
@@ -426,7 +426,10 @@ Page({
     try {
       const [details, audio] = await Promise.all([
         this.ensureWordDetails(participationId),
-        fetchParticipationAudio(participationId),
+        /** 我的跟读是自己的录音：有提交 id 走本人通道（关闭榜单收听也能听） */
+        row.submissionId
+          ? fetchSubmissionAudio(row.submissionId)
+          : fetchParticipationAudio(participationId),
       ])
       if (!isLive() || generation !== this.listGeneration) return
       if (!details) throw new Error(COPY.messages.common.recordGone)
@@ -507,11 +510,13 @@ Page({
       }
       const detail = details[index]
       if (!detail) return
+      const row = this.data.rows.find((r) => r.participationId === participationId)
       this.setData({
         wordScore: {
           visible: true,
           detail,
           participationId,
+          submissionId: row?.submissionId ?? '',
           canListen: true,
         },
       })

@@ -27,7 +27,7 @@
           <text wx:if="{{scoreDec}}" class="text-xl leading-[56rpx] font-normal">{{scoreDec}}</text>
         </view>
         <!-- ⭐ 时长在左、波形在右（设计稿 2.pages/personal-best/index） -->
-        <user-voice wx:if="{{hasVoice}}" class="flex-none" reverse="{{true}}" submissionId="{{submissionId}}"
+        <user-voice wx:if="{{hasVoice}}" class="flex-none" reverse="{{true}}" src="{{audioSrc}}" submissionId="{{submissionId}}"
                     durationMs="{{durationMs}}" bind:error="onVoiceError" />
       </view>
 

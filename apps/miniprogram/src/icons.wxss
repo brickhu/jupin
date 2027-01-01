@@ -38,6 +38,12 @@
   -webkit-mask-image: var(--ui-icon);
   mask-image: var(--ui-icon);
 }
+/* 录音锁定（主人关闭「允许别人收听这条录音」）（mdi:lock） */
+.ui-icon-lock {
+  --ui-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22%23000%22 d=%22M12 17a2 2 0 0 0 2-2a2 2 0 0 0-2-2a2 2 0 0 0-2 2a2 2 0 0 0 2 2m6-9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2h1V6a5 5 0 0 1 5-5a5 5 0 0 1 5 5v2zm-6-5a3 3 0 0 0-3 3v2h6V6a3 3 0 0 0-3-3%22/%3E%3C/svg%3E");
+  -webkit-mask-image: var(--ui-icon);
+  mask-image: var(--ui-icon);
+}
 /* 句子屏 收藏（未收藏）（local:favarite-outline） */
 .ui-icon-favarite-outline {
   --ui-icon: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2224%22 height=%2224%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22%23000%22 d=%22m17 18l-5-2.18L7 18V5h10m0-2H7a2 2 0 0 0-2 2v16l7-3l7 3V5a2 2 0 0 0-2-2%22/%3E%3C/svg%3E");

@@ -6,8 +6,9 @@
  *
  * ⚠️ 纯展示、不取数、不改状态：内容由页面用 `leaderboard-view.ts` 映射好；
  *    用户 / 点赞 / 播放失败都只向上抛事件，跳页与接口请求归页面。
- * ⚠️ 录音走 `participationId`（公开的参与点听接口）——别改回 `submissionId`：
- *    那条接口只放行本人（别人点了会 403，卡片上就听不到）。
+ * ⚠️ 榜单 / 分享回流的录音走 `participationId`（公开的参与点听接口）；
+ *    「我的跟读」等本人页面才传 `submissionId`（走只放行本人的提交音频接口，
+ *    这样关闭单条榜单收听也能回听自己的录音）。
  */
 import {
   fitSentenceFontRpx,
@@ -47,22 +48,28 @@ Component({
     /** 参与记录地址：录音用 `GET /api/participation/{id}/audio`（公开可听） */
     participationId: { type: String, value: '' },
     /**
+     * 本人提交 id（仅「我的跟读」等本人页面传）：走 `GET /api/challenge/{sid}/audio`，
+     * 不受单条榜单收听开关影响；公开榜单 / 分享回流不传。
+     */
+    submissionId: { type: String, value: '' },
+    /**
      * 带语音分享回流已取得的音频地址（仅回流卡片传）。
-     * 非空且 preferAudioSrc 时直接播放，不再走受榜单开关控制的公开音频接口。
+     * 非空时作为 user-voice 的直接音源优先播放，不再走受榜单开关控制的公开音频接口。
      */
     audioSrc: { type: String, value: '' },
-    preferAudioSrc: { type: Boolean, value: false },
     timeText: { type: String, value: '' },
     likeCount: { type: Number, value: 0 },
     liked: { type: Boolean, value: false },
-    /** 是否展示被采纳的录音；false ⇒ 不渲染录音按钮、不拦截点听 */
+    /** 是否允许在榜单收听这条录音；false ⇒ 录音按钮显示锁图标，点击只 toast 原因 */
     showRecording: { type: Boolean, value: true },
     /**
      * ⭐ 当前看我的人是不是已经参与过这一句（页面传 `participated`）。
-     *    false ⇒ 顶上的录音按钮被一层透明遮罩接住：不播放、不请求音频，
-     *    只抛 `listendenied` 事件（页面弹「仅限参与者可收听上榜者语音」）。
+     *    false ⇒ 录音按钮保持波形图标，点击由 user-voice 统一 toast「需要参与后才能收听」；
+     *    不变锁（锁只表示录音主人关闭了收听）。
      */
     canListen: { type: Boolean, value: true },
+    /** 当前卡允许收听时自动加载并播放（排行榜当前卡 / 分享回流半屏） */
+    autoplay: { type: Boolean, value: false },
   },
 
   data: {
@@ -165,15 +172,6 @@ Component({
 
     onVoiceError(e: WechatMiniprogram.CustomEvent<{ message?: string }>) {
       this.triggerEvent('voiceerror', { message: e.detail?.message || '' })
-    },
-
-    onListenDenied() {
-      this.triggerEvent('listendenied')
-    },
-
-    /** 这条录音的主人关闭了榜单收听 */
-    onRecordingHidden() {
-      this.triggerEvent('recordinghidden')
     },
 
     /** 单击词块 → 页面播这个词的用户录音 + 显示带分数的 toast */

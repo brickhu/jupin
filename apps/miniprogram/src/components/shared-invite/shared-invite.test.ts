@@ -66,7 +66,7 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
     expect(WXML).toContain('wx:if="{{participated}}"')
   })
 
-  it('关闭：收半屏 + 停声，不自动播放；默认随机推荐列表仍照常加载（autoplay=false）', () => {
+  it('关闭：收半屏 + 停声（show=false 同时关掉自动播放）；默认推荐列表仍照常加载（autoplay=false）', () => {
     const close = methodBody('onSharedInviteClose', 'onSharedInviteJoin')
     expect(close).toContain("this.setData({ 'sharedInvite.visible': false })")
     expect(close).toContain('cancelWordSpeak()')
@@ -75,6 +75,7 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
     expect(PAGE).not.toContain('onSharedInvitePlayVoice')
     expect(PAGE).not.toContain('playSharedInviteVoice')
     expect(PAGE).toContain("autoplay: launch.participationId ? 'false' : 'true'")
+    expect(WXML).toContain('autoplay="{{show}}"')
   })
 
   it('关闭后默认列表要能「显示但不播放」：autoPlay=false 的屏不等音频就揭开', () => {
@@ -103,13 +104,13 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
     expect(PAGE_WXML).toContain('bind:close="onSharedInviteClose"')
   })
 
-  it('卡片事件回主页：点赞 / 用户主页 / 词级面板 / 听音限制都接到页面方法', () => {
-    for (const ev of ['like', 'user', 'wordtap', 'voiceerror', 'listendenied']) {
+  it('卡片事件回主页：点赞 / 用户主页 / 词级面板 / 播放失败都接到页面方法；收听限制由 user-voice 统一 toast', () => {
+    for (const ev of ['like', 'user', 'wordtap', 'voiceerror']) {
       expect(WXML).toContain('bind:' + ev + '="onCard')
       expect(PAGE_WXML).toContain('bind:' + ev + '="onSharedInvite')
     }
-    expect(PAGE).toContain('onSharedInviteListenDenied()')
-    expect(PAGE).toContain('title: COPY.messages.common.cannotListenRecording')
+    expect(WXML).not.toContain('bind:listendenied')
+    expect(PAGE).not.toContain('onSharedInviteListenDenied')
     expect(PAGE).toContain('wordScoreDetailsOf(')
     expect(PAGE).toContain('fetchMyParticipationLikes(')
     expect(PAGE).toContain('refreshParticipation(')
@@ -130,8 +131,9 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
   it('带语音分享回流直接播放分享详情下发的音频地址，不套用榜单展示开关', () => {
     expect(PAGE).toContain("audioSrc: audio && rec.audio ? rec.audio.url : ''")
     expect(PAGE).toContain('canListen: participated || (audio && !!rec.audio)')
-    expect(WXML).toContain('audioSrc="{{audioSrc}}" preferAudioSrc="{{true}}"')
-    expect(WXML).not.toContain('showRecording="{{card.showRecording}}"')
+    expect(WXML).toContain('audioSrc="{{audioSrc}}"')
+    expect(WXML).not.toContain('preferAudioSrc')
+    expect(WXML).toContain('showRecording="{{audioSrc ? true : card.showRecording}}"')
     expect(PAGE).toContain('audioSrc: this.data.sharedInvite.audioSrc')
     expect(PAGE_WXML).toContain('audio-src="{{wordScore.audioSrc}}"')
   })

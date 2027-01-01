@@ -60,6 +60,8 @@ Page({
     /** 被采纳录音的时长 / submissionId（user-voice 播放用它） */
     durationMs: 0,
     submissionId: '',
+    /** 接口现成的可播地址：点击直接出声，少一次取址；失效时 user-voice 再按 submissionId 兜底 */
+    audioSrc: '',
     /** 这一句是否有可播录音（没有就不画播放按钮，避免"点了没反应"） */
     hasVoice: false,
     /** 逐词着色的句子 */
@@ -165,6 +167,7 @@ Page({
       scoreCls: scoreClassOf(scoreText),
       durationMs: Number(rec.bestDurationMs) || 0,
       submissionId: rec.bestSubmissionId ?? '',
+      audioSrc: rec.audio?.url ?? '',
       hasVoice: !!rec.audio || Number(rec.bestDurationMs) > 0,
       /** 原样交给 <sentence>：拆标点在组件里统一做（shared splitWordBlock） */
       sentenceParts: wordViews.map((w) => ({ lead: '', word: w.text, trail: '' })),
