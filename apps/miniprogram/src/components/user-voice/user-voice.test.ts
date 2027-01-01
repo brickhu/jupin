@@ -15,7 +15,10 @@ const mocks = vi.hoisted(() => ({
   stopVoice: vi.fn(),
   pauseVoice: vi.fn(),
   resumeVoice: vi.fn(),
+  pauseWebAudio: vi.fn(),
+  webAudioStatus: vi.fn(() => 'idle'),
   stopAudio: vi.fn(),
+  stopCues: vi.fn(),
   pauseAudio: vi.fn(),
   resumeAudio: vi.fn(),
   showToast: vi.fn(),
@@ -35,6 +38,8 @@ vi.mock('../../lib/audio/webaudio', () => ({
   pauseVoice: mocks.pauseVoice,
   resumeVoice: mocks.resumeVoice,
   stopVoice: mocks.stopVoice,
+  pauseWebAudio: mocks.pauseWebAudio,
+  webAudioStatus: mocks.webAudioStatus,
   setVoiceEndedHandler: mocks.setVoiceEndedHandler,
   playVoice: mocks.playVoice,
 }))
@@ -44,6 +49,7 @@ vi.mock('../../lib/audio/play', () => ({
   pauseAudio: mocks.pauseAudio,
   resumeAudio: mocks.resumeAudio,
   stopAudio: mocks.stopAudio,
+  stopCues: mocks.stopCues,
   playbackTime: () => 0,
 }))
 

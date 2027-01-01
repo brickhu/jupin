@@ -55,6 +55,7 @@ describe('词典查看组件', () => {
     expect(WXML).toContain('style="--btn-bg:currentColor"')
     expect(WXML).not.toContain("speaking ? 'accent' : 'primary'")
     expect(TS).toContain('speaking')
+    expect(TS).toContain('stopVoiceAndWordAudio()')
   })
 
   it('词典加载期间在滚动区居中画 spinner', () => {

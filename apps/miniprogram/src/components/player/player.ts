@@ -57,7 +57,8 @@ import { translationBoxMaxRpx } from '../../lib/article-font'
 import { readerLabelOf } from '../../lib/reader-label'
 
 import { navPadTop } from '../../lib/nav'
-import { stopVoice, webAudioAvailable, webAudioStatus } from '../../lib/audio/webaudio'
+import { webAudioAvailable, webAudioStatus } from '../../lib/audio/webaudio'
+import { stopUserVoiceChannel } from '../../lib/audio/user-voice-channel'
 import { standardAudioAudible } from '../../lib/audio/standard-audible'
 import { createMicRecorder, type MicRecorder } from '../../lib/audio/mic-recorder'
 import { isAudioPlaying, playButtonClick, playSound, stopCues } from '../../lib/audio/play'
@@ -2047,7 +2048,7 @@ Component({
      * ⭐ 动作排「查看句子详情」⇒ **先把声音停下来，再报意图**（跳页归控制器 / 页面）。
      *
      * ⚠️ 停声要分两路：`pause()` 停的是标准音那一路；用户录音 / 词典试听走旁路通道
-     *    （见 lib/audio/webaudio 的 `stopVoice`），不一起停的话跳页后它还在响。
+     *    （走 user-voice-channel 统一作废在途请求并停声），不一起停的话跳页后它还在响。
      * ⚠️ 标准音用 `pause()` 而不是 `stop()`：位置留住，从详情页返回后点空白能接着读
      *    （恢复入口只有「点句子空白处」这一条，见 B127 的口径）。
      */
@@ -2055,7 +2056,7 @@ Component({
       const info = this.data.scratch.item
       if (!info || !info.articleId) return
       pause()
-      stopVoice()
+      stopUserVoiceChannel()
       this.emitStateChange({ kind: 'detail', articleId: info.articleId })
     },
 
@@ -2632,8 +2633,9 @@ Component({
     stopAllSound(): void {
       stopPlayer()
       stopAudio()
-      /** ⚠️ 用户录音走 Web Audio 旁路通道，`stopAudio()` 停不到它 */
-      stopVoice()
+      /** ⚠️ 用户录音走 Web Audio 旁路通道：连同在途请求一起作废，再停掉提示音 */
+      stopUserVoiceChannel()
+      stopCues()
     },
 
     /** 当前这一句的契约对象（播放 / 点词 / 录音面板都读它） */

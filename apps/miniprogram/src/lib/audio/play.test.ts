@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('../cloud-file', () => ({ resolveCloudFileUrl: vi.fn() }))
+
 /**
  * ⚠️⚠️ **这一组守的是一个反复出现的真机 bug** ✗：
  *    用户点"开始朗读"时，正在试听的音频**没有被停掉**，
@@ -90,6 +92,23 @@ describe('playAudioUrl 的代次守卫 —— 停掉之后不许再出声', () =
     void playAudioUrl('https://x/a.mp3', '试听')
     stopAudio()
     expect(ctx.stop).toHaveBeenCalled()
+  })
+
+  it('⭐ 云地址换址期间被停掉 ⇒ 地址回来也不能重新起播', async () => {
+    const cloud = await import('../cloud-file')
+    const { playAudioUrl, stopAudio } = await import('./play')
+    let release!: (url: string) => void
+    vi.mocked(cloud.resolveCloudFileUrl).mockReturnValue(
+      new Promise<string>((resolve) => {
+        release = resolve
+      }),
+    )
+    const pending = playAudioUrl('cloud://env/a.mp3', '试听')
+    stopAudio()
+    release('https://x/a.mp3')
+    await pending
+    ctx.fireCanplay()
+    expect(ctx.play).not.toHaveBeenCalled()
   })
 })
 

@@ -25,7 +25,10 @@ vi.mock('../../lib/avatar', () => ({ attachAvatarSrc: mocks.attachAvatarSrc }))
 vi.mock('../../lib/content', () => ({ fetchArticleContent: mocks.fetchArticleContent }))
 vi.mock('../../lib/nav', () => ({ navPadTop: () => 0, notifyNavScroll: vi.fn() }))
 vi.mock('../../lib/participation', () => ({ loadParticipation: mocks.loadParticipation }))
-vi.mock('../../lib/playback', () => ({ playAudioUrl: vi.fn(), stopAudio: vi.fn() }))
+vi.mock('../../lib/playback', () => ({
+  playAudioUrl: vi.fn(),
+  stopVoiceAndWordAudio: vi.fn(),
+}))
 vi.mock('../../lib/audio/user-voice-channel', () => ({ stopUserVoiceChannel: vi.fn() }))
 vi.mock('../../lib/audio/word-segment', () => ({ refinedWordSegmentOf: vi.fn(() => null) }))
 vi.mock('../../lib/route', () => ({

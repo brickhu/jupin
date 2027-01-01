@@ -183,6 +183,8 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(PAGE).toContain('startMs: detail.startMs')
     expect(PAGE).toContain('tone: point?.tone ?? \'\'')
     expect(PAGE).toContain('fetchParticipationAudio(participationId)')
+    expect(PAGE).toContain('stopVoiceAndWordAudio()')
+    expect(SHEET_TS).toContain('stopVoiceAndWordAudio()')
   })
 
   it('⭐ 长按词块仍弹统一的 word-score-sheet：带 index + participationId → 现取完整逐词明细', () => {

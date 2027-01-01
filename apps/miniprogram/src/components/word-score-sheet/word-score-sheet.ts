@@ -2,7 +2,7 @@ import { fetchParticipationAudio, fetchSubmissionAudio } from '../../lib/api/cli
 import { lookupWord } from '../../lib/api/dict'
 import { dictAudioSrcOfEntry, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
-import { playAudioUrl, stopAudio } from '../../lib/playback'
+import { playAudioUrl, stopVoiceAndWordAudio } from '../../lib/playback'
 import { refinedWordSegmentOf } from '../../lib/audio/word-segment'
 import { wordScoreViewOf, type WordScoreDetail } from '../../lib/word-score-detail'
 import { recordingAccessOf, showRecordingBlockedToast } from '../../lib/recording-access'
@@ -73,6 +73,8 @@ Component({
     'show, detail'(show: boolean, detail: WordScoreDetail | null) {
       const p = priv(this)
       p.lookupSeq++
+      /** 面板打开 / 关闭 / 换词都先停背景用户录音与上一轮试听，避免叠音 */
+      stopVoiceAndWordAudio()
       if (!show) return
       const view = wordScoreViewOf(detail)
       this.setData({ view, meaning: view.word ? COPY.messages.common.querying : '' })
@@ -83,6 +85,7 @@ Component({
   lifetimes: {
     detached() {
       priv(this).lookupSeq++
+      stopVoiceAndWordAudio()
     },
   },
 
@@ -127,6 +130,7 @@ Component({
         return
       }
       try {
+        stopVoiceAndWordAudio()
         /**
          * 音源优先级：分享回流已下发地址 → 本人提交（确认页 / 最佳战绩 / 我的跟读）→
          * 榜单公开参与记录（别人的录音）。
@@ -137,8 +141,9 @@ Component({
           src = r.audio?.src ?? ''
         }
         if (!src) throw new Error(COPY.messages.common.recordingGone)
-        stopAudio()
+        stopVoiceAndWordAudio()
         const segment = await refinedWordSegmentOf(src, { startMs: detail.startMs, endMs: detail.endMs })
+        stopVoiceAndWordAudio()
         await playAudioUrl(src, COPY.messages.common.myPronunciation, () => {}, segment)
       } catch (err) {
         wx.showToast({ title: (err as Error).message || COPY.messages.common.cannotPlay, icon: 'none' })
@@ -149,11 +154,12 @@ Component({
     async onPlayStd() {
       const word = String(this.data.view.word || '')
       if (!word) return
-      stopAudio()
+      stopVoiceAndWordAudio()
       try {
         const { entry } = await lookupWord(word)
         const src = await dictAudioSrcOfEntry(word, 1, entry)
         if (src) {
+          stopVoiceAndWordAudio()
           await playAudioUrl(src, COPY.messages.common.standardPronunciation, () => {})
           markDictWordKnown(word)
           return
@@ -163,7 +169,10 @@ Component({
       }
       try {
         const file = await speak(word)
-        if (file) await playAudioUrl(file, COPY.messages.common.standardPronunciation, () => {})
+        if (file) {
+          stopVoiceAndWordAudio()
+          await playAudioUrl(file, COPY.messages.common.standardPronunciation, () => {})
+        }
       } catch (err) {
         wx.showToast({ title: (err as Error).message || COPY.messages.common.cannotPlay, icon: 'none' })
       }

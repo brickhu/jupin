@@ -18,6 +18,8 @@ import { COPY } from '../../copy/zh-CN'
 export interface WordPronounceOptions {
   /** 这次请求现在还该不该出声（默认总是出声） */
   isLive?: () => boolean
+  /** 真正起播前再让其它音频让路（异步查词期间用户可能又播了别的声音） */
+  beforePlay?: () => void
   /** 这个词的声音自然播完（onEnded）时回调 —— 首页用它收起提示条 */
   onEnded?: () => void
 }
@@ -42,6 +44,7 @@ export async function playWordPronunciation(
   if (!isLive()) return false
   try {
     if (src) {
+      options.beforePlay?.()
       await playAudioUrl(src, COPY.messages.common.dictVoice, onEnded)
       markDictWordKnown(clean)
       return true
@@ -54,6 +57,7 @@ export async function playWordPronunciation(
   try {
     const file = await speak(clean)
     if (!isLive() || !file) return false
+    options.beforePlay?.()
     await playAudioUrl(file, COPY.messages.common.pluginVoice, onEnded)
     return true
   } catch {

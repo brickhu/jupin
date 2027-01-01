@@ -33,7 +33,7 @@ import {
   fetchUserProfile,
   setParticipationLike,
 } from '../../lib/api/client'
-import { playAudioUrl, playerState as playbackState, stopAudio } from '../../lib/playback'
+import { playAudioUrl, playerState as playbackState, stopVoiceAndWordAudio } from '../../lib/playback'
 import { stopUserVoiceChannel } from '../../lib/audio/user-voice-channel'
 import { playWordPronunciation } from '../../lib/audio/word-pronounce'
 import { refinedWordSegmentOf } from '../../lib/audio/word-segment'
@@ -565,16 +565,20 @@ Page({
     this.setData({ wordSpeakToast: { visible: true, word, playing: false, score: '', tone: '' } })
 
     const player = this.selectComponent('#player') as unknown as PlayerHandle | null
-    const ps = playbackState()
-    if (ps.status === 'playing' || ps.status === 'buffering') player?.pause?.()
-    else if (ps.status === 'loading') player?.stop?.()
-    /** 停掉上一词 / 其他旁路试听（单例播放器；不传代次之外的任何回调） */
-    stopAudio()
+    /** 取词音前 / 真正起播前都让标准音与其它内容音让路（异步查词期间用户可能恢复了原声） */
+    const pauseStandardForWord = () => {
+      const ps = playbackState()
+      if (ps.status === 'playing' || ps.status === 'buffering') player?.pause?.()
+      else if (ps.status === 'loading') player?.stop?.()
+      stopVoiceAndWordAudio()
+    }
+    pauseStandardForWord()
 
     let ok = false
     try {
       ok = await playWordPronunciation(word, {
         isLive,
+        beforePlay: pauseStandardForWord,
         /** 自然播完（onEnded）才收起提示条；token 对不上（换了词 / 已取消）则不动 */
         onEnded: () => this.finishWordSpeak(token),
       })
@@ -650,10 +654,11 @@ Page({
       }
       if (!src) throw new Error(COPY.messages.common.recordingGone)
 
-      stopAudio()
+      stopVoiceAndWordAudio()
       /** 讯飞词边界太靠内：用整句 PCM 的能量包络向外找真实的头尾（短词至少 200ms） */
       const segment = await refinedWordSegmentOf(src, { startMs: detail.startMs, endMs: detail.endMs })
       if (!isLive()) return
+      stopVoiceAndWordAudio()
       await playAudioUrl(src, COPY.messages.common.myPronunciation, () => this.finishWordSpeak(token), segment)
       if (!isLive()) return
       this.setData({ 'wordSpeakToast.playing': true })
@@ -698,7 +703,7 @@ Page({
     ws.token += 1
     ws.word = ''
     this.hideWordSpeakToast()
-    stopAudio()
+    stopVoiceAndWordAudio()
   },
 
   /** 导航条恢复 100% */

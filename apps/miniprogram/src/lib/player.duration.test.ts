@@ -9,6 +9,7 @@ vi.mock('./audio/play', () => ({
   pauseAudio: () => undefined,
   resumeAudio: () => undefined,
   stopAudio: () => undefined,
+  stopCues: () => undefined,
   playbackTime: () => 1.5,
   currentAudioDuration: () => 3,
   isAudioPlaying: () => true,

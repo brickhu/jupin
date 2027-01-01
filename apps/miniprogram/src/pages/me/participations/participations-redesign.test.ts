@@ -96,6 +96,7 @@ describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
     expect(PAGE).toContain("revealArticleId: ''")
     expect(PAGE).toContain('onSwiperAnimFinish(')
     expect(PAGE).toContain('this.setData({ revealArticleId: articleId })')
+    expect(PAGE).toContain('stopVoiceAndWordAudio()')
   })
 
   it('切换卡片 / 重试会更新当前卡与点赞状态，空态保留原提示', () => {

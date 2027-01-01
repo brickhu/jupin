@@ -60,6 +60,7 @@ describe('词级评分抽屉组件', () => {
     expect(TS).not.toContain("triggerEvent('listendenied')")
     expect(TS).toContain('this.data.audioSrc')
     expect(TS).toContain('if (!src) {')
+    expect(TS).toContain('stopVoiceAndWordAudio()')
   })
 })
 

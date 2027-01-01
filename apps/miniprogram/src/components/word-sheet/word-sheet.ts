@@ -6,7 +6,7 @@ import { addVocabWord, fetchVocabStatus, removeVocabWord } from '../../lib/api/c
 import { AUTH_RETRY_HINT, ensureAuthed, isAuthed } from '../../lib/auth'
 import { dictAudioSrcOfEntry, markDictWordKnown } from '../../lib/audio/dict-audio'
 import { speak } from '../../lib/audio/tts'
-import { playAudioUrl, stopAudio } from '../../lib/playback'
+import { playAudioUrl, stopVoiceAndWordAudio } from '../../lib/playback'
 import {
   displayWordOf,
   highlightWordSegments,
@@ -107,17 +107,19 @@ Component({
     'show, articleId, word, index'(show: boolean) {
       if (!show) {
         priv(this).speakSeq++
-        stopAudio()
+        stopVoiceAndWordAudio()
         this.setData({ speaking: false })
         return
       }
+      /** 词典面板打开即停背景用户录音 / 上一轮词音 */
+      stopVoiceAndWordAudio()
       void this.load()
     },
   },
 
   lifetimes: {
     detached() {
-      stopAudio()
+      stopVoiceAndWordAudio()
     },
   },
 
@@ -218,7 +220,7 @@ Component({
         success: (res) => {
           const p = priv(this)
           p.speakSeq++
-          stopAudio()
+          stopVoiceAndWordAudio()
           const accent = res.tapIndex === 1 ? 'uk' : 'us'
           this.setData({ speaking: false, accent, accentLabel: accent === 'uk' ? COPY.messages.components.wordSheet.success : COPY.messages.common.usVoice })
         },
@@ -242,13 +244,13 @@ Component({
 
       if (this.data.speaking) {
         p.speakSeq++
-        stopAudio()
+        stopVoiceAndWordAudio()
         this.setData({ speaking: false })
         return
       }
 
       const seq = ++p.speakSeq
-      stopAudio()
+      stopVoiceAndWordAudio()
       this.setData({ speaking: true })
       const done = () => {
         if (p.speakSeq === seq) this.setData({ speaking: false })
@@ -264,6 +266,7 @@ Component({
       if (p.speakSeq !== seq) return
       try {
         if (src) {
+          stopVoiceAndWordAudio()
           await playAudioUrl(src, COPY.messages.common.dictVoice, done)
           markDictWordKnown(word)
           return
@@ -274,8 +277,10 @@ Component({
       if (p.speakSeq !== seq) return
       const file = await speak(word)
       if (p.speakSeq !== seq) return
-      if (file) await playAudioUrl(file, COPY.messages.common.pluginVoice, done).catch(done)
-      else done()
+      if (file) {
+        stopVoiceAndWordAudio()
+        await playAudioUrl(file, COPY.messages.common.pluginVoice, done).catch(done)
+      } else done()
     },
 
     /**
@@ -320,7 +325,7 @@ Component({
 
     onClose() {
       priv(this).speakSeq++
-      stopAudio()
+      stopVoiceAndWordAudio()
       this.setData({ speaking: false })
       this.triggerEvent('close')
     },

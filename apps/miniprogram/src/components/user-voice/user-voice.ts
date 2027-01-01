@@ -3,8 +3,9 @@ import { formatDuration } from '@jushuo/shared'
 import { fetchParticipationAudio, fetchSubmissionAudio } from '../../lib/api/client'
 /**
  * ⚠️ **用户录音改走 Web Audio 的"旁路通道"**（用户 2026-12-07）。
- *    它与标准音共用同一个音频时钟与解码缓存，但 source / gain / 位置各自独立 ——
- *    不会再出现"停标准音把录音也停了"或"两路声音同时响"。
+ *    它与标准音共用同一个音频时钟与解码缓存，但 source / gain / 位置各自独立；
+ *    开始播放用户录音前（claimUserVoice）先停掉标准音 / 词音 / 提示音，词音与词级面板起播前
+ *    也统一停掉用户录音通道（含在途请求），保证任意时刻只有一路内容音频出声。
  *    低版本没有 Web Audio 时回退到原来的 InnerAudioContext 实现。
  */
 import { playAudioUrl, pauseAudio, resumeAudio, playbackTime } from '../../lib/audio/play'

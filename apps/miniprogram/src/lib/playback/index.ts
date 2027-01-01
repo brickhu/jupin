@@ -65,6 +65,9 @@ export {
 } from '../audio/play'
 export type { PlaySegment } from '../audio/play'
 
+/** 内容音频互斥：停用户录音（含在途请求）、词/词典音、提示音。 */
+export { stopVoiceAndWordAudio } from '../audio/exclusive'
+
 /**
  * ⭐ **初始化**：绑定中断守卫。`app.onLaunch` 调一次（幂等）。
  * ⚠️ 放在这里而不是"第一次播放时偷偷绑"：后台事件从启动起就该生效。

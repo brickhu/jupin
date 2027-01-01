@@ -1,6 +1,7 @@
 import { decodeFrameToSamples } from './frame-decode'
 import { playBeep, playDing, stopAudio, stopCues } from './play'
 import { createSpeechSession, type SpeechSession } from './speech-session'
+import { stopUserVoiceChannel } from './user-voice-channel'
 import {
   VAD_STATE_ZERO,
   advancePeakRms,
@@ -169,6 +170,7 @@ export function createMicRecorder(opts: MicRecorderOptions): MicRecorder {
     /** ⚠️ 顺序：全停 → "嘟" → 开麦；并行的只有"嘟"的播放（不阻塞开麦） */
     stopAudio()
     stopCues()
+    stopUserVoiceChannel()
     if (opts.beep !== false) {
       void playBeep().catch(() => {
         /* 提示音失败不影响录音 */

@@ -266,9 +266,13 @@ export function playAudioUrl(
    * ⭐⭐ **云存储 fileID 必须先换址**：`InnerAudioContext.src` 只认 http(s)，
    *    直接把 `cloud://…` 塞进去会**静默不播**（canplay 不来、也不报错）。
    *    ⚠️ 换址是异步的 ⇒ 先把这条链路走完，再进正常播放流程。
+   *    ⚠️ 换址期间也可能被 stopAudio() / 新的播放停掉：这里先占一代，
+   *       回来时对不上就直接放弃，不能重新进 playAudioUrl 又起播。
    */
   if (/^cloud:\/\//.test(src)) {
+    const myGen = ++generation
     return resolveCloudFileUrl(src).then((url) => {
+      if (myGen !== generation) return
       if (!url) throw new Error(COPY.messages.common.audioUrlFailed)
       return playAudioUrl(url, what, onEnded, segment)
     })
@@ -330,6 +334,8 @@ export function playAudioUrl(
     const start = () => {
       if (startRequested || myGen !== generation) return
       startRequested = true
+      /** 内容音频要出声前先停掉提示音 / 出分音效，避免两个声音叠在一起 */
+      stopCues()
       /** 统一走 startWhenBuffered：本地文件立即播、远端流等缓冲完 */
       startWhenBuffered(a, () => myGen === generation, /^https?:/i.test(src))
     }

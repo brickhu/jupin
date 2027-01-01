@@ -12,7 +12,7 @@ import { attachAvatarSrc } from '../../lib/avatar'
 import { fetchArticleContent } from '../../lib/content'
 import { navPadTop, notifyNavScroll } from '../../lib/nav'
 import { loadParticipation } from '../../lib/participation'
-import { playAudioUrl, stopAudio } from '../../lib/playback'
+import { playAudioUrl, stopVoiceAndWordAudio } from '../../lib/playback'
 import { stopUserVoiceChannel } from '../../lib/audio/user-voice-channel'
 import { refinedWordSegmentOf } from '../../lib/audio/word-segment'
 import { ROUTES, backToHome, go } from '../../lib/route'
@@ -427,13 +427,6 @@ Page({
     if (!Number.isFinite(index) || index < 0 || !participationId) return
     const row = this.data.rows.find((r) => r.participationId === participationId)
     if (!row) return
-    const canListen = await ensureCanListen()
-    if (!canListen) return
-    const access = recordingAccessOf({
-      recordingHidden: row.showRecording === false,
-    })
-    if (showRecordingBlockedToast(access)) return
-
     const piece = row.parts?.[index]
     const rawWord = String(piece?.word || '')
     const word = rawWord.replace(/^[^A-Za-z0-9'-]+|[^A-Za-z0-9'-]+$/g, '') || rawWord
@@ -444,8 +437,14 @@ Page({
     /** ⭐ 同一个词还在加载 / 播放：重复单击是手抖，直接忽略（不重发请求、不重播） */
     if (s.key === key) return
 
-    /** 换词 / 上一轮结束：收掉上一轮提示与声音，开新的一代 */
+    /** 点词当下立刻停用户录音；权限弹窗 / 异步取音期间也不能继续叠着播 */
     this.cancelWordSpeak()
+    const canListen = await ensureCanListen()
+    if (!canListen) return
+    const access = recordingAccessOf({
+      recordingHidden: row.showRecording === false,
+    })
+    if (showRecordingBlockedToast(access)) return
     const token = ++s.token
     s.key = key
     const isLive = () => s.token === token && s.key === key
@@ -475,10 +474,12 @@ Page({
       const src = audio.audio?.src
       if (!src) throw new Error(COPY.messages.common.recordingGone)
 
-      stopAudio()
+      stopVoiceAndWordAudio()
       /** 与首页 / 词级面板同一套客户端波形修正（讯飞词边界外扩 + 最短可听时长） */
       const segment = await refinedWordSegmentOf(src, { startMs: detail.startMs, endMs: detail.endMs })
       if (!isLive()) return
+      /** 分段是异步的：真正起播前再停一次，防期间用户又点播了用户录音 */
+      stopVoiceAndWordAudio()
       await playAudioUrl(src, COPY.messages.common.myPronunciation, () => this.finishWordSpeak(token), segment)
       if (!isLive()) return
       this.setData({ 'wordSpeakToast.playing': true })
@@ -523,7 +524,7 @@ Page({
     s.token += 1
     s.key = ''
     this.hideWordSpeakToast()
-    stopAudio()
+    stopVoiceAndWordAudio()
   },
 
   /**

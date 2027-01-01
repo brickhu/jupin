@@ -34,7 +34,9 @@ import {
   playAudioUrl,
   resumeAudio,
   stopAudio,
+  stopCues,
 } from './audio/play'
+import { stopUserVoiceChannel } from './audio/user-voice-channel'
 /**
  * ⭐⭐ **标准音改用 Web Audio 内核**（用户 2026-12-07）。
  * InnerAudioContext 的位置/事件在真机上不可靠；Web Audio 用**音频硬件时钟**当位置来源，
@@ -333,6 +335,9 @@ function startTicker(): void {
  */
 export async function playTrack(t: Track, opts: { positionMs?: number } = {}): Promise<void> {
   stopTicker()
+  /** 标准音开始前先停用户录音（含在途请求）与提示音 */
+  stopUserVoiceChannel()
+  stopCues()
   if (webAudioAvailable()) stopWebAudio()
   else stopAudio()
   track = t
@@ -466,6 +471,9 @@ export function hasTrack(): boolean {
 /** ⭐ **唯一恢复入口**：用户点句子空白处。 */
 export function resumeByUser(): void {
   if (state.status !== 'paused') return
+  /** 恢复原声前也先停用户录音与提示音，避免同一时刻两路内容音重叠 */
+  stopUserVoiceChannel()
+  stopCues()
   if (webAudioAvailable()) void resumeWebAudio()
   else resumeAudio()
   /**

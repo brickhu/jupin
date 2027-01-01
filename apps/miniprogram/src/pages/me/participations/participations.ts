@@ -11,7 +11,7 @@ import {
 import { AUTH_RETRY_HINT, ensureAuthed } from '../../../lib/auth'
 import { resolveAvatarSrc } from '../../../lib/avatar'
 import { navPadTop } from '../../../lib/nav'
-import { playAudioUrl, stopAudio } from '../../../lib/playback'
+import { playAudioUrl, stopVoiceAndWordAudio } from '../../../lib/playback'
 import { stopUserVoiceChannel } from '../../../lib/audio/user-voice-channel'
 import { refinedWordSegmentOf } from '../../../lib/audio/word-segment'
 import { ROUTES, backToHome, go } from '../../../lib/route'
@@ -470,9 +470,11 @@ Page({
       const src = audio.audio?.src
       if (!src) throw new Error(COPY.messages.common.recordingGone)
 
-      stopAudio()
+      stopVoiceAndWordAudio()
       const segment = await refinedWordSegmentOf(src, { startMs: detail.startMs, endMs: detail.endMs })
       if (!isLive()) return
+      /** 分段是异步的：真正起播前再停一次，防期间用户又点播了用户录音 */
+      stopVoiceAndWordAudio()
       await playAudioUrl(src, COPY.messages.common.myPronunciation, () => this.finishWordSpeak(token), segment)
       if (!isLive()) return
       this.setData({ 'wordSpeakToast.playing': true })
@@ -514,7 +516,7 @@ Page({
     s.token += 1
     s.key = ''
     this.hideWordSpeakToast()
-    stopAudio()
+    stopVoiceAndWordAudio()
   },
 
   /** 长按词块 → 打开统一的词级评分明细面板（word-score-sheet） */

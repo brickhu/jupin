@@ -7,11 +7,18 @@
  *   · 同一时刻只有**最后一次请求**能出声；
  *   · 旧卡的 `stop()` 不能把新卡已经接管的播放停掉；
  *   · 切卡 / 关半屏 / 离页时可以在页面层立即作废所有在途取音并停声。
+ *   · 领取通道开始播用户录音前先停掉标准音 / 词音 / 提示音，内容音频全站互斥。
  *
  * 所以把 owner / token 放在这里，组件只领 token、页面只调 `stopUserVoiceChannel()`。
  */
-import { stopAudio } from './play'
-import { setVoiceEndedHandler, stopVoice, webAudioAvailable } from './webaudio'
+import { stopAudio, stopCues } from './play'
+import {
+  pauseWebAudio,
+  setVoiceEndedHandler,
+  stopVoice,
+  webAudioAvailable,
+  webAudioStatus,
+} from './webaudio'
 
 let owner = 0
 let token = 0
@@ -28,6 +35,10 @@ function stopChannelAudio(): void {
 /** 领取通道（同时立即停掉上一段），返回本次播放 token */
 export function claimUserVoice(ownerId: number): number {
   stopChannelAudio()
+  /** 开始用户录音前先停掉其它内容音频；标准音若正在播则暂停保留位置，不直接 stop 成 idle */
+  stopAudio()
+  stopCues()
+  if (webAudioStatus() === 'playing') pauseWebAudio()
   owner = ownerId
   return ++token
 }
