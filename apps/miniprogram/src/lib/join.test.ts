@@ -150,21 +150,30 @@ describe('joinSuccessReturnMode —— 加入成功后的去向', () => {
     ).toBe('back')
   })
 
-  it('上一页不是首页（或没有上一页）→ 重建首页，不返回到只读页 / 空栈', () => {
-    expect(join.joinSuccessReturnMode([{ route: 'pages/join/join' }])).toBe('home')
+  it('⭐ 上一页是二级页（句子详情 / 个人主页）→ 返回来源页，不重建首页', () => {
+    expect(
+      join.joinSuccessReturnMode([
+        { route: 'pages/sentence/index' },
+        { route: 'pages/join/join' },
+      ]),
+    ).toBe('back')
     expect(
       join.joinSuccessReturnMode([
         { route: 'pages/profile/profile' },
         { route: 'pages/join/join' },
       ]),
-    ).toBe('home')
+    ).toBe('back')
     expect(
       join.joinSuccessReturnMode([
         { route: 'pages/index/index' },
         { route: 'pages/sentence/index' },
         { route: 'pages/join/join' },
       ]),
-    ).toBe('home')
+    ).toBe('back')
+  })
+
+  it('没有上一页 → 回首页兜底，不返回到空栈', () => {
+    expect(join.joinSuccessReturnMode([{ route: 'pages/join/join' }])).toBe('home')
   })
 })
 

@@ -8,19 +8,16 @@ export const PROFILE_PAGE = ROUTES.profileEdit.url
 export const HOME_PAGE = HOME_URL
 
 /**
- * ⭐ 加入成功后的去向：上一页是首页 ⇒ `back` 返回原首页；否则 `home` 重建首页。
+ * ⭐ 加入成功后的去向：页面栈有上一页 ⇒ `back` 返回来源页；没有上一页才 `home` 兜底。
  *
- * ⚠️ 不能一律 reLaunch：未加入用户录完音点 ✓ 被拦去加入页时，首页仍在页面栈里，
- *    且未提交的录音只在首页控制器内存 + 本地缓存里。reLaunch 会卸载首页并触发
- *    `player-controller.onUnload()` 清掉录音，用户回来只能重录。
- *    只有上一页明确是首页才 navigateBack —— 其它入口（个人主页等）仍按原口径回首页，
- *    避免返回到一个不能继续操作的只读页。
+ * ⚠️ 不能非首页就 reLaunch：从首页录完音被拦去加入页要保留未提交录音与现场；
+ *    从句子详情 / 个人主页 / 排行榜等二级页加入的，也要回到刚才那一页继续操作。
+ *    reLaunch 会卸载整个页面栈，只有在没有上一页（或 navigateBack 失败）时才用。
  */
 export function joinSuccessReturnMode(
   pages: ReadonlyArray<{ route?: string }>,
 ): 'back' | 'home' {
-  const previous = pages.length >= 2 ? pages[pages.length - 2] : undefined
-  return previous?.route === 'pages/index/index' ? 'back' : 'home'
+  return pages.length >= 2 ? 'back' : 'home'
 }
 
 /**

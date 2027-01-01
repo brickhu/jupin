@@ -7,7 +7,7 @@ const TS = readFileSync(DIR + 'join.ts', 'utf8')
 const WXML = readFileSync(DIR + 'join.wxml', 'utf8')
 
 describe('加入页的提交结果', () => {
-  it('失败统一 toast「加入失败」；成功优先返回原首页，不能无条件 reLaunch 抹掉首页现场', () => {
+  it('失败统一 toast「加入失败」；成功优先返回来源页面，不能无条件 reLaunch 抹掉现场', () => {
     expect(TS).toContain("wx.showToast({ title: COPY.messages.pages.join.onFailedTitle, icon: 'none' })")
     expect(TS).toContain("wx.showToast({ title: COPY.messages.pages.join.failTitle, icon: 'none' })")
     expect(TS).toContain(
