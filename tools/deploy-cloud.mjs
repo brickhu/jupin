@@ -597,7 +597,7 @@ for (const k of WX_KEYS) {
  */
 // ⚠️ 打卡提醒总开关（默认开）：要临时关掉某一边（dev / prod 共用 AppID + openid）
 //    就在对应 .env.<env> 里写 CHECKIN_REMINDER_ENABLED=false 再部署。
-for (const k of ['CRON_SECRET', 'CHECKIN_REMINDER_ENABLED']) {
+for (const k of ['CRON_SECRET', 'CHECKIN_REMINDER_ENABLED', 'WX_SEARCH_PUSH_MODE']) {
   if (process.env[k]) params[k] = process.env[k]
 }
 

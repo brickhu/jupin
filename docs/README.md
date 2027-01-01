@@ -84,6 +84,7 @@
 | 文件 | 内容 | 角色 |
 |---|---|---|
 | [deploy.md](ops/deploy.md) | **部署与云托管**：发布通道 / 真机前置 / 平台坑 / 计费 / 迁移 / 三环境 / Secrets | AGENTS.md「部署」一节的展开；业务口径仍看 prd / 代码 |
+| [wx-search.md](ops/wx-search.md) | **微信搜一搜内容接入**：准入前置 / 测试与正式数据推送 / 自动增量 / 错误码 | 官方 `search.submitPages` 的运维 runbook；口径见 [prd §7.11c](../prd.md) |
 
 ### archive/ —— 已归档（历史，不参与文档检查）
 

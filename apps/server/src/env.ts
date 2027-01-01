@@ -197,6 +197,11 @@ const schema = z.object({
   WX_APPID: z.string().optional(),
   WX_SECRET: z.string().optional(),
   /**
+   * 微信搜一搜「内容接入」推送模式：off = 不自动推；test = 只推审核数据；
+   * live = 推正式数据（必须先通过内容接入审核）。手动批量同步不受它影响。
+   */
+  WX_SEARCH_PUSH_MODE: z.enum(['off', 'test', 'live']).default('off'),
+  /**
    * 对象存储桶与地域（读音频要用）。
    * ⭐ 由 pnpm deploy:dev / deploy:prod 从云托管 API 自动读出并注入，
    *    不用去控制台抄 —— 见 tools/deploy-cloud.mjs。
@@ -361,6 +366,7 @@ const FALLBACK: Env = {
   TOKEN_SECRET: 'invalid-config-placeholder',
   ENGINE: 'mock',
   STORAGE: 'local',
+  WX_SEARCH_PUSH_MODE: 'off',
   DELETE_AUDIO_AFTER_SCORE: true,
   MIGRATIONS_DIR: 'drizzle',
   AUTO_MIGRATE: false,

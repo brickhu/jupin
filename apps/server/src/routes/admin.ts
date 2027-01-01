@@ -42,6 +42,12 @@ import {
   normalizePlaylistWeightDate,
   upsertPlaylistWeight,
 } from '../services/playlist-weights'
+import {
+  pushWxSearchArticle,
+  syncWxSearchArticles,
+  wxSearchArticleOf,
+  wxSearchAutoMode,
+} from '../services/wx-search'
 
 /**
  * ⭐⭐ **内容管理接口**（只有 `tools/admin` 用）—— 2026-09 用户定的分工：
@@ -369,6 +375,21 @@ adminRoutes.openapi(adminWriteRoute, async (c) => {
     console.log(
       `[admin] 写入句子 id=${id}（${created ? '新建' : '更新'}）` + (audioKey ? ' · 已挂标准音' : ''),
     )
+    /**
+     * ⚠️ 搜一搜内容接入：只在环境开启 WX_SEARCH_PUSH_MODE 时自动同步；失败仅记日志，
+     *    不能让内容发布失败。草稿（从未上线的新句）不推。
+     */
+    const wxSearchMode = wxSearchAutoMode()
+    if (wxSearchMode) {
+      const row = await wxSearchArticleOf(id)
+      if (row && (row.isActive || existing?.isActive === true)) {
+        try {
+          await pushWxSearchArticle(row, wxSearchMode, row.isActive ? 1 : 3)
+        } catch (err) {
+          console.warn(`[admin] 搜一搜同步失败 id=${id}：` + (err as Error).message)
+        }
+      }
+    }
     return c.json({ ok: true, data: { id, created } }, 200)
   } catch (err) {
     if (err instanceof ArticleTextImmutableError || err instanceof ArticleLangImmutableError) {
@@ -410,7 +431,7 @@ adminRoutes.openapi(adminDeleteRoute, async (c) => {
   if (!/^[A-Za-z0-9_-]{4,64}$/.test(id)) {
     return c.json({ ok: false, error: 'id 形状不对（4–64 位字母数字下划线连字符）' }, 400)
   }
-  const [row] = await db.select({ id: articles.id }).from(articles).where(eq(articles.id, id)).limit(1)
+  const row = await wxSearchArticleOf(id)
   if (!row) return c.json({ ok: false, error: '句子不存在' }, 404)
 
   const { deleted, refs } = await deleteArticle(id)
@@ -429,7 +450,113 @@ adminRoutes.openapi(adminDeleteRoute, async (c) => {
     )
   }
   console.log(`[admin] 删除句子 id=${id}（无任何用户数据）`)
+  const wxSearchMode = wxSearchAutoMode()
+  if (wxSearchMode) {
+    try {
+      await pushWxSearchArticle(row, wxSearchMode, 3)
+    } catch (err) {
+      console.warn(`[admin] 搜一搜删除同步失败 id=${id}：` + (err as Error).message)
+    }
+  }
   return c.json({ ok: true, data: { id, refs } }, 200)
+})
+
+/**
+ * ⭐ 批量把已上线金句同步到微信搜一搜「内容接入」（PRD §7.11c）。
+ *
+ * 默认只读报告（apply=false，不调微信）；显式 apply=true 才推。
+ * 环境变量 WX_SEARCH_PUSH_MODE 只控制管理端写入时的**自动增量**，与本接口无关。
+ * ⚠️ 需先获得微信内容接入资格；未获资格时接口回 502 + 可读说明（108003）。
+ */
+const adminWxSearchSyncRoute = createRoute({
+  method: 'post',
+  path: '/wx-search/sync',
+  tags: ['内容管理'],
+  summary: '把已上线公开句页同步到微信搜一搜内容接入（默认 dry-run）',
+  security: [{ adminToken: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z
+            .object({
+              mode: z.enum(['test', 'live']).optional(),
+              apply: z.boolean().optional(),
+              ids: z.array(z.string().min(1)).min(1).max(1000).optional(),
+              limit: z.number().int().min(1).max(1000).optional(),
+            })
+            .optional(),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      content: {
+        'application/json': {
+          schema: z.object({
+            ok: z.literal(true),
+            data: z.object({
+              mode: z.enum(['test', 'live']),
+              dataset: z.enum(['wxsearch_testcpdata', 'wxsearch_cpdata']),
+              total: z.number().int(),
+              applied: z.boolean(),
+              pushed: z.number().int(),
+              batches: z.number().int(),
+              batchSize: z.number().int(),
+            }),
+          }),
+        },
+      },
+      description: '成功（apply=false 时不调用微信）',
+    },
+    400: errorResponse('参数不合法'),
+    502: errorResponse('微信搜一搜接口失败（如 108003 未获内容接入资格 / 审核未通过）'),
+  },
+})
+
+adminRoutes.openapi(adminWxSearchSyncRoute, async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as {
+    mode?: unknown
+    apply?: unknown
+    ids?: unknown
+    limit?: unknown
+  } | null
+  if (body === null || typeof body !== 'object') {
+    return c.json({ ok: false as const, error: '请求体必须是 JSON 对象' }, 400)
+  }
+  if (body.mode !== undefined && body.mode !== 'test' && body.mode !== 'live') {
+    return c.json({ ok: false as const, error: 'mode 只能是 test 或 live' }, 400)
+  }
+  if (body.apply !== undefined && typeof body.apply !== 'boolean') {
+    return c.json({ ok: false as const, error: 'apply 必须是布尔值' }, 400)
+  }
+  if (
+    body.ids !== undefined &&
+    (!Array.isArray(body.ids) ||
+      body.ids.length === 0 ||
+      body.ids.length > 1000 ||
+      body.ids.some((v) => typeof v !== 'string' || v.trim() === ''))
+  ) {
+    return c.json({ ok: false as const, error: 'ids 必须是 1–1000 个非空字符串' }, 400)
+  }
+  if (
+    body.limit !== undefined &&
+    (!Number.isInteger(body.limit) || (body.limit as number) < 1 || (body.limit as number) > 1000)
+  ) {
+    return c.json({ ok: false as const, error: 'limit 必须是 1–1000 的整数' }, 400)
+  }
+  try {
+    const result = await syncWxSearchArticles({
+      mode: body.mode === 'live' ? 'live' : 'test',
+      apply: body.apply === true,
+      ...(body.ids !== undefined ? { ids: (body.ids as string[]).map((v) => v.trim()) } : {}),
+      ...(body.limit !== undefined ? { limit: body.limit as number } : {}),
+    })
+    return c.json({ ok: true as const, data: result }, 200)
+  } catch (err) {
+    return c.json({ ok: false as const, error: (err as Error).message }, 502)
+  }
 })
 
 /**

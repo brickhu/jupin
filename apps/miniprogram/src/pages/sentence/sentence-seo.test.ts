@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import type { ArticleCard } from '@jushuo/shared'
+import { wxSearchTitleOf, type ArticleCard } from '@jushuo/shared'
 
 import { COPY } from '../../copy/zh-CN'
 import {
@@ -39,6 +39,17 @@ describe('公开句页标题（微信搜一搜）', () => {
     expect(sentenceDocumentTitle('Hello', '')).toBe('英文跟读｜Hello')
     expect(sentenceDocumentTitle('', '你好')).toBe('英文跟读｜你好')
     expect(sentenceDocumentTitle('  ', '')).toBe(COPY.messages.pages.sentenceIndex.documentTitleFallback)
+  })
+
+  it('公开页标题与微信搜一搜推送载荷的标题保持同一格式', () => {
+    for (const [text, translation] of [
+      ['Hello, world.', '你好，世界。'],
+      ['Hello', ''],
+      ['', '你好'],
+      ['  ', ''],
+    ] as [string, string][]) {
+      expect(sentenceDocumentTitle(text, translation)).toBe(wxSearchTitleOf(text, translation))
+    }
   })
 
   it('页面只读导航与分享标题同源：分享标题 != 旧的挑战宣言', () => {

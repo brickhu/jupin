@@ -41,6 +41,7 @@
     "db:audit": "tsx apps/server/scripts/audit-data.ts",
     "db:archive-legacy": "tsx apps/server/scripts/archive-legacy-data.ts",
     "db:energy": "tsx apps/server/scripts/check-energy.ts",
+    "wx:search:push": "node tools/push-wx-search.mjs",
     "admin": "pnpm --filter @jushuo/admin start",
     "jupin": "tsx tools/pipeline/src/jupin-cli.ts",
     "seed:cloud": "node tools/seed-cloud.mjs",
