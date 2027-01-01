@@ -67,20 +67,20 @@ describe('通知行视图', () => {
     expect(row.homeArticleId).toBe('abc123')
   })
 
-  it('被反超：服务端已填好名次文案 + 原文 → 该句详情', () => {
+  it('被反超：服务端已填好名次文案 + 原文 → 回首页锁定该句', () => {
     const row = notificationRowOf(
       itemOf({
         kind: 'overtake',
         actionText: ' 超越了你的朗读，你目前位列第3名',
-        link: { type: 'article', articleId: 'abc123' },
+        link: { type: 'home', articleId: 'abc123' },
         participationId: null,
       }),
     )
     expect(row.actorName).toBe('小A')
     expect(row.actionText).toBe(' 超越了你的朗读，你目前位列第3名')
     expect(row.quoteText).toBe('The world is like a mirror.')
-    expect(row.url).toBe('/pages/sentence/index?articleId=abc123')
-    expect(row.homeArticleId).toBe('')
+    expect(row.url).toBe('/pages/index/index?articleId=abc123')
+    expect(row.homeArticleId).toBe('abc123')
     expect(row.read).toBe(false)
   })
 

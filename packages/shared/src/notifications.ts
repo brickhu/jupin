@@ -51,7 +51,7 @@ export interface NotificationTypeDefinition {
  *   · like   别人赞了你的参与 → 句子排行榜；展示原文；按参与记录去重
  *   · follow 别人关注了你     → 对方主页；不展示原文；按 actor 去重
  *   · read   关注的人读完新句 → 首页并锁定到该句；展示原文；按句子去重
- *   · overtake 确认成绩顶掉某名次 → 该句详情；展示原文；按导致反超的提交去重；文案带名次快照
+ *   · overtake 确认成绩顶掉某名次 → 首页并锁定到该句；展示原文；按导致反超的提交去重；文案带名次快照
  *   · energy 看广告补发到账   → 能量页；系统通知（无头像 / 昵称）；按 requestId 去重
  */
 export const NOTIFICATION_TYPES = [
@@ -85,7 +85,7 @@ export const NOTIFICATION_TYPES = [
   {
     kind: 'overtake',
     actionText: ' 超越了你的朗读，你目前位列第{rank}名',
-    target: 'article',
+    target: 'home',
     quote: true,
     dedupe: 'custom',
     enabled: true,

@@ -391,7 +391,7 @@ describe.skipIf(!RUN)('confirmSubmission · 真实数据库事务回归', () => 
     expect(list.items[0]).toMatchObject({
       kind: 'overtake',
       actionText: ' 超越了你的朗读，你目前位列第3名',
-      link: { type: 'article', articleId: article.id },
+      link: { type: 'home', articleId: article.id },
       articleId: article.id,
       articleText: article.text,
       system: false,

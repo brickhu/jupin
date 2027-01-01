@@ -31,7 +31,7 @@ describe('通知类型目录', () => {
     }
   })
 
-  it('具体配置：被赞去排行榜（按参与）、关注去主页（不展示原文）、朗读动态回首页锁定（按句子）、反超去句子详情、能量补发去能量页（系统通知）', () => {
+  it('具体配置：被赞去排行榜（按参与）、关注去主页（不展示原文）、朗读动态 / 反超回首页锁定（按句子）、能量补发去能量页（系统通知）', () => {
     expect(notificationTypeOf('like')).toMatchObject({
       actionText: ' 赞了你的朗读',
       target: 'leaderboard',
@@ -52,7 +52,7 @@ describe('通知类型目录', () => {
     })
     expect(notificationTypeOf('overtake')).toMatchObject({
       actionText: ' 超越了你的朗读，你目前位列第{rank}名',
-      target: 'article',
+      target: 'home',
       quote: true,
       dedupe: 'custom',
       enabled: true,
