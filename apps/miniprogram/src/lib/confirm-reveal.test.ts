@@ -41,8 +41,10 @@ describe('confirmRevealTimeline —— confirm 入场时间轴', () => {
     const uno = read('../../uno.config.mjs')
     const panel = read('../components/score-panel/score-panel.ts')
     const panelWxml = read('../components/score-panel/score-panel.wxml')
-    expect(sentenceItem).toContain(`animation-delay:{{index * ${WORD_STAGGER_MS}}}ms`)
-    expect(uno).toContain(`word-fill ${WORD_FILL_MS}ms ease-out both`)
+    expect(sentenceItem).toContain(`transition-delay:0ms,{{reveal ? index * ${WORD_STAGGER_MS} : 0}}ms`)
+    expect(sentenceItem).toContain(`transition-duration:260ms,${WORD_FILL_MS}ms`)
+    expect(sentenceItem).not.toContain('animation-delay')
+    expect(uno).not.toContain('word-fill')
     // 分值条：挂载后 60ms 写 width 的定时 + 120ms delay = 180ms；总分：90ms 定时 + 90ms delay = 180ms
     expect(panel).toContain('const BAR_LEAD_MS = 120')
     expect(panelWxml).toContain('delay="{{item.delay + revealDelay}}"')

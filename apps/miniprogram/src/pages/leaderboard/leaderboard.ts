@@ -68,6 +68,8 @@ Page({
     layoutReady: false,
     /** 本轮数据传给卡片的布局令牌；只认带同一令牌的 layoutready */
     layoutKey: 0,
+    /** 当前显示逐词底色的卡片 index；-1 = 全部先透明，等首屏 / 切卡动画结束后再打开 */
+    revealIndex: -1,
 
     /** 已加载的参与卡（按名次） */
     rows: [] as LeaderboardCardView[],
@@ -163,7 +165,11 @@ Page({
     this.clearLayoutTimer()
     if (this.data.error) return
     if (this.data.loading || !this.data.layoutReady) {
-      this.setData({ loading: false, layoutReady: true })
+      this.setData({ loading: false, layoutReady: true }, () => {
+        if (generation !== this.listGeneration) return
+        if (this.data.rows.length === 0) return
+        this.setData({ revealIndex: this.data.current })
+      })
     }
   },
 
@@ -183,11 +189,16 @@ Page({
     this.clearLayoutTimer()
     const articleId = this.articleId
     if (!articleId) {
-      this.setData({ loading: false, error: COPY.messages.common.noArticleSpecified, layoutReady: false })
+      this.setData({
+        loading: false,
+        error: COPY.messages.common.noArticleSpecified,
+        layoutReady: false,
+        revealIndex: -1,
+      })
       return
     }
     const generation = ++this.listGeneration
-    this.setData({ loading: true, error: '', layoutReady: false })
+    this.setData({ loading: true, error: '', layoutReady: false, revealIndex: -1 })
 
     try {
       const pageTask = fetchArticleParticipations(articleId, { sort: 'score', limit: PAGE_SIZE, offset: 0 })
@@ -231,6 +242,7 @@ Page({
         loading: !empty,
         layoutReady: empty,
         layoutKey: generation,
+        revealIndex: -1,
         rows,
         total: page.total,
         current: 0,
@@ -309,6 +321,15 @@ Page({
     this.applyCurrentCard(current)
     /** 滑到离已加载末尾 3 张以内就去取下一批 —— 用户感觉不到「页」的存在 */
     if (current >= this.data.rows.length - 3) void this.loadMore()
+  },
+
+  /** 滑屏动画结束后才打开当前卡的逐词底色过渡（切走时 revealIndex 改指新卡，旧卡自动复位） */
+  onSwiperAnimFinish(e: WechatMiniprogram.CustomEvent<{ current?: number }>) {
+    const current = Number(e.detail?.current)
+    if (!Number.isFinite(current)) return
+    if (current < 0 || current >= this.data.rows.length) return
+    if (this.data.revealIndex === current) return
+    this.setData({ revealIndex: current })
   },
 
   /** 换到另一张卡：上一张卡的词音 / 提示条先收掉；current 变化驱动两张卡片的 autoplay */

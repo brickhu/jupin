@@ -127,6 +127,7 @@ describe('单句排行榜首屏布局手握手', () => {
     expect(inst.data.loading).toBe(true)
     expect(inst.data.layoutReady).toBe(false)
     expect(inst.data.layoutKey).toBeGreaterThan(0)
+    expect(inst.data.revealIndex).toBe(-1)
     expect(inst.awaitingLayout).toBe(true)
 
     /** 上一轮迟到回包不能把尚未算好的内容放出来 */
@@ -139,9 +140,32 @@ describe('单句排行榜首屏布局手握手', () => {
     expect(inst.data.loading).toBe(false)
     expect(inst.data.layoutReady).toBe(true)
     expect(inst.awaitingLayout).toBe(false)
+    expect(inst.data.revealIndex).toBe(0)
     const reveal = inst.setData.mock.calls.slice(before).find((args: any[]) => args[0].loading === false)
     expect(reveal?.[0]).toEqual({ loading: false, layoutReady: true })
 
+    inst.onUnload()
+  })
+
+  it('⭐ 滑屏动画结束前不打开新卡收词块底色，animationfinish 后才切到新卡', async () => {
+    mocks.fetchArticleParticipations.mockImplementation(async (_id: string, opts?: { sort?: string }) => {
+      if (opts?.sort === 'time') return { items: [], total: 0 }
+      return { items: [row(), row({ participationId: 'p2', rank: 2 })], total: 2 }
+    })
+    await import('./leaderboard')
+    const inst = mountPage()
+    inst.articleId = 'a1'
+
+    await inst.load()
+    inst.onCardLayoutReady({ detail: { layoutKey: inst.data.layoutKey } })
+    expect(inst.data.revealIndex).toBe(0)
+
+    inst.onSwiperTransition({ detail: { current: 1 } })
+    expect(inst.data.current).toBe(1)
+    expect(inst.data.revealIndex).toBe(0)
+
+    inst.onSwiperAnimFinish({ detail: { current: 1 } })
+    expect(inst.data.revealIndex).toBe(1)
     inst.onUnload()
   })
 

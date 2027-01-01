@@ -73,6 +73,7 @@
               wordPauseAfter="{{phase === 'recording' ? item.wordPauseAfter : emptyWordPauseAfter}}"
               wordAfter="{{phase === 'recording' ? item.wordAfter : emptyWordAfter}}"
               variants="{{phase === 'confirm' && item.articleId === checkArticleId ? checkWordVariants : emptyVariants}}"
+              reveal="{{phase === 'confirm' && item.articleId === checkArticleId}}"
               recording="{{phase === 'recording'}}"
               activeWord="{{activeWord}}"
               popWord="{{popWord}}"

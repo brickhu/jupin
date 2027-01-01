@@ -13,7 +13,8 @@ describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
   it('整屏固定 + 横向 swiper，不再使用纵向列表', () => {
     expect(WXML).toContain('h-screen overflow-hidden')
     expect(WXML).toContain('<swiper class="h-full" current="{{current}}" duration="300"')
-    expect(WXML).toContain('bindtransition="onSwiperTransition" bindchange="onSwiperChange">')
+    expect(WXML).toContain('bindtransition="onSwiperTransition" bindchange="onSwiperChange"')
+    expect(WXML).toContain('bindanimationfinish="onSwiperAnimFinish"')
     expect(WXML).toContain('<view class="h-full box-border px-5">')
     expect(WXML).toContain('{{position}}')
     expect(WXML).not.toContain('<scroll-view')
@@ -88,6 +89,13 @@ describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
     expect(WXML).not.toContain('local:checked')
     expect(PAGE).toContain('ROUTES.personalBest.url')
     expect(PAGE).toContain('backToHome(row.articleId)')
+  })
+
+  it('⭐ 词块底色只在切卡动画结束后揭示：reveal 绑当前 articleId，切走复位、切回复播', () => {
+    expect(WXML).toContain('reveal="{{revealArticleId === item.articleId}}"')
+    expect(PAGE).toContain("revealArticleId: ''")
+    expect(PAGE).toContain('onSwiperAnimFinish(')
+    expect(PAGE).toContain('this.setData({ revealArticleId: articleId })')
   })
 
   it('切换卡片 / 重试会更新当前卡与点赞状态，空态保留原提示', () => {

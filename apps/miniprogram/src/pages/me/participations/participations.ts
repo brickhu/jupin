@@ -117,6 +117,8 @@ Page({
     current: 0,
     /** 当前卡对应的「你累计挑战 N 次」 */
     myText: '',
+    /** 当前显示逐词底色的卡 articleId；空串 = 先透明等滑屏动画结束 */
+    revealArticleId: '',
     ctaText: COPY.messages.lib.leaderboardView.myStandingOfCtaText,
     /** 词级评分面板（长按词块打开；统一的 word-score-sheet 组件） */
     wordScore: {
@@ -177,7 +179,7 @@ Page({
 
   async load() {
     const generation = ++this.listGeneration
-    this.setData({ error: '', loading: this.data.rows.length === 0, loadingMore: false })
+    this.setData({ error: '', loading: this.data.rows.length === 0, loadingMore: false, revealArticleId: '' })
     try {
       const res = await fetchParticipations({ limit: PAGE_SIZE, offset: 0 })
       /**
@@ -212,7 +214,12 @@ Page({
         current,
         position: current + 1,
         myText: rows[current]?.myText ?? '',
+        revealArticleId: '',
         'wordScore.visible': false,
+      }, () => {
+        if (generation !== this.listGeneration) return
+        const row = this.data.rows[this.data.current]
+        if (row?.articleId) this.setData({ revealArticleId: row.articleId })
       })
       void this.syncCurrentLike(rows[current])
     } catch (err) {
@@ -327,6 +334,15 @@ Page({
     if (current >= this.data.rows.length - 3) void this.loadMore()
     /** 滑回窗口头部且前面还有历史记录时补回上一页 */
     if (current <= 2 && this.windowOffset > 0) void this.loadPrev()
+  },
+
+  /** 滑屏动画结束后才打开当前卡的逐词底色过渡；切走时 revealArticleId 改指新卡，旧卡自动复位 */
+  onSwiperAnimFinish(e: WechatMiniprogram.CustomEvent<{ current?: number }>) {
+    const current = Number(e.detail?.current)
+    if (!Number.isFinite(current) || current < 0 || current >= this.data.rows.length) return
+    const articleId = this.data.rows[current]?.articleId ?? ''
+    if (!articleId || this.data.revealArticleId === articleId) return
+    this.setData({ revealArticleId: articleId })
   },
 
   async onPrevTap() {

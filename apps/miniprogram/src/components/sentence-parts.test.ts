@@ -134,21 +134,27 @@ describe('sentence-item', () => {
     expect(ITEM_WXML).toContain('transition-[opacity,background-color]')
   })
 
-  it('⭐ 结果态逐词底色依次淡入：有评分色阶的 variant 挂 animate-word-fill，延迟 = index × 60ms', () => {
+  it('⭐ 结果态逐词底色用 CSS transition：reveal 控制评分底色，延迟 = index × 60ms、时长 240ms', () => {
     const syllTag = /<view wx:if="\{\{syllables\.length\}\}"[^>]*>/.exec(ITEM_WXML)?.[0] ?? ''
     const plainTag = /<view wx:else[^>]*>/.exec(ITEM_WXML)?.[0] ?? ''
     for (const tag of [syllTag, plainTag]) {
-      expect(tag).toContain("{{variant !== 'plain' && variant !== 'underline' ? 'animate-word-fill' : ''}}")
-      expect(tag).toContain('style="animation-delay:{{index * 60}}ms"')
+      expect(tag).toContain("reveal && variant === 'score-0' ? 'bg-score-0/20'")
+      expect(tag).toContain("reveal && variant === 'score-90' ? 'bg-score-90/20'")
+      expect(tag).toContain("'bg-transparent'")
+      expect(tag).toContain(
+        'style="transition-duration:260ms,240ms;transition-delay:0ms,{{reveal ? index * 60 : 0}}ms"',
+      )
+      expect(tag).not.toContain('animate-word-fill')
+      expect(tag).not.toContain('animation-delay')
     }
     // 两条词块分支各一处（标点 / link 分支不应该有）
-    expect(ITEM_WXML.split('animate-word-fill').length - 1).toBe(2)
-    expect(ITEM_WXML.split('animation-delay').length - 1).toBe(2)
-    // plain 与 underline 不在这个集合里 ⇒ 不播结果态动画
-    const animateExpr =
-      /\{\{(variant !== 'plain' && variant !== 'underline') \? 'animate-word-fill' : ''\}\}/.exec(ITEM_WXML)?.[1] ?? ''
-    expect(animateExpr).toContain('plain')
-    expect(animateExpr).toContain('underline')
+    expect(ITEM_WXML.split('animate-word-fill').length - 1).toBe(0)
+    expect(ITEM_WXML.split('animation-delay').length - 1).toBe(0)
+    expect(ITEM_WXML.split('transition-delay:0ms,').length - 1).toBe(2)
+    // 词块常驻，sentence 通过内部 revealed 控制目标态；不靠 wx:if 重建词块
+    expect(SENTENCE_TS).toContain('reveal: { type: Boolean, value: true }')
+    expect(SENTENCE_TS).toContain('revealed: false')
+    expect(SENTENCE_WXML).toContain('reveal="{{revealed}}"')
   })
 
   it('⭐ pop 的 scale 放在词块 view 上（Skyline 下 text transform 不可靠）', () => {

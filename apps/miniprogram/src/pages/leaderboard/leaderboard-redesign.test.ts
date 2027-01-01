@@ -33,6 +33,7 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(PAGE).toContain('loadMore()')
     expect(WXML).toContain('<swiper')
     expect(WXML).toContain('bindchange="onSwiperChange"')
+    expect(WXML).toContain('bindanimationfinish="onSwiperAnimFinish"')
     expect(WXML).toContain('<leaderboard-card')
     expect(WXML).toContain('current + 1')
     expect(WXML).not.toContain('<scroll-view')
@@ -71,11 +72,21 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(PAGE).toContain('awaitingLayout')
     expect(PAGE).toContain('onCardLayoutReady(')
     expect(PAGE).toContain('revealContent(')
-    expect(PAGE).toContain('this.setData({ loading: false, layoutReady: true })')
+    expect(PAGE).toContain('this.setData({ loading: false, layoutReady: true }, () => {')
     expect(PAGE).toContain('LAYOUT_FALLBACK_MS')
     expect(CARD_TS).toContain("triggerEvent('layoutready'")
     expect(CARD_TS).toContain('layoutKey: { type: Number, value: 0 }')
     expect(CARD_TS).toContain("'parts, dims, layoutKey'")
+  })
+
+  it('⭐ 词块底色只在切卡动画结束后揭示：reveal 绑当前卡，切走复位、切回复播', () => {
+    expect(WXML).toContain('reveal="{{revealIndex === index}}"')
+    expect(PAGE).toContain('revealIndex: -1')
+    expect(PAGE).toContain('onSwiperAnimFinish(')
+    expect(PAGE).toContain('this.setData({ revealIndex: current })')
+    expect(PAGE).toContain('this.setData({ revealIndex: this.data.current })')
+    expect(CARD_TS).toContain('reveal: { type: Boolean, value: true }')
+    expect(CARD).toContain('reveal="{{reveal}}"')
   })
 
   it('⭐ 用户战绩卡底色是 page-2（排行榜与分享回流弹窗同组件共用）', () => {

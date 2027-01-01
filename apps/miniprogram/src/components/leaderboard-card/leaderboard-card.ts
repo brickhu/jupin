@@ -72,6 +72,8 @@ Component({
     canListen: { type: Boolean, value: true },
     /** 当前卡允许收听时自动加载并播放（排行榜当前卡 / 分享回流半屏） */
     autoplay: { type: Boolean, value: false },
+    /** 是否显示评分词块底色（目标态）；swiper 切卡结束 / 弹层出现后才打开，以重播逐词过渡 */
+    reveal: { type: Boolean, value: true },
     /**
      * 公开用户录音需已加入才能收听（默认 true，榜单 / 分享回流都要）；
      * 仅「我的跟读」等本人页面传 false。

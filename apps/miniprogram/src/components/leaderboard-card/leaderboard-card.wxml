@@ -24,6 +24,7 @@
   <view id="lb-sentence" class="mt-[31rpx] min-h-0 flex-1 w-full overflow-hidden">
     <view class="flex flex-wrap items-end gap-[1px]">
       <sentence parts="{{parts}}" variants="{{variants}}" fontRpx="{{fontRpx}}" lineHeight="{{lineHeight}}"
+                reveal="{{reveal}}"
                 tappable="{{true}}" longpressable="{{true}}"
                 bind:itemtap="onWordTap" bind:itemlongpress="onWordLongPress" />
     </view>

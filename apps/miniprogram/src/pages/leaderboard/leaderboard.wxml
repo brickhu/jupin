@@ -35,8 +35,9 @@
 
       <!-- 横向滚动的排行榜参与卡（按名次） -->
       <view wx:if="{{rows.length}}" class="w-full mt-[30rpx] flex-1 min-h-0">
-        <swiper class="h-full" current="{{current}}" duration="300"
-                bindtransition="onSwiperTransition" bindchange="onSwiperChange">
+      <swiper class="h-full" current="{{current}}" duration="300"
+              bindtransition="onSwiperTransition" bindchange="onSwiperChange"
+              bindanimationfinish="onSwiperAnimFinish">
           <swiper-item wx:for="{{rows}}" wx:key="participationId">
             <!-- swiper 拉通全屏（滑动区域到左右边沿）；卡片本身仍居中、尺寸不变 —— 页边距放在 item 里 -->
             <view class="h-full box-border px-5">
@@ -47,6 +48,7 @@
                                 timeText="{{item.timeText}}" likeCount="{{item.likeCount}}" liked="{{item.liked}}"
                                 showRecording="{{item.showRecording}}"
                                 layoutKey="{{layoutKey}}"
+                                reveal="{{revealIndex === index}}"
                                 autoplay="{{current === index}}"
                                 bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError"
                                 bind:wordtap="onWordPlay" bind:wordlongpress="onWordLongPress"

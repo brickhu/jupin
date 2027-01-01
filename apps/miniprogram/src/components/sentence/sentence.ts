@@ -8,8 +8,10 @@
  * activeWord / popWord = 阅读推进态：未读 50% / 刚到 1.05 倍
  * ⚠️ variants 的逐词评分标色只用词块背景（20% 分值色），不画下划线；下划线只属于 recording 的单词下划线。
  *    variant 直接传 `score-0..90`，sentence-item.wxml 用字面量翻成 `bg-score-N/20`（避开 slash 重写）。
- * ⭐ confirm / 最佳战绩的结果态里，评分词块的底色按词序依次淡入（sentence-item 的 animate-word-fill +
- *    index 驱动的 animation-delay）。plain / underline 不动 —— 所以只有结果态会播。
+ * ⭐ 评分词块的底色用 CSS transition 从透明过渡到分值色（每词延迟 index × 60ms）。
+ *    `reveal` 是目标态：为 true 时先以透明态挂载 / 停一拍，再把内部 `revealed` 打开，
+ *    保证首屏、切卡回来、重新进入结果态都能重新过渡；plain / underline 始终无色。
+ *    ⚠️ 词块节点常驻，只用 class / 内联 transition 状态切换，不要用 wx:if 重建来重播动画。
  * ⚠️ 调用方的 flex-wrap 容器要带 gap-[1px]（词块间 1px）：player / 最佳战绩两处都是。
  *
  * ⭐ **组件自己拆词块**：把 word 里粘着的词首 / 词尾标点拆到 lead / trail，并把词内 dash
@@ -21,6 +23,19 @@
  * ⚠️ virtualHost：让每组词块直接成为父级 flex-wrap 的子项，避免宿主节点把行高/基线撑歪。
  */
 import { splitWordBlocks } from '@jushuo/shared'
+
+interface RevealInternals {
+  revealTimer: ReturnType<typeof setTimeout> | null
+  /** 首次 viewParts 渲染是否已落定：落定前绝不允许 revealed 提前变成 true */
+  viewRendered: boolean
+}
+
+const revealPriv = (ctx: unknown): RevealInternals => {
+  const p = ctx as RevealInternals
+  if (p.revealTimer === undefined) p.revealTimer = null
+  if (p.viewRendered === undefined) p.viewRendered = false
+  return p
+}
 
 interface SentencePart {
   lead?: string
@@ -62,6 +77,8 @@ Component({
   data: {
     /** 组件侧归一化后的 parts（WXML 只认这一份） */
     viewParts: [] as SentencePart[],
+    /** 当前是否允许显示评分底色；由 reveal 驱动，默认先透明再打开以触发 transition */
+    revealed: false,
   },
 
   properties: {
@@ -81,11 +98,16 @@ Component({
     popWord: { type: Number, value: -1 },
     fontRpx: { type: Number, value: 32 },
     lineHeight: { type: String, value: '1.32' },
+    /** 是否应显示评分底色（目标态）；false 时保持透明并复位，true 时下一拍打开 */
+    reveal: { type: Boolean, value: true },
   },
 
   lifetimes: {
     attached() {
       this.syncViewParts()
+    },
+    detached() {
+      this.clearRevealTimer()
     },
   },
 
@@ -93,11 +115,49 @@ Component({
     parts() {
       this.syncViewParts()
     },
+    reveal() {
+      this.syncReveal()
+    },
   },
 
   methods: {
     syncViewParts(): void {
-      this.setData({ viewParts: splitSentenceParts(this.data.parts as SentencePart[]) })
+      const p = revealPriv(this)
+      p.viewRendered = false
+      this.setData(
+        { viewParts: splitSentenceParts(this.data.parts as SentencePart[]) },
+        () => {
+          p.viewRendered = true
+          this.syncReveal()
+        },
+      )
+    },
+
+    clearRevealTimer(): void {
+      const p = revealPriv(this)
+      if (p.revealTimer !== null) clearTimeout(p.revealTimer)
+      p.revealTimer = null
+    },
+
+    /** reveal=false 立即复位到透明；reveal=true 等当前渲染出来后再打开，transition 才会跑 */
+    syncReveal(): void {
+      if (!this.data.reveal) {
+        this.clearRevealTimer()
+        if (this.data.revealed) this.setData({ revealed: false })
+        return
+      }
+      if (!this.data.revealed) this.scheduleReveal()
+    },
+
+    scheduleReveal(): void {
+      this.clearRevealTimer()
+      if (!revealPriv(this).viewRendered) return
+      if (!this.data.reveal || this.data.revealed) return
+      const p = revealPriv(this)
+      p.revealTimer = setTimeout(() => {
+        p.revealTimer = null
+        if (this.data.reveal && !this.data.revealed) this.setData({ revealed: true })
+      }, 0)
     },
 
     onItemTap(e: WechatMiniprogram.CustomEvent<{ index?: number }>): void {

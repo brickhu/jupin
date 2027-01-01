@@ -7,7 +7,7 @@
  *    WXML 用 `animation-delay` / 组件的 `revealDelay` 消费，不靠一连串 setTimeout 接力。
  *
  * ⚠️ 下面几个数必须与实现中的时长一致（有单测锁住）：
- *    · 词动画：`sentence-item.wxml` 的 index × 60ms、`uno.config.mjs` 的 word-fill 240ms；
+ *    · 词动画：`sentence-item.wxml` 的 transition-delay（index × 60ms）与 240ms 底色 transition；
  *    · 分数动画：三条分值条与总分滚轮都在 revealDelay + 180ms 起跑，总分滚 900ms
  *      （score-bar 挂载后 60ms 写 width + delay 120ms；总分 90ms 写目标 + transition-delay 90ms）。
  */

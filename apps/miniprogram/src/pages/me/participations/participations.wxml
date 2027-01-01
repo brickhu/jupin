@@ -40,7 +40,8 @@
     <!-- 横向滑动的我的跟读参与卡 -->
     <view wx:if="{{rows.length}}" class="w-full mt-[30rpx] flex-1 min-h-0">
       <swiper class="h-full" current="{{current}}" duration="300"
-              bindtransition="onSwiperTransition" bindchange="onSwiperChange">
+              bindtransition="onSwiperTransition" bindchange="onSwiperChange"
+              bindanimationfinish="onSwiperAnimFinish">
         <swiper-item wx:for="{{rows}}" wx:key="participationId">
           <view class="h-full box-border px-5">
             <leaderboard-card rank="{{item.rank}}" userId="{{item.userId}}" nickname="{{item.nickname}}"
@@ -51,6 +52,7 @@
                               timeText="{{item.timeText}}" likeCount="{{item.likeCount}}" liked="{{item.liked}}"
                               canListen="{{true}}"
                               requireAuth="{{false}}"
+                              reveal="{{revealArticleId === item.articleId}}"
                               autoplay="{{current === index}}"
                               bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError"
                               bind:wordtap="onWordPlay" bind:wordlongpress="onWordLongPress" />
