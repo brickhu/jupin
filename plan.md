@@ -27,18 +27,6 @@
 
 ## 在做
 
-- [ ] **B575** **卡片词块逐词上色改为 CSS transition，并在滑屏切卡结束后重播**
-  （用户 2027-01-01：滑屏切卡片时词块逐步显示动画应在切过去之后才显示；现在只有第一屏能播，
-  切到第二屏就没有了；本质要用 CSS transition，不要用 `wx:if` 重建词块。）
-  · `sentence` / `sentence-item`：去掉 `animate-word-fill` keyframes，评分词块的底色由 `reveal` 控制，
-    常驻 DOM 用 `transition-duration` / `transition-delay`（index × 60ms）从透明过渡到分值色；
-    `reveal=false` 时保持透明并可复位，`reveal=true` 时下一拍打开。
-  · `leaderboard-card` 透传 `reveal`；单句排行榜与我的跟读的 swiper 只在滑屏动画结束
-    （`animationfinish`）后把当前卡 `reveal` 打开，切走关闭，首屏显示完成后同样从头播放；
-    确认页 / 最佳战绩 / 分享回流沿用同一组件，在进入评分态或挂载后自动揭示。
-  **做完的标志**：首屏、切到第二张、切回第一张都按词序重新过渡上色；词块 DOM 不因动画重建；
-  相关单测、typecheck、小程序 test / build、check:docs 通过；提交带 `plan B575`。
-
 - [ ] **B342** **句子详情页按 Figma 重做布局，词表默认收起**
   · 参考 Figma `1553:5788` 调整句子详情页的内容层级与排版；词表默认收起，点击标题区域展开 / 收起，保留原词、音标与重音信息。
   **做完的标志**：详情页布局完成；词表初始为收起状态且可反复展开 / 收起；现有内容、统计与分享行为不回归；相关测试通过。
@@ -4562,6 +4550,18 @@
   · 卡片事件带布局令牌，页面忽略上一轮迟到的测量回包；不影响「我的跟读」与分享回流的既有行为。
   **做完的标志**：布局完成前底部按钮不单独出现，完成后 swiper 与底部一起显示；相关单测、typecheck、
   小程序 test / build、check:docs 通过；提交带 `plan B574`。
+
+- [x] **B575** **卡片词块逐词上色改为 CSS transition，并在滑屏切卡结束后重播**
+  （用户 2027-01-01：滑屏切卡片时词块逐步显示动画应在切过去之后才显示；现在只有第一屏能播，
+  切到第二屏就没有了；本质要用 CSS transition，不要用 `wx:if` 重建词块。）
+  · `sentence` / `sentence-item`：去掉 `animate-word-fill` keyframes，评分词块的底色由 `reveal` 控制，
+    常驻 DOM 用 `transition-duration` / `transition-delay`（index × 60ms）从透明过渡到分值色；
+    `reveal=false` 时保持透明并可复位，`reveal=true` 时下一拍打开。
+  · `leaderboard-card` 透传 `reveal`；单句排行榜与我的跟读的 swiper 只在滑屏动画结束
+    （`animationfinish`）后把当前卡 `reveal` 打开，切走关闭，首屏显示完成后同样从头播放；
+    确认页 / 最佳战绩 / 分享回流沿用同一组件，在进入评分态或挂载后自动揭示。
+  **做完的标志**：首屏、切到第二张、切回第一张都按词序重新过渡上色；词块 DOM 不因动画重建；
+  相关单测、typecheck、小程序 test / build、check:docs 通过；提交带 `plan B575`。
 
 - [x] **C7** **dev 重新部署**（2026-09-29 完成）：云托管 dev 最新版本是
   `jupin-072`（创建 2026-09-28 20:43，备注「本机手发：补上 CI #64 失败的 dev 部署」），
