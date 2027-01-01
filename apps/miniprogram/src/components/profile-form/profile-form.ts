@@ -116,6 +116,17 @@ Component({
     initialProfile: { nickname: '', genderIndex: 0, age: null as number | null, bio: '' },
   },
 
+  observers: {
+    /**
+     * ⭐ 表单字段一变就重算按钮态（不只依赖各个 handler 的 setData 回调）。
+     *    ⚠️ 昵称 / 协议 / 年龄任一变化都必须重新判断 canSubmit；
+     *       避免输入事件晚到 / setData 回调丢失时按钮停在旧 disabled。
+     */
+    'nickname, nicknameTouched, agreed, age, ageError, registerMode, showBio, avatarPath, bio, genderIndex, initialProfile'() {
+      this.refreshValidation()
+    },
+  },
+
   lifetimes: {
     attached() {
       const p = me.getState().userInfo
@@ -133,25 +144,22 @@ Component({
         bio: bio.trim(),
       }
 
-      this.setData(
-        {
-          nickname,
-          genderIndex,
-          genderLabel: genderIndex === 0 ? '' : GENDER_OPTIONS[genderIndex] ?? '',
-          birthDate,
-          birthDateStart: bounds.start,
-          birthDateEnd: bounds.end,
-          age,
-          ageLabel: age === null ? '' : age + COPY.messages.common.ageUnit,
-          ageError: false,
-          bio,
-          initialProfile,
-          agreed: this.data.registerMode !== true,
-          nicknameTouched: false,
-          joinedAtText: formatJoinedAt(p?.createdAt),
-        },
-        () => this.refreshValidation(),
-      )
+      this.setData({
+        nickname,
+        genderIndex,
+        genderLabel: genderIndex === 0 ? '' : GENDER_OPTIONS[genderIndex] ?? '',
+        birthDate,
+        birthDateStart: bounds.start,
+        birthDateEnd: bounds.end,
+        age,
+        ageLabel: age === null ? '' : age + COPY.messages.common.ageUnit,
+        ageError: false,
+        bio,
+        initialProfile,
+        agreed: this.data.registerMode !== true,
+        nicknameTouched: false,
+        joinedAtText: formatJoinedAt(p?.createdAt),
+      })
 
       /**
        * ⭐ 已有头像先显示出来；换址是异步的，回来时若用户已经选了新头像就别覆盖。
@@ -207,19 +215,16 @@ Component({
      * 让按钮回到 disabled，直到用户再次修改（见 profileFormDirty）。
      */
     markSavedProfile() {
-      this.setData(
-        {
-          initialProfile: {
-            nickname: String(this.data.nickname ?? '').trim(),
-            genderIndex: this.data.genderIndex,
-            age: this.data.age,
-            bio: String(this.data.bio ?? '').trim(),
-          },
-          avatarPath: '',
-          canSubmit: false,
+      this.setData({
+        initialProfile: {
+          nickname: String(this.data.nickname ?? '').trim(),
+          genderIndex: this.data.genderIndex,
+          age: this.data.age,
+          bio: String(this.data.bio ?? '').trim(),
         },
-        () => this.refreshValidation(),
-      )
+        avatarPath: '',
+        canSubmit: false,
+      })
     },
 
     onChooseAvatar(e: WechatMiniprogram.CustomEvent<{ avatarUrl: string }>) {
@@ -227,58 +232,52 @@ Component({
       // 这只是临时路径，不是能落库的地址；提交时才上传（见 uploadAvatar）
       const avatarPath = e.detail?.avatarUrl ?? ''
       if (!avatarPath) return
-      this.setData({ avatarPath, avatarSrc: avatarPath }, () => this.refreshValidation())
+      this.setData({ avatarPath, avatarSrc: avatarPath })
     },
 
     onNickname(e: WechatMiniprogram.Input) {
-      this.setData({ nickname: e.detail?.value ?? '', nicknameTouched: true }, () => this.refreshValidation())
+      this.setData({ nickname: e.detail?.value ?? '', nicknameTouched: true })
     },
 
     onNicknameBlur(e: WechatMiniprogram.Input) {
       const value = e.detail?.value ?? this.data.nickname
-      this.setData({ nickname: value, nicknameTouched: true }, () => this.refreshValidation())
+      this.setData({ nickname: value, nicknameTouched: true })
     },
 
     onGender(e: WechatMiniprogram.CustomEvent<{ value: string | number }>) {
       const idx = Number(e.detail?.value)
       const genderIndex = Number.isInteger(idx) && idx >= 0 && idx < GENDER_OPTIONS.length ? idx : 0
-      this.setData(
-        {
-          genderIndex,
-          genderLabel: genderIndex === 0 ? '' : GENDER_OPTIONS[genderIndex] ?? '',
-        },
-        () => this.refreshValidation(),
-      )
+      this.setData({
+        genderIndex,
+        genderLabel: genderIndex === 0 ? '' : GENDER_OPTIONS[genderIndex] ?? '',
+      })
     },
 
     onAgeChange(e: WechatMiniprogram.CustomEvent<{ value: string | number }>) {
       const value = String(e.detail?.value ?? '')
       const age = ageFromBirthDate(value, localDateString())
       const invalid = age === null || ageInvalid(age)
-      this.setData(
-        {
-          birthDate: value,
-          age: invalid ? null : age,
-          ageLabel: invalid ? '' : String(age) + COPY.messages.common.ageUnit,
-          ageError: invalid,
-        },
-        () => this.refreshValidation(),
-      )
+      this.setData({
+        birthDate: value,
+        age: invalid ? null : age,
+        ageLabel: invalid ? '' : String(age) + COPY.messages.common.ageUnit,
+        ageError: invalid,
+      })
     },
 
     onBio(e: WechatMiniprogram.Input) {
-      this.setData({ bio: e.detail?.value ?? '' }, () => this.refreshValidation())
+      this.setData({ bio: e.detail?.value ?? '' })
     },
 
     onAgreeChange(e: WechatMiniprogram.CustomEvent<{ checked: boolean }>) {
       if (this.data.saving) return
-      this.setData({ agreed: e.detail?.checked === true }, () => this.refreshValidation())
+      this.setData({ agreed: e.detail?.checked === true })
     },
 
     /** 整行文案也可点 —— 与勾选圆钮是同一个开关，不重复触发 */
     onToggleAgreement() {
       if (this.data.saving) return
-      this.setData({ agreed: !this.data.agreed }, () => this.refreshValidation())
+      this.setData({ agreed: !this.data.agreed })
     },
 
     /**

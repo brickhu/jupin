@@ -17,7 +17,7 @@
     <ui-field label="{{copy.nickname}}" required="{{true}}" error="{{nicknameError}}" disabled="{{saving}}">
       <ui-input type="nickname" maxlength="{{32}}" placeholder="{{copy.nicknamePlaceholder}}"
                 value="{{nickname}}" focus="{{focusNickname}}" disabled="{{saving}}"
-                bind:input="onNickname" bind:blur="onNicknameBlur" />
+                bind:valuechange="onNickname" bind:blur="onNicknameBlur" />
     </ui-field>
 
     <view class="h-[1rpx] bg-page-on/10"></view>
@@ -38,7 +38,7 @@
       <view class="h-[1rpx] bg-page-on/10"></view>
       <ui-field label="{{copy.bioLabel}}" vertical="{{true}}" disabled="{{saving}}">
         <ui-textarea maxlength="{{200}}" auto-height="{{true}}" placeholder="{{copy.bioPlaceholder}}"
-                     value="{{bio}}" disabled="{{saving}}" bind:input="onBio" />
+                     value="{{bio}}" disabled="{{saving}}" bind:valuechange="onBio" />
       </ui-field>
     </block>
   </view>

@@ -44,7 +44,7 @@ describe('ui-textarea 契约', () => {
     expect(TS).toContain('autoHeight: { type: Boolean, value: false }')
   })
 
-  it('input / blur / focus / confirm 四个事件原样抛出去', () => {
+  it('input / blur / focus / confirm 四个事件原样抛出去，另抛 valuechange 给受控表单', () => {
     for (const [native, handler] of [
       ['input', 'onInput'],
       ['blur', 'onBlur'],
@@ -56,5 +56,6 @@ describe('ui-textarea 契约', () => {
         new RegExp('this\\.triggerEvent\\(\'' + native + '\', e\\.detail\\)'),
       )
     }
+    expect(TS).toContain("this.triggerEvent('valuechange', e.detail)")
   })
 })

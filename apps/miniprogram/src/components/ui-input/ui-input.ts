@@ -4,6 +4,8 @@
  * 原生能力原样往外透：
  *   · 属性：value / type / placeholder / maxlength / focus / disabled / confirm-type；
  *   · 事件：input / blur / focus / confirm，e.detail 与原生事件一致（如 input 带 value / cursor）。
+ *     另抛 `valuechange`（与 input 同 detail）给受控表单使用：避免事件名与原生 input 同名时
+ *     在部分基础库 / 自定义组件边界上丢回调。
  *   ⇒ 调用方原来的 onNickname / onAge（读 e.detail.value）原样能用。
  *
  * ⚠️⚠️ type="nickname" 必须原样落到原生 input 上 —— 这是微信的规矩：
@@ -42,6 +44,7 @@ Component({
      *    漏一个，调用方的 bind:input / bind:blur 就会静默不触发（输入了但 state 不更新）。
      */
     onInput(e: WechatMiniprogram.CustomEvent) {
+      this.triggerEvent('valuechange', e.detail)
       this.triggerEvent('input', e.detail)
     },
     onBlur(e: WechatMiniprogram.CustomEvent) {

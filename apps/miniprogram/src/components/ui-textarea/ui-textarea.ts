@@ -4,6 +4,7 @@
  * 原生能力原样往外透：
  *   · 属性：value / placeholder / maxlength / focus / disabled / auto-height；
  *   · 事件：input / blur / focus / confirm，e.detail 与原生事件一致。
+ *     另抛 `valuechange`（与 input 同 detail）给受控表单使用，避免同名事件在组件边界丢回调。
  *
  * ⚠️ auto-height 默认 false（与原生 textarea 一致）；要随内容长高的调用方显式传 true。
  * ⚠️ 与单行输入同一套字号（text-sm）；最小高度 64rpx，行高 1.6 是多行正文的排版口径。
@@ -34,6 +35,7 @@ Component({
      *    否则调用方 bind:input 静默不触发（输入了但 state 不更新）。
      */
     onInput(e: WechatMiniprogram.CustomEvent) {
+      this.triggerEvent('valuechange', e.detail)
       this.triggerEvent('input', e.detail)
     },
     onBlur(e: WechatMiniprogram.CustomEvent) {

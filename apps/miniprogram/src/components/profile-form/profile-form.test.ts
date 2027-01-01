@@ -48,7 +48,7 @@ describe('profile-form 的统一表单', () => {
       'placeholder="{{copy.nicknamePlaceholder}}"',
       'value="{{nickname}}"',
       'focus="{{focusNickname}}"',
-      'bind:input="onNickname"',
+      'bind:valuechange="onNickname"',
       'bind:blur="onNicknameBlur"',
     ]) {
       expect(FLAT, attr).toContain(attr)
@@ -75,7 +75,7 @@ describe('profile-form 的统一表单', () => {
       'auto-height="{{true}}"',
       'placeholder="{{copy.bioPlaceholder}}"',
       'value="{{bio}}"',
-      'bind:input="onBio"',
+      'bind:valuechange="onBio"',
     ]) {
       expect(FLAT, attr).toContain(attr)
     }
@@ -137,8 +137,9 @@ describe('profile-form 的统一表单', () => {
     expect(TS).toContain('this.data.initialProfile,')
     expect(TS).toContain('(this.data.registerMode === true || changed)')
     expect(TS).toContain('initialProfile,')
-    expect(TS).toContain("this.setData({ avatarPath, avatarSrc: avatarPath }, () => this.refreshValidation())")
-    expect(TS).toContain("this.setData({ bio: e.detail?.value ?? '' }, () => this.refreshValidation())")
+    expect(TS).toContain("this.setData({ avatarPath, avatarSrc: avatarPath })")
+    expect(TS).toContain("this.setData({ bio: e.detail?.value ?? '' })")
+    expect(TS).toContain("'nickname, nicknameTouched, agreed, age, ageError, registerMode, showBio, avatarPath, bio, genderIndex, initialProfile'")
   })
 
   it('修改资料保存成功后把新值设为基线，按钮重新禁用（页面不跳走）', () => {
