@@ -56,10 +56,11 @@ describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
     expect(PAGE).toContain('this.setData({\n      current,')
   })
 
-  it('数据映射复用排行榜同一套 leaderboardCardOf / leaderboardSentenceOf / myStandingOf', () => {
+  it('数据映射复用排行榜同一套 leaderboardCardOf / leaderboardSentenceOf，状态行用累计挑战次数', () => {
     expect(PAGE).toContain('leaderboardCardOf(')
     expect(PAGE).toContain('leaderboardSentenceOf(')
-    expect(PAGE).toContain('myStandingOf(')
+    expect(PAGE).toContain('myChallengeCountTextOf(')
+    expect(PAGE).not.toContain('myStandingOf(')
     expect(PAGE).toContain('recordTextOf(')
     expect(PAGE).toContain('fetchParticipations({ limit: PAGE_SIZE, offset: 0 })')
   })
@@ -78,11 +79,13 @@ describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
     expect(PAGE).toContain('position: this.windowOffset + current + 1')
   })
 
-  it('底部状态行与主按钮：最佳战绩 / 回首页锁定当前句', () => {
+  it('底部状态行只展示累计挑战次数 + 箭头，仍可进入最佳战绩；主按钮回首页锁定当前句', () => {
     expect(WXML).toContain('onStatusTap')
     expect(WXML).toContain('onChallengeTap')
     expect(WXML).toContain('{{myText}}')
     expect(WXML).toContain('{{ctaText}}')
+    expect(WXML).toContain('name="mdi:chevron-right"')
+    expect(WXML).not.toContain('local:checked')
     expect(PAGE).toContain('ROUTES.personalBest.url')
     expect(PAGE).toContain('backToHome(row.articleId)')
   })

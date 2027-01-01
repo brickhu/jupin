@@ -1224,6 +1224,8 @@ export const COPY = {
       },
       // pages/me/participations/participations.ts
       meParticipations: {
+        myChallengeCountOf: `你累计${TERMS.challenge}`,
+        myChallengeCountOf2: '次',
         toRowLabel: '准确度',
         toRowLabel2: '流利度',
         toRowLabel3: '标准度',

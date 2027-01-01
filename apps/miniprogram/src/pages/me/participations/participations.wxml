@@ -67,10 +67,9 @@
       </view>
     </view>
 
-    <!-- 我的参与状态：已参与 → 最佳战绩 -->
+    <!-- 我的参与状态：当前句累计挑战次数 + 箭头 → 最佳战绩 -->
     <view wx:if="{{total > 0}}" class="flex-none mt-[46rpx] px-5 flex items-center justify-center" bindtap="onStatusTap">
       <view class="flex items-center gap-[18rpx] text-xs leading-tight text-page-on/50">
-        <ui-icon class="text-md text-page-on" name="local:checked" />
         <text>{{myText}}</text>
         <ui-icon class="text-xs text-page-on/50" name="mdi:chevron-right" />
       </view>

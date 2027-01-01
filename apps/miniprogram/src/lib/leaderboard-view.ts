@@ -175,6 +175,22 @@ export function myStandingOf(record: ParticipationRecord | null | undefined): My
   }
 }
 
+/**
+ * 我的跟读列表的当前卡状态行：`你累计挑战 N 次`。
+ * ⚠️ N 用 `attempts`（该句已确认的累计挑战次数，待确认不计）。
+ */
+export function myChallengeCountTextOf(
+  record: Pick<ParticipationRecord, 'attempts'> | null | undefined,
+): string {
+  const raw = Number(record?.attempts)
+  const attempts = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0
+  return (
+    COPY.messages.pages.meParticipations.myChallengeCountOf +
+    attempts +
+    COPY.messages.pages.meParticipations.myChallengeCountOf2
+  )
+}
+
 export interface NewestRowView {
   participationId: string
   userId: number

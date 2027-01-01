@@ -5,6 +5,7 @@ import {
   leaderboardCardOf,
   leaderboardDimsOf,
   leaderboardSentenceOf,
+  myChallengeCountTextOf,
   myStandingOf,
   newestRowOf,
   type SentenceView,
@@ -127,6 +128,13 @@ describe('排行榜卡片视图（leaderboard-view）', () => {
     expect(s.participated).toBe(true)
     expect(s.text).toBe('你的最佳得分88.8，位列第5')
     expect(s.ctaText).toBe('重读一次，再次冲榜')
+  })
+
+  it('我的跟读状态行：只展示该句累计挑战次数（attempts），不展示得分 / 名次', () => {
+    expect(myChallengeCountTextOf({ attempts: 3 })).toBe('你累计挑战3次')
+    expect(myChallengeCountTextOf({ attempts: 1 })).toBe('你累计挑战1次')
+    expect(myChallengeCountTextOf({ attempts: 0 })).toBe('你累计挑战0次')
+    expect(myChallengeCountTextOf(null)).toBe('你累计挑战0次')
   })
 
   it('最新参与一行：发起第 N 次挑战 + 最佳战绩 X（N=attempts，X=bestScore），时间取 lastAt', () => {

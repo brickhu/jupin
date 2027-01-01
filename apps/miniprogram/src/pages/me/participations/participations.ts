@@ -22,7 +22,7 @@ import { trimParticipationWindow } from '../../../lib/participation-window'
 import {
   leaderboardCardOf,
   leaderboardSentenceOf,
-  myStandingOf,
+  myChallengeCountTextOf,
   type LeaderboardCardView,
 } from '../../../lib/leaderboard-view'
 import { COPY } from '../../../copy/zh-CN'
@@ -44,7 +44,7 @@ type MyCardRow = LeaderboardCardView & {
   articleId: string
   /** 本人提交 id：我的录音始终走本人通道（不受单条榜单收听开关影响） */
   submissionId: string
-  /** 「你的最佳得分 X，位列第 N」—— 当前卡对应的战绩状态行 */
+  /** 「你累计挑战 N 次」—— 当前卡对应的战绩状态行 */
   myText: string
 }
 
@@ -83,7 +83,7 @@ function rowsOf(items: readonly ParticipationRecord[], profile: { nickname: stri
     return {
       ...card,
       articleId: r.articleId,
-      myText: myStandingOf(r).text,
+      myText: myChallengeCountTextOf(r),
       submissionId: r.bestSubmissionId ?? '',
     }
   })
@@ -115,7 +115,7 @@ Page({
     loadingMore: false,
     /** 当前这张卡的 index（从 0 开始） */
     current: 0,
-    /** 当前卡对应的「你的最佳得分 X，位列第 N」 */
+    /** 当前卡对应的「你累计挑战 N 次」 */
     myText: '',
     ctaText: COPY.messages.lib.leaderboardView.myStandingOfCtaText,
     /** 词级评分面板（长按词块打开；统一的 word-score-sheet 组件） */
