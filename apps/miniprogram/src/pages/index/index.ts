@@ -900,7 +900,7 @@ Page({
         recordingHidden:
           !this.data.sharedInvite.audioSrc &&
           this.data.sharedInvite.card?.showRecording === false,
-        requireAuth: true,
+        requireAuth: !this.data.sharedInvite.audioSrc,
         audioSrc: this.data.sharedInvite.audioSrc,
       },
     })

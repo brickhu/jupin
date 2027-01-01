@@ -49,6 +49,7 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
       expect(WXML).toContain(field + '="{{card.' + field + '}}"')
     }
     expect(WXML).toContain('canListen="{{canListen}}"')
+    expect(WXML).toContain('requireAuth="{{!audioSrc}}"')
     expect(TS).toContain('LeaderboardCardView')
     expect(PAGE).toContain('leaderboardCardOf(')
     expect(PAGE).toContain('leaderboardSentenceOf(')
@@ -131,6 +132,7 @@ describe('shared-invite — 听读挑战邀请半屏', () => {
   it('带语音分享回流直接播放分享详情下发的音频地址，不套用榜单展示开关', () => {
     expect(PAGE).toContain("audioSrc: audio && rec.audio ? rec.audio.url : ''")
     expect(PAGE).toContain('canListen: participated || (audio && !!rec.audio)')
+    expect(PAGE).toContain('requireAuth: !this.data.sharedInvite.audioSrc')
     expect(WXML).toContain('audioSrc="{{audioSrc}}"')
     expect(WXML).not.toContain('preferAudioSrc')
     expect(WXML).toContain('showRecording="{{audioSrc ? true : card.showRecording}}"')

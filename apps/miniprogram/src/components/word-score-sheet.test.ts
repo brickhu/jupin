@@ -71,7 +71,7 @@ describe('确认页 / 最佳战绩页统一使用新抽屉', () => {
     expect(INDEX_WXML).toContain('bind:close="onWordScoreClose"')
     expect(INDEX_WXML).toContain('audio-src="{{wordScore.audioSrc}}"')
     expect(INDEX_WXML).toContain('require-auth="{{wordScore.requireAuth}}"')
-    expect(INDEX_TS).toContain('requireAuth: true')
+    expect(INDEX_TS).toContain('requireAuth: false')
     expect(INDEX_WXML).not.toContain('scoreSheet')
     expect(INDEX_WXML).not.toContain('onScorePlayMine')
     expect(INDEX_TS).not.toContain('openScoreSheet')

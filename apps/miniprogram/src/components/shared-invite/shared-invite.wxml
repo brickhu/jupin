@@ -21,6 +21,7 @@
                         timeText="{{card.timeText}}" likeCount="{{card.likeCount}}" liked="{{card.liked}}"
                         showRecording="{{audioSrc ? true : card.showRecording}}"
                         canListen="{{canListen}}" autoplay="{{show}}"
+                        requireAuth="{{!audioSrc}}"
                         audioSrc="{{audioSrc}}"
                         bind:like="onCardLike" bind:user="onCardUser" bind:wordtap="onCardWordTap"
                         bind:wordlongpress="onCardWordLongPress"
