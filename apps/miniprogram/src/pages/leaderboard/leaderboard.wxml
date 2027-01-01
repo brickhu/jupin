@@ -20,8 +20,8 @@
     <view class="py-2 px-6 rounded-full border-2 border-solid border-current text-sm" bindtap="onRetry">{{copy.retry}}</view>
   </view>
 
-  <!-- 整屏高度固定：swiper 吃剩余高度（flex-1 + min-h-0），顶栏 / 状态 / 按钮 / 最新参与都完整可见 -->
-  <view wx:else class="flex-1 min-h-0 w-full flex flex-col items-center">
+  <!-- 整屏高度固定：swiper 吃剩余高度；布局实测完成前整屏隐藏，完成后与底部一起整体显示 -->
+  <view wx:else class="flex-1 min-h-0 w-full flex flex-col items-center" style="visibility:{{layoutReady ? 'visible' : 'hidden'}}">
       <!-- 顶部：当前名次 / 总参与人数（左右箭头翻一张） -->
       <view wx:if="{{total > 0}}" class="flex-none flex items-center gap-1 text-xs leading-tight">
         <view class="p-1" bindtap="onPrevTap">
@@ -46,9 +46,11 @@
                                 durationMs="{{item.durationMs}}" participationId="{{item.participationId}}"
                                 timeText="{{item.timeText}}" likeCount="{{item.likeCount}}" liked="{{item.liked}}"
                                 showRecording="{{item.showRecording}}"
+                                layoutKey="{{layoutKey}}"
                                 autoplay="{{current === index}}"
                                 bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError"
-                                bind:wordtap="onWordPlay" bind:wordlongpress="onWordLongPress" />
+                                bind:wordtap="onWordPlay" bind:wordlongpress="onWordLongPress"
+                                bind:layoutready="onCardLayoutReady" />
             </view>
           </swiper-item>
         </swiper>

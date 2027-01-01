@@ -53,6 +53,8 @@ const PAGE_SIZE = 20
 const RECENT_AVATAR_COUNT = 5
 /** 单词录音提示条的兜底收尾时长（onEnded 没回调也不能让提示条一直挂着） */
 const WORD_SPEAK_MAX_MS = 5000
+/** 等卡片实测布局的兜底时长：测量异常时超时揭示，不能一直停在 spinner */
+const LAYOUT_FALLBACK_MS = 1000
 
 type RowWithAvatar = ArticleParticipationRow & { avatarSrc: string }
 
@@ -62,6 +64,10 @@ Page({
     navTop: 0,
     loading: true,
     error: '',
+    /** 首屏布局是否已实测完成；false 时主内容（含底部按钮）隐藏，只显示 spinner */
+    layoutReady: false,
+    /** 本轮数据传给卡片的布局令牌；只认带同一令牌的 layoutready */
+    layoutKey: 0,
 
     /** 已加载的参与卡（按名次） */
     rows: [] as LeaderboardCardView[],
@@ -98,6 +104,10 @@ Page({
   articleId: '',
   /** 整个榜单共用的原句词块（variants 按每行自己的 wordScores 单独算） */
   baseSentence: null as SentenceView | null,
+  /** 是否在等本轮卡片测量完成 */
+  awaitingLayout: false,
+  /** 布局测量兜底计时器 */
+  layoutTimer: null as ReturnType<typeof setTimeout> | null,
   /** 我在这一句点过赞的参与记录 id（初始化一次，翻页时给新行标 liked） */
   likedIds: new Set<string>(),
   /** 正在请求的点赞（同一条不重入） */
@@ -125,6 +135,7 @@ Page({
   },
 
   onUnload() {
+    this.clearLayoutTimer()
     this.cancelWordSpeak()
     stopUserVoiceChannel()
   },
@@ -137,18 +148,46 @@ Page({
     void this.load()
   },
 
+  clearLayoutTimer() {
+    if (this.layoutTimer !== null) clearTimeout(this.layoutTimer)
+    this.layoutTimer = null
+  },
+
+  /**
+   * ⭐ 布局实测完成后再一次性结束 loading 并显示整屏（含底部按钮 / 最新参与）。
+   * 空榜在 load() 里直接揭示，不走这里。
+   */
+  revealContent(generation: number) {
+    if (generation !== this.listGeneration) return
+    this.awaitingLayout = false
+    this.clearLayoutTimer()
+    if (this.data.error) return
+    if (this.data.loading || !this.data.layoutReady) {
+      this.setData({ loading: false, layoutReady: true })
+    }
+  },
+
+  /** 卡片实测完句子区后抛来；只认本轮 layoutKey，忽略上一轮迟到的测量回包 */
+  onCardLayoutReady(e: WechatMiniprogram.CustomEvent<{ layoutKey?: number }>) {
+    if (!this.awaitingLayout) return
+    if (Number(e.detail?.layoutKey) !== this.data.layoutKey) return
+    this.revealContent(this.listGeneration)
+  },
+
   /**
    * 首屏：榜单 + 原句（必须的）与我的参与 / 我赞过谁 / 最新头像（可失败的副产品）并行。
    * ⚠️ 副产品失败不该把整张榜打没 —— 它们各自兜 null / 空，页面仍能看。
    */
   async load() {
+    this.awaitingLayout = false
+    this.clearLayoutTimer()
     const articleId = this.articleId
     if (!articleId) {
-      this.setData({ loading: false, error: COPY.messages.common.noArticleSpecified })
+      this.setData({ loading: false, error: COPY.messages.common.noArticleSpecified, layoutReady: false })
       return
     }
     const generation = ++this.listGeneration
-    this.setData({ loading: true, error: '' })
+    this.setData({ loading: true, error: '', layoutReady: false })
 
     try {
       const pageTask = fetchArticleParticipations(articleId, { sort: 'score', limit: PAGE_SIZE, offset: 0 })
@@ -186,8 +225,12 @@ Page({
       )
       const standing = myStandingOf(me.participationOf(articleId).record as ParticipationRecord | null)
 
+      const empty = rows.length === 0
+      this.awaitingLayout = !empty
       this.setData({
-        loading: false,
+        loading: !empty,
+        layoutReady: empty,
+        layoutKey: generation,
         rows,
         total: page.total,
         current: 0,
@@ -197,8 +240,16 @@ Page({
         ctaText: standing.ctaText,
         recentAvatars: recentWithAvatars.map((row) => row.avatarSrc).filter(Boolean).slice(0, RECENT_AVATAR_COUNT),
       })
+      if (!empty) {
+        this.layoutTimer = setTimeout(() => {
+          this.layoutTimer = null
+          if (this.awaitingLayout && this.data.layoutKey === generation) this.revealContent(generation)
+        }, LAYOUT_FALLBACK_MS)
+      }
     } catch (err) {
       if (generation !== this.listGeneration) return
+      this.awaitingLayout = false
+      this.clearLayoutTimer()
       this.setData({ loading: false, error: (err as Error).message || COPY.messages.pages.leaderboard.load })
     }
   },

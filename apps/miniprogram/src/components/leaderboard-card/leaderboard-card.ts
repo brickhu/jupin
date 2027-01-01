@@ -9,6 +9,8 @@
  * ⚠️ 榜单 / 分享回流的录音走 `participationId`（公开的参与点听接口）；
  *    「我的跟读」等本人页面才传 `submissionId`（走只放行本人的提交音频接口，
  *    这样关闭单条榜单收听也能回听自己的录音）。
+ * ⚠️ 每次句子区实测成功都抛 `layoutready`（带 `layoutKey`）；页面可据此等布局落定后
+ *    再整体揭示首屏，避免底部按钮先闪出、swiper 后出现。
  */
 import {
   fitSentenceFontRpx,
@@ -75,6 +77,8 @@ Component({
      * 仅「我的跟读」等本人页面传 false。
      */
     requireAuth: { type: Boolean, value: true },
+    /** 页面布局令牌：测量完成时原样随 `layoutready` 抛回，页面据此忽略上一轮迟到的回包 */
+    layoutKey: { type: Number, value: 0 },
   },
 
   data: {
@@ -103,7 +107,7 @@ Component({
   },
 
   observers: {
-    'parts, dims'() {
+    'parts, dims, layoutKey'() {
       this.scheduleFit()
     },
   },
@@ -160,8 +164,13 @@ Component({
             rpxPerPx,
           )
           const lineHeight = leaderboardSentenceLineHeightRpx(next) + 'rpx'
+          const detail = { layoutKey: this.data.layoutKey }
           if (next !== this.data.fontRpx || lineHeight !== this.data.lineHeight) {
-            this.setData({ fontRpx: next, lineHeight })
+            this.setData({ fontRpx: next, lineHeight }, () => {
+              this.triggerEvent('layoutready', detail)
+            })
+          } else {
+            this.triggerEvent('layoutready', detail)
           }
         })
         .exec()

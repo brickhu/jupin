@@ -63,6 +63,21 @@ describe('排行榜首页（2026-12-18 改版）', () => {
     expect(CARD_TS).toContain('boundingClientRect(')
   })
 
+  it('⭐ 首屏布局实测完成前整屏隐藏（底部按钮不先闪出），完成后 loading 与整屏同一次显示', () => {
+    expect(WXML).toContain("style=\"visibility:{{layoutReady ? 'visible' : 'hidden'}}\"")
+    expect(WXML).toContain('bind:layoutready="onCardLayoutReady"')
+    expect(WXML).toContain('layoutKey="{{layoutKey}}"')
+    expect(PAGE).toContain('layoutReady: false')
+    expect(PAGE).toContain('awaitingLayout')
+    expect(PAGE).toContain('onCardLayoutReady(')
+    expect(PAGE).toContain('revealContent(')
+    expect(PAGE).toContain('this.setData({ loading: false, layoutReady: true })')
+    expect(PAGE).toContain('LAYOUT_FALLBACK_MS')
+    expect(CARD_TS).toContain("triggerEvent('layoutready'")
+    expect(CARD_TS).toContain('layoutKey: { type: Number, value: 0 }')
+    expect(CARD_TS).toContain("'parts, dims, layoutKey'")
+  })
+
   it('⭐ 用户战绩卡底色是 page-2（排行榜与分享回流弹窗同组件共用）', () => {
     expect(CARD_NO_COMMENT).toContain('rounded-lg bg-page-2 px-[38rpx] py-4')
     expect(CARD_NO_COMMENT).not.toContain('rounded-lg bg-page-1')
