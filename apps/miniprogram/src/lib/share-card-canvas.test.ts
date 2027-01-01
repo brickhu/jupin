@@ -270,13 +270,13 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(texts.some((t) => t.text === '听读金句' || t.text === '口语测评' || t.text === '挑战上榜')).toBe(false)
   })
 
-  it('⭐ 头像旁文案 = <username>的金句听读；用户名 / 译文 / 维度标签统一 20px', () => {
+  it('⭐ 头像旁文案 = <username>的句拼:；用户名 / 译文 / 维度标签统一 20px', () => {
     const { ctx, texts } = fakeCtx()
     drawShareCard(ctx, MODEL, { avatar: null, qr: null })
-    const name = texts.find((t) => t.text === 'fei的金句听读')
+    const name = texts.find((t) => t.text === 'fei的句拼:')
     expect(name).toBeTruthy()
     expect(name?.font).toContain('20px')
-    expect(texts.some((t) => t.text === 'fei的听读挑战')).toBe(false)
+    expect(texts.some((t) => t.text === 'fei的金句听读')).toBe(false)
 
     const trans = texts.find((t) => t.text.startsWith('悲观'))
     expect(trans?.font).toContain('20px')

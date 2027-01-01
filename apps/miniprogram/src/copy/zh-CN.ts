@@ -939,7 +939,7 @@ export const COPY = {
       shareCardCanvas: {
         drawAvatar: '句',
         drawQr: '小程序码',
-        drawShareCard: `的${TERMS.goldQuote}听读`,
+        drawShareCard: '的句拼:',
       },
       // lib/share-card-export.ts
       shareCardExport: {

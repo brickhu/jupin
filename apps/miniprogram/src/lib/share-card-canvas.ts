@@ -499,7 +499,7 @@ export function drawShareCard(
 
   const nameX = PAD + AVATAR_SIZE + 16
   const nameMax = voiceRight - 40 - nameX - 16
-  /** 头像旁：`<username>的金句听读`（用户 2026-12-17 改文案，20px） */
+  /** 头像旁：`<username>的句拼:`（2027-01-01 改文案，20px） */
   const nameBase = String(model.nickname || COPY.messages.common.appUser).trim() + COPY.messages.lib.shareCardCanvas.drawShareCard
   let name = nameBase
   setFont(ctx, NAME_FONT, FONT_FAMILY, '500')
