@@ -23,6 +23,7 @@ import {
   leaderboardCardOf,
   leaderboardSentenceOf,
   myChallengeCountTextOf,
+  sentenceReadersTextOf,
   type LeaderboardCardView,
 } from '../../../lib/leaderboard-view'
 import { COPY } from '../../../copy/zh-CN'
@@ -46,6 +47,8 @@ type MyCardRow = LeaderboardCardView & {
   submissionId: string
   /** 「你累计挑战 N 次」—— 当前卡对应的战绩状态行 */
   myText: string
+  /** 「累计 N 人跟读」—— 当前句的总跟读人数 */
+  readerCountText: string
 }
 
 /** 一条参与记录 → 排行榜同形卡片（复用同一份纯映射，页面不另拼一套） */
@@ -84,6 +87,7 @@ function rowsOf(items: readonly ParticipationRecord[], profile: { nickname: stri
       ...card,
       articleId: r.articleId,
       myText: myChallengeCountTextOf(r),
+      readerCountText: sentenceReadersTextOf(r),
       submissionId: r.bestSubmissionId ?? '',
     }
   })
@@ -117,6 +121,8 @@ Page({
     current: 0,
     /** 当前卡对应的「你累计挑战 N 次」 */
     myText: '',
+    /** 当前卡对应的「累计 N 人跟读」 */
+    readerCountText: '',
     /** 当前显示逐词底色的卡 articleId；空串 = 先透明等滑屏动画结束 */
     revealArticleId: '',
     ctaText: COPY.messages.lib.leaderboardView.myStandingOfCtaText,
@@ -214,6 +220,7 @@ Page({
         current,
         position: current + 1,
         myText: rows[current]?.myText ?? '',
+        readerCountText: rows[current]?.readerCountText ?? '',
         revealArticleId: '',
         'wordScore.visible': false,
       }, () => {
@@ -256,6 +263,7 @@ Page({
         current: win.current,
         position: this.windowOffset + win.current + 1,
         myText: win.rows[win.current]?.myText ?? this.data.myText,
+        readerCountText: win.rows[win.current]?.readerCountText ?? this.data.readerCountText,
         total: Number(res.total) || this.data.total,
       })
     } catch (err) {
@@ -290,6 +298,7 @@ Page({
         current: win.current,
         position: this.windowOffset + win.current + 1,
         myText: win.rows[win.current]?.myText ?? this.data.myText,
+        readerCountText: win.rows[win.current]?.readerCountText ?? this.data.readerCountText,
         total: Number(res.total) || this.data.total,
       })
     } catch (err) {
@@ -311,6 +320,7 @@ Page({
       current,
       position: this.windowOffset + current + 1,
       myText: row.myText,
+      readerCountText: row.readerCountText,
     })
     void this.syncCurrentLike(row)
   },

@@ -7,6 +7,7 @@ import {
   leaderboardSentenceOf,
   myChallengeCountTextOf,
   myStandingOf,
+  sentenceReadersTextOf,
   newestRowOf,
   type SentenceView,
 } from './leaderboard-view'
@@ -135,6 +136,13 @@ describe('排行榜卡片视图（leaderboard-view）', () => {
     expect(myChallengeCountTextOf({ attempts: 1 })).toBe('你累计挑战1次')
     expect(myChallengeCountTextOf({ attempts: 0 })).toBe('你累计挑战0次')
     expect(myChallengeCountTextOf(null)).toBe('你累计挑战0次')
+  })
+
+  it('我的跟读主按钮下方：累计 N 人跟读取该句总参与人数 participantCount（含自己）', () => {
+    expect(sentenceReadersTextOf({ participantCount: 1 })).toBe('累计1人跟读')
+    expect(sentenceReadersTextOf({ participantCount: 12 })).toBe('累计12人跟读')
+    expect(sentenceReadersTextOf({ participantCount: 0 })).toBe('累计0人跟读')
+    expect(sentenceReadersTextOf(null)).toBe('累计0人跟读')
   })
 
   it('最新参与一行：发起第 N 次挑战 + 最佳战绩 X（N=attempts，X=bestScore），时间取 lastAt', () => {

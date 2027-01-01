@@ -91,6 +91,17 @@ describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
     expect(PAGE).toContain('backToHome(row.articleId)')
   })
 
+  it('⭐ 主按钮下方显示当前句「累计N人跟读」，随切卡更新并点击回首页锁定当前句', () => {
+    expect(PAGE).toContain('sentenceReadersTextOf(r)')
+    expect(PAGE).toContain('readerCountText: sentenceReadersTextOf(r)')
+    expect(WXML).toContain('{{readerCountText}}')
+    expect(WXML.indexOf('{{readerCountText}}')).toBeGreaterThan(WXML.indexOf('{{ctaText}}'))
+    const tail = WXML.slice(WXML.indexOf('{{ctaText}}'))
+    expect(tail).toContain('bindtap="onChallengeTap"')
+    expect(PAGE).toContain('readerCountText: row.readerCountText')
+    expect(PAGE).toContain('readerCountText: win.rows[win.current]?.readerCountText')
+  })
+
   it('⭐ 词块底色只在切卡动画结束后揭示：reveal 绑当前 articleId，切走复位、切回复播', () => {
     expect(WXML).toContain('reveal="{{revealArticleId === item.articleId}}"')
     expect(PAGE).toContain("revealArticleId: ''")

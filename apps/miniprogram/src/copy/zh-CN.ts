@@ -1226,6 +1226,8 @@ export const COPY = {
       meParticipations: {
         myChallengeCountOf: `你累计${TERMS.challenge}`,
         myChallengeCountOf2: '次',
+        sentenceReadersOf: '累计',
+        sentenceReadersOf2: '人跟读',
         toRowLabel: '准确度',
         toRowLabel2: '流利度',
         toRowLabel3: '标准度',

@@ -191,6 +191,22 @@ export function myChallengeCountTextOf(
   )
 }
 
+/**
+ * 我的跟读列表主按钮下方：`累计 N 人跟读`。
+ * ⚠️ N 用 `participantCount`（当前句总参与人数，含自己），不是 `attempts`。
+ */
+export function sentenceReadersTextOf(
+  record: Pick<ParticipationRecord, 'participantCount'> | null | undefined,
+): string {
+  const raw = Number(record?.participantCount)
+  const count = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0
+  return (
+    COPY.messages.pages.meParticipations.sentenceReadersOf +
+    count +
+    COPY.messages.pages.meParticipations.sentenceReadersOf2
+  )
+}
+
 export interface NewestRowView {
   participationId: string
   userId: number

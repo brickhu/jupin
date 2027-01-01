@@ -83,6 +83,12 @@
       <ui-icon class="text-xl" name="local:mic" />
       <text class="text-sm leading-[40rpx]">{{ctaText}}</text>
     </view>
+
+    <!-- 当前句累计跟读人数 → 回首页并锁定这一句 -->
+    <view wx:if="{{total > 0}}" class="flex-none mt-[28rpx] px-5 flex items-center justify-center"
+          bindtap="onChallengeTap" hover-class="active__opacity-60">
+      <text class="text-xs leading-tight text-page-on/50">{{readerCountText}}</text>
+    </view>
   </view>
 
   <!-- 点词块：统一的词级评分明细面板（与排行榜 / 确认页共用 word-score-sheet） -->
