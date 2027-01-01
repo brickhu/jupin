@@ -32,4 +32,14 @@ describe('首页浏览态底部 · 未加入用户的参与态', () => {
     expect(CONTROLLER).toContain('patchCurrent(id)')
     expect(CONTROLLER).toContain('unsubMe?.()')
   })
+
+  it('⭐ 从二级页返回只恢复界面，不无条件重拉参与 / 统计，避免底部条先消失再恢复', () => {
+    const start = CONTROLLER.indexOf('  function onShow(): void {')
+    const end = CONTROLLER.indexOf('  function onHide(): void {', start)
+    const onShow = CONTROLLER.slice(start, end)
+    expect(onShow).toContain('resetMicPermissionCache()')
+    expect(onShow).not.toContain('refreshParticipationAuthoritative')
+    expect(onShow).not.toContain('refreshSecondary')
+    expect(onShow).not.toContain('patchCurrent')
+  })
 })

@@ -21,6 +21,7 @@ import { BRAND, isEnergyPassActive } from '@jushuo/shared'
 
 import { takePendingLocate } from '../../lib/pending-locate'
 import { takePendingToast } from '../../lib/pending-toast'
+import { takeReturnRefresh } from '../../lib/return-refresh'
 import { AUTH_RETRY_HINT, ensureAuthed, refreshMe } from '../../lib/auth'
 import { syncStreak } from '../../lib/streak-sync'
 import { shouldFlashStreak } from '../../lib/streak-flash'
@@ -338,8 +339,9 @@ Page({
     this.syncNav()
     const pendingToast = takePendingToast()
     if (pendingToast) wx.showToast({ title: pendingToast, icon: 'none' })
-    /** 回到首页（含从通知中心返回）重新拉未读数 —— 不轮询 */
-    this.refreshNotificationUnread()
+    /** 未读数只在首次 / 身份变化 / 通知页真的标过已读（脏标记）时才拉，普通返回不发请求 */
+    if (takeReturnRefresh('notifications')) this.refreshNotificationUnread()
+    else this.syncNotificationUnreadForUser()
     const pickId = takePendingLocate()
     if (pickId) this.data.scratch.controller?.locate(pickId)
     this.data.scratch.controller?.onShow()
@@ -1013,9 +1015,9 @@ Page({
   },
 
   /**
-   * ⭐ 首页底部「N 条未读」的取数：只在 onShow / 身份变化时拉，不轮询。
+   * ⭐ 首页底部「N 条未读」的取数：只在首次 / 身份变化 / 通知页标已读脏标记后拉，不轮询。
    * · 未登录 / 未加入（uid 0）→ 0 条未读，不发请求；
-   * · 请求失败保留旧值（不把未知写成 0），下次 onShow 再试；
+   * · 请求失败保留旧值（不把未知写成 0），等下一次通知页标脏 / 身份变化 / 重新打开首页再试；
    * · seq 只认最后一次回包，避免慢请求覆盖新数。
    */
   refreshNotificationUnread(): void {
@@ -1034,7 +1036,7 @@ Page({
         this.setData({ notificationUnreadCount: res.unreadCount })
       })
       .catch(() => {
-        /* 保留旧值；下次 onShow 再试 */
+        /* 保留旧值；等下一次通知页标脏 / 身份变化 / 重新打开首页再试 */
       })
   },
 

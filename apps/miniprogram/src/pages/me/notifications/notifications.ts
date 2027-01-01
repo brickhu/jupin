@@ -3,6 +3,7 @@ import { attachAvatarSrc } from '../../../lib/avatar'
 import { navPadTop, notifyNavScroll } from '../../../lib/nav'
 import { notificationRowOf, type NotificationRowView } from '../lib/notifications-view'
 import { backToHome, go } from '../../../lib/route'
+import { markReturnRefresh } from '../../../lib/return-refresh'
 import { COPY } from '../../../copy/zh-CN'
 
 /**
@@ -115,6 +116,8 @@ Page({
     if (!row) return
 
     if (!row.read) {
+      /** 标已读会改变首页未读数：给返回刷新留脏标记，首页 onShow 才按需重拉 */
+      markReturnRefresh('notifications')
       const rows = this.data.rows.slice()
       rows[index] = { ...row, read: true }
       this.setData({ rows, unreadCount: Math.max(0, this.data.unreadCount - 1) })
@@ -140,6 +143,7 @@ Page({
     this.setData({ readingAll: true })
     try {
       const res = await markNotificationsRead({ all: true })
+      markReturnRefresh('notifications')
       this.setData({
         unreadCount: res.unreadCount,
         readingAll: false,

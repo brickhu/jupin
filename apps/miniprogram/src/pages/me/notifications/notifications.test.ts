@@ -66,10 +66,12 @@ describe('通知中心页', () => {
     expect(TS).toContain('backToHome(row.homeArticleId)')
     expect(TS).toContain('void go(row.url)')
     expect(TS).toContain('markNotificationsRead({ ids: [row.id] })')
+    expect(TS).toContain("markReturnRefresh('notifications')")
   })
 
   it('全部已读：markNotificationsRead({ all: true })，并把行都画成已读', () => {
     expect(TS).toContain('markNotificationsRead({ all: true })')
+    expect(TS).toContain("markReturnRefresh('notifications')")
     expect(WXML).toContain('bindtap="onReadAll"')
     expect(WXML).toContain('全部已读')
     expect(TS).toContain('rows: this.data.rows.map((r) => (r.read ? r : { ...r, read: true }))')

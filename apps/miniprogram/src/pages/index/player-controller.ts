@@ -2214,14 +2214,12 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
     if (destroyed) return
     /** 从系统设置 / 后台回来可能改过权限：不要拿上次的 granted 缓存下结论 */
     resetMicPermissionCache()
-    /** 回到本页：只恢复界面数据（不自动续播 —— 恢复只能点句子空白处） */
-    if (current?.articleId) {
-      void refreshParticipationAuthoritative(current.articleId)
-        .then(() => patchCurrent(current!.articleId))
-        .catch(() => {})
-      /** 回到页面算一次状态切换：强制刷新一次人数/头像 */
-      void refreshSecondary(current.articleId, true).catch(() => {})
-    }
+    /**
+     * ⚠️ 返回本页只恢复界面，不无条件重拉参与 / 人数 / 头像：
+     *    之前这里每次返回都调 refreshParticipationAuthoritative（会先清掉 store 里的参与记录
+     *    ⇒ 底部 dockReady=false ⇒ 底部条先隐藏、接口回来再显示；生产慢网肉眼可见）。
+     *    真实变更入口（确认成绩 / 身份变化 / 滑动到新句 / 定位新句）各自按需刷新。
+     */
   }
 
   function onHide(): void {

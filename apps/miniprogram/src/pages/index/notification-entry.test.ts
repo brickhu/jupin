@@ -49,9 +49,11 @@ describe('首页未读通知入口', () => {
     expect(PAGE).toContain("import { openNotificationsPage } from '../../lib/challenges'")
   })
 
-  it('未读数在 onShow 重拉（从通知中心回来即更新）；身份变化才补拉；不轮询', () => {
+  it('未读数只在首页首次 / 身份变化 / 通知页标已读脏标记后拉；普通二级页返回不请求', () => {
     const onShow = PAGE.slice(PAGE.indexOf('  onShow() {'), PAGE.indexOf('  onHide() {'))
-    expect(onShow).toContain('this.refreshNotificationUnread()')
+    expect(onShow).toContain("if (takeReturnRefresh('notifications')) this.refreshNotificationUnread()")
+    expect(onShow).toContain('else this.syncNotificationUnreadForUser()')
+    expect(PAGE).toContain("import { takeReturnRefresh } from '../../lib/return-refresh'")
     expect(PAGE).toContain('this.syncNotificationUnreadForUser()')
     expect(PAGE).toContain('fetchNotificationUnreadCount()')
     expect(PAGE).toContain('if (!uid) {')
