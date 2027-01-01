@@ -12,6 +12,7 @@ import { AUTH_RETRY_HINT, ensureAuthed } from '../../../lib/auth'
 import { resolveAvatarSrc } from '../../../lib/avatar'
 import { navPadTop } from '../../../lib/nav'
 import { playAudioUrl, stopAudio } from '../../../lib/playback'
+import { stopUserVoiceChannel } from '../../../lib/audio/user-voice-channel'
 import { refinedWordSegmentOf } from '../../../lib/audio/word-segment'
 import { ROUTES, backToHome, go } from '../../../lib/route'
 import * as me from '../../../lib/store'
@@ -158,10 +159,12 @@ Page({
 
   onHide() {
     this.cancelWordSpeak()
+    stopUserVoiceChannel()
   },
 
   onUnload() {
     this.cancelWordSpeak()
+    stopUserVoiceChannel()
   },
 
   onRetry() {
@@ -293,7 +296,10 @@ Page({
   moveTo(current: number) {
     const row = this.data.rows[current]
     if (!row) return
+    if (current === this.data.current) return
     this.cancelWordSpeak()
+    /** 切卡立即停上一张录音并作废在途取音；current 变化驱动新卡进入 loading → 自动播放 */
+    stopUserVoiceChannel()
     this.setData({
       current,
       position: this.windowOffset + current + 1,
@@ -302,13 +308,21 @@ Page({
     void this.syncCurrentLike(row)
   },
 
+  /**
+   * ⭐ 滑屏一开始就换 current：旧卡 `autoplay` 变 false（停声 + 作废取音），
+   *    新卡 `autoplay` 变 true（loading → 加载完成自动播放）。
+   */
+  onSwiperTransition(e: WechatMiniprogram.CustomEvent<{ current?: number }>) {
+    const current = Number(e.detail?.current)
+    if (!Number.isFinite(current)) return
+    if (current < 0 || current >= this.data.rows.length) return
+    this.moveTo(current)
+  },
+
   /** swiper 翻到下一张（swiper 自己的滑动 + 顶部箭头都走同一条 current） */
   onSwiperChange(e: WechatMiniprogram.CustomEvent<{ current?: number }>) {
     const current = Number(e.detail?.current) || 0
-    if (current !== this.data.current) {
-      const row = this.data.rows[current]
-      if (row) this.moveTo(current)
-    }
+    this.moveTo(current)
     /** 滑到离已加载末尾 3 张以内就拉下一批 —— 用户感觉不到「页」的存在 */
     if (current >= this.data.rows.length - 3) void this.loadMore()
     /** 滑回窗口头部且前面还有历史记录时补回上一页 */

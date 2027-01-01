@@ -12,7 +12,8 @@ const PAGE_JSON = JSON.parse(read('./participations.json')) as {
 describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
   it('整屏固定 + 横向 swiper，不再使用纵向列表', () => {
     expect(WXML).toContain('h-screen overflow-hidden')
-    expect(WXML).toContain('<swiper class="h-full" current="{{current}}" duration="300" bindchange="onSwiperChange">')
+    expect(WXML).toContain('<swiper class="h-full" current="{{current}}" duration="300"')
+    expect(WXML).toContain('bindtransition="onSwiperTransition" bindchange="onSwiperChange">')
     expect(WXML).toContain('<view class="h-full box-border px-5">')
     expect(WXML).toContain('{{position}}')
     expect(WXML).not.toContain('<scroll-view')
@@ -47,6 +48,11 @@ describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
     expect(WXML).toContain('submission-id="{{wordScore.submissionId}}"')
     expect(PAGE).toContain('fetchSubmissionAudio')
     expect(PAGE).toContain('submissionId: r.bestSubmissionId ??')
+    /** 切卡自动播放：当前卡 autoplay，滑屏开始停旧并作废取音，新卡 loading → 播放 */
+    expect(WXML).toContain('autoplay="{{current === index}}"')
+    expect(PAGE).toContain('onSwiperTransition(')
+    expect(PAGE).toContain('stopUserVoiceChannel()')
+    expect(PAGE).toContain('this.setData({\n      current,')
   })
 
   it('数据映射复用排行榜同一套 leaderboardCardOf / leaderboardSentenceOf / myStandingOf', () => {
