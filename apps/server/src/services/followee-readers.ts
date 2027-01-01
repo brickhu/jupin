@@ -1,6 +1,6 @@
 /**
  * ⭐ **关注的人跟读者**（prd §7.1c，2026-12-27 定；2027-01-01 精简）——
- *    句屏「飞等N人参与」点名的数据源。
+ *    句屏「飞等N人跟读」点名的数据源。
  *
  * 只是 `user_follows × participations × users` 的一个**观看者相关读模型**：
  *   · 谁：观看者关注的人（`user_follows.follower_id = viewerId`）；单向关注，不是好友；
@@ -20,7 +20,7 @@ import { db } from '../db'
 import { participations, userFollows, users } from '../db/schema'
 import { confirmedParticipation } from './participation-filter'
 
-/** 文案只点名最后参与的一位（其余人数并入「等 N 人参与」的总人数） */
+/** 文案只点名最后参与的一位（其余人数并入「等 N 人跟读」的总人数） */
 export const FOLLOWEE_READERS_MAX = 1
 
 export async function followeeReadersOf(

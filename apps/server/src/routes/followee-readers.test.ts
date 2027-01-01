@@ -12,7 +12,7 @@ const PLAYLIST = read('../services/playlist.ts')
 
 /**
  * ⭐ 关注的人跟读者（prd §7.1c，2026-12-27）：
- *   player 的「飞等N人参与」点名数据 —— 按观看者算、批量、最多一位（最后参与）。
+ *   player 的「飞等N人跟读」点名数据 —— 按观看者算、批量、最多一位（最后参与）。
  */
 describe('关注的人跟读者 API', () => {
   it('挂在鉴权的 /api/user/followee-readers 下、批量 ≤100', () => {
