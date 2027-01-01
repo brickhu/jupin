@@ -223,6 +223,7 @@ Page({
       participationId: '',
       canListen: true,
       recordingHidden: false,
+      requireAuth: false,
       audioSrc: '',
     },
     /** 扫码回流弹层：TA 的战绩（prd §7.11a） */
@@ -525,6 +526,7 @@ Page({
           participationId: '',
           canListen: true,
           recordingHidden: false,
+          requireAuth: false,
           audioSrc: '',
         },
       })
@@ -898,6 +900,7 @@ Page({
         recordingHidden:
           !this.data.sharedInvite.audioSrc &&
           this.data.sharedInvite.card?.showRecording === false,
+        requireAuth: true,
         audioSrc: this.data.sharedInvite.audioSrc,
       },
     })

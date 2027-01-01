@@ -45,6 +45,7 @@ describe('我的跟读 · 复刻听读排行榜横向 swiper 版式', () => {
     expect(WXML).toContain('bind:like="onLike"')
     /** 我的录音走本人提交通道：关闭榜单收听也能回听 */
     expect(WXML).toContain('submissionId="{{item.submissionId}}"')
+    expect(WXML).toContain('requireAuth="{{false}}"')
     expect(WXML).toContain('submission-id="{{wordScore.submissionId}}"')
     expect(PAGE).toContain('fetchSubmissionAudio')
     expect(PAGE).toContain('submissionId: r.bestSubmissionId ??')

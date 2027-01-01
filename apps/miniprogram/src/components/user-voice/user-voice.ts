@@ -27,6 +27,7 @@ import {
   recordingAccessOf,
   showRecordingBlockedToast,
 } from '../../lib/recording-access'
+import { ensureCanListen, isListenAuthed } from '../../lib/listen-auth'
 import { COPY } from '../../copy/zh-CN'
 
 /** 旁路通道当前位置（秒） */
@@ -105,6 +106,11 @@ Component({
     canListen: { type: Boolean, value: true },
     /** 录音主人关闭了榜单收听（true = 锁图标，点击 toast；不请求、不自动播） */
     recordingHidden: { type: Boolean, value: false },
+    /**
+     * 公开用户录音需要已加入才能收听（false = 本人本机录音 / 本人页面，不拦）。
+     * 未加入点击会弹「需要加入后才能收听」，确认后跳加入页；自动播放静默跳过。
+     */
+    requireAuth: { type: Boolean, value: false },
   },
 
   data: {
@@ -127,6 +133,8 @@ Component({
     autoKey: '',
     /** 组件是否已 ready（observer 在 attach 前也会触发） */
     ready: false,
+    /** 正在弹加入面板：避免连续点击叠多个 modal */
+    authing: false,
   },
 
   observers: {
@@ -138,7 +146,7 @@ Component({
      * ⚠️ 排行榜 swiper 的 current 变化会让所有卡片的 autoplay 一起翻转：
      *    旧卡 stop（不碰新卡已接管的通道），新卡立即 loading → 播放。
      */
-    'autoplay, src, submissionId, participationId, canListen, recordingHidden'() {
+    'autoplay, src, submissionId, participationId, canListen, recordingHidden, requireAuth'() {
       this.syncAutoPlay()
     },
   },
@@ -270,6 +278,7 @@ Component({
         this.data.participationId,
         this.data.canListen ? '1' : '0',
         this.data.recordingHidden ? '1' : '0',
+        this.data.requireAuth ? '1' : '0',
       ].join('|')
       if (key === this.data.autoKey) return
       this.data.autoKey = key
@@ -291,6 +300,8 @@ Component({
      * 只从「未播」启动一次；用户已手动点击（loading / paused）时不抢状态。
      */
     autoPlay(): void {
+      /** 未加入：自动播放静默跳过（不取音、不弹加入面板；点击按钮才弹） */
+      if (this.data.requireAuth && !isListenAuthed()) return
       if (this.access() !== 'allowed') return
       if (!this.hasSource()) return
       if (this.data.state !== 'idle' || this.data.starting) return
@@ -423,6 +434,21 @@ Component({
     },
 
     async onTap() {
+      /**
+       * 公开用户录音：未加入不能收听。点击直接弹「需要加入后才能收听」面板，
+       * 确认后由 listen-auth 统一跳加入页；已加入（本地身份快照在）同步放行，
+       * 不破坏「第一次点击同步进入 loading」。
+       */
+      if (this.data.requireAuth && !isListenAuthed()) {
+        if (this.data.authing) return
+        this.data.authing = true
+        try {
+          const ok = await ensureCanListen()
+          if (!ok) return
+        } finally {
+          this.data.authing = false
+        }
+      }
       const access = this.access()
       if (access !== 'allowed') {
         /** 不允许收听：统一由组件 toast 原因（不取音、不进入 loading） */

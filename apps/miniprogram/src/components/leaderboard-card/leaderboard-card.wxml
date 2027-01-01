@@ -15,7 +15,7 @@
       <user-voice reverse="{{true}}" compact="{{true}}" durationMs="{{durationMs}}" participationId="{{participationId}}"
                   submissionId="{{submissionId}}"
                   src="{{audioSrc}}" recording-hidden="{{!showRecording}}" can-listen="{{canListen}}"
-                  autoplay="{{autoplay}}"
+                  autoplay="{{autoplay}}" require-auth="{{requireAuth}}"
                   bind:error="onVoiceError" />
     </view>
   </view>

@@ -59,6 +59,19 @@ export type MeFetchResult =
  */
 export const AUTH_RETRY_HINT = COPY.messages.lib.auth.authRetryHint
 
+/** 统一拦截弹窗的文案（默认是通用「请加入后继续」；特定动作可传自己的文案） */
+export interface AuthPrompt {
+  title: string
+  content: string
+  confirmText: string
+}
+
+const DEFAULT_JOIN_PROMPT: AuthPrompt = {
+  title: COPY.messages.lib.auth.promptJoinTitle,
+  content: COPY.messages.lib.auth.promptJoinContent,
+  confirmText: COPY.messages.lib.auth.promptJoinConfirmText,
+}
+
 /**
  * ⭐ 本机此刻"有没有记录" —— **只读、不发请求**，给界面用（header 那一格）。
  * ⚠️ 它读的是最近一次问到的快照（`userInfo !== null` = 有记录），
@@ -178,7 +191,9 @@ setNotRegisteredHandler(() => {
  * ⚠️ 本函数自己只做决定 + 跳页，**不弹提示**：提示归调用方的界面（toast / 页面红字），
  *    因为只有调用方知道此刻用户在看哪里。
  */
-export async function ensureAuthed(opts: { needProfile?: boolean } = {}): Promise<AuthResult> {
+export async function ensureAuthed(
+  opts: { needProfile?: boolean; prompt?: AuthPrompt } = {},
+): Promise<AuthResult> {
   // ① 最近一次已经问到"有记录"：直接放行
   if (isAuthed()) {
     if (!opts.needProfile) return 'joined'
@@ -192,7 +207,7 @@ export async function ensureAuthed(opts: { needProfile?: boolean } = {}): Promis
    *       'unknown'（问不到）时**不许**当成"未注册"。
    */
   if (me.getState().session === 'ready') {
-    if (await promptJoin()) goJoin()
+    if (await promptJoin(opts.prompt)) goJoin()
     return 'not-joined'
   }
 
@@ -200,7 +215,7 @@ export async function ensureAuthed(opts: { needProfile?: boolean } = {}): Promis
   const r = await refreshMe()
   if (r === 'joined') return 'joined'
   if (r === 'unregistered') {
-    if (await promptJoin()) goJoin()
+    if (await promptJoin(opts.prompt)) goJoin()
     return 'not-joined'
   }
   // 问不到：不跳页，也不标 ready（界面画「重新连接」）
@@ -262,13 +277,13 @@ export async function requireIdentity(): Promise<void> {
  * ⚠️ **顶栏那颗「加入」按钮不走这里**（见 `retryAuth`）：用户自己就是想加入，
  *    再问一遍"要不要加入"是多余的一步。
  */
-function promptJoin(): Promise<boolean> {
+function promptJoin(prompt: AuthPrompt = DEFAULT_JOIN_PROMPT): Promise<boolean> {
   return new Promise((resolve) => {
     try {
       wx.showModal({
-        title: COPY.messages.lib.auth.promptJoinTitle,
-        content: COPY.messages.lib.auth.promptJoinContent,
-        confirmText: COPY.messages.lib.auth.promptJoinConfirmText,
+        title: prompt.title,
+        content: prompt.content,
+        confirmText: prompt.confirmText,
         cancelText: COPY.messages.common.cancel,
         success: (res) => resolve(res.confirm === true),
         fail: () => resolve(false),

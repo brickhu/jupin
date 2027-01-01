@@ -50,6 +50,7 @@
                               submissionId="{{item.submissionId}}"
                               timeText="{{item.timeText}}" likeCount="{{item.likeCount}}" liked="{{item.liked}}"
                               canListen="{{true}}"
+                              requireAuth="{{false}}"
                               autoplay="{{current === index}}"
                               bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError"
                               bind:wordtap="onWordPlay" bind:wordlongpress="onWordLongPress" />

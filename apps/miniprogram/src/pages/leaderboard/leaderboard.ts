@@ -19,6 +19,7 @@ import { ROUTES, backToHome, go } from '../../lib/route'
 import * as me from '../../lib/store'
 import { wordScoreDetailsOf, type WordScoreDetail } from '../../lib/word-score-detail'
 import { recordingAccessOf, showRecordingBlockedToast } from '../../lib/recording-access'
+import { ensureCanListen } from '../../lib/listen-auth'
 
 import {
   leaderboardCardOf,
@@ -85,6 +86,7 @@ Page({
       participationId: '',
       canListen: true,
       recordingHidden: false,
+      requireAuth: true,
     },
     /** 长按词块后取该词的完整明细（页面级 spinner，不用 wx.showLoading toast） */
     wordDetailLoading: false,
@@ -345,6 +347,7 @@ Page({
    * · 加载中 → 出声后 loading 图标换声波图标 → 播完（onEnded）才收；
    * · 同一词加载 / 播放中重复短按直接忽略；换词旧请求按 token 作废；
    * · 主人关闭收听：与录音按钮同一套判定，统一 toast 原因（不取音）；未参与也可听。
+   * · 未加入用户不能收听：点击先弹加入面板，确认后跳加入页。
    */
   async onWordPlay(e: WechatMiniprogram.CustomEvent<{ index?: number; participationId?: string }>) {
     const index = Number(e.detail?.index)
@@ -352,6 +355,8 @@ Page({
     if (!Number.isFinite(index) || index < 0 || !participationId) return
     const row = this.data.rows.find((r) => r.participationId === participationId)
     if (!row) return
+    const canListen = await ensureCanListen()
+    if (!canListen) return
     const access = recordingAccessOf({
       recordingHidden: row.showRecording === false,
     })
@@ -485,6 +490,7 @@ Page({
           participationId,
           canListen: true,
           recordingHidden: row?.showRecording === false,
+          requireAuth: true,
         },
       })
     } catch (err) {

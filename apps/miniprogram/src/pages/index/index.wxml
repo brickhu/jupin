@@ -89,6 +89,7 @@
   <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}" submission-id="{{wordScore.submissionId}}"
                     participation-id="{{wordScore.participationId}}" can-listen="{{wordScore.canListen}}"
                     recording-hidden="{{wordScore.recordingHidden}}" audio-src="{{wordScore.audioSrc}}"
+                    require-auth="{{wordScore.requireAuth}}"
                     bind:close="onWordScoreClose" />
 
   <!-- 确认结果的全屏 Three 闪屏：flashies-three 常驻挂载，页面 selectComponent('#flashies-flow') 调 show/translate/hide；

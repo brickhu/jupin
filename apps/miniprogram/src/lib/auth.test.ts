@@ -146,6 +146,29 @@ describe('ensureAuthed —— 动手前的门禁（它绝不注册）', () => {
     expect(nav).toEqual(['to:/pages/join/join'])
   })
 
+  it('⭐⭐ 支持按动作自定义拦截文案（收听门禁）', async () => {
+    store.clearIdentity()
+    modalConfirm = false
+    await expect(
+      auth.ensureAuthed({
+        prompt: {
+          title: '需要加入后才能收听',
+          content: '加入句拼后才能收听其他用户的录音',
+          confirmText: '确认加入',
+        },
+      }),
+    ).resolves.toBe('not-joined')
+    expect(modals).toEqual([
+      {
+        title: '需要加入后才能收听',
+        content: '加入句拼后才能收听其他用户的录音',
+        confirmText: '确认加入',
+        cancelText: '取消',
+      },
+    ])
+    expect(nav).toEqual([])
+  })
+
   it('⭐⭐ 顶栏「加入」按钮（retryAuth）**不弹**拦截框，直接去加入页', async () => {
     store.clearIdentity()
     await auth.retryAuth()

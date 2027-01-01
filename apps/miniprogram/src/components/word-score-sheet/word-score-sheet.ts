@@ -6,6 +6,7 @@ import { playAudioUrl, stopAudio } from '../../lib/playback'
 import { refinedWordSegmentOf } from '../../lib/audio/word-segment'
 import { wordScoreViewOf, type WordScoreDetail } from '../../lib/word-score-detail'
 import { recordingAccessOf, showRecordingBlockedToast } from '../../lib/recording-access'
+import { ensureCanListen } from '../../lib/listen-auth'
 import { COPY } from '../../copy/zh-CN'
 
 /**
@@ -57,6 +58,8 @@ Component({
     audioSrc: { type: String, value: '' },
     /** 这条参与的主人关闭了榜单收听：不取音，统一 toast「用户未开放这条语音」 */
     recordingHidden: { type: Boolean, value: false },
+    /** 公开用户录音需已加入才能收听（false = 确认页 / 最佳战绩 / 我的跟读等本人场景） */
+    requireAuth: { type: Boolean, value: false },
   },
 
   data: {
@@ -101,6 +104,11 @@ Component({
 
     /** 只播这个词在「这一遍」录音里的那一段 */
     async onPlayMine() {
+      /** 未加入先弹「需要加入后才能收听」面板；确认后跳加入页 */
+      if (this.data.requireAuth) {
+        const ok = await ensureCanListen()
+        if (!ok) return
+      }
       const access = recordingAccessOf({
         recordingHidden: this.data.recordingHidden,
         canListen: this.data.canListen,

@@ -89,7 +89,7 @@
   <!-- 点词块：统一的词级评分明细面板（与确认页 / 最佳战绩共用 word-score-sheet） -->
                   <word-score-sheet show="{{wordScore.visible}}" detail="{{wordScore.detail}}"
                     participation-id="{{wordScore.participationId}}" can-listen="{{wordScore.canListen}}"
-                    recording-hidden="{{wordScore.recordingHidden}}"
+                    recording-hidden="{{wordScore.recordingHidden}}" require-auth="{{wordScore.requireAuth}}"
                     bind:close="onWordScoreClose" />
 
   <!-- -- 给改代码的人 -- ⭐ 单击词块：该用户这个词的录音提示条（同首页样式；单词按分数上分值色 + 后面跟分数数值） -- -->

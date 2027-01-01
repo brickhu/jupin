@@ -807,6 +807,9 @@ export const COPY = {
       // lib/auth.ts
       auth: {
         authRetryHint: '没连上服务器，检查网络后再点一次',
+        listenPromptConfirmText: '确认加入',
+        listenPromptContent: '加入句拼后才能收听其他用户的录音',
+        listenPromptTitle: '需要加入后才能收听',
         promptJoinConfirmText: '加入',
         promptJoinContent: '该功能需要加入句拼后才能继续使用',
         promptJoinTitle: '请加入后继续',

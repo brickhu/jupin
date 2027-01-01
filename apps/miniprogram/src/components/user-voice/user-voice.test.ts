@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   pauseAudio: vi.fn(),
   resumeAudio: vi.fn(),
   showToast: vi.fn(),
+  ensureCanListen: vi.fn(),
+  isListenAuthed: vi.fn(),
 }))
 
 vi.mock('../../lib/api/client', () => ({
@@ -43,6 +45,11 @@ vi.mock('../../lib/audio/play', () => ({
   resumeAudio: mocks.resumeAudio,
   stopAudio: mocks.stopAudio,
   playbackTime: () => 0,
+}))
+
+vi.mock('../../lib/listen-auth', () => ({
+  ensureCanListen: mocks.ensureCanListen,
+  isListenAuthed: mocks.isListenAuthed,
 }))
 
 const events: { name: string; detail: unknown }[] = []
@@ -100,6 +107,10 @@ beforeEach(() => {
   mocks.stopVoice.mockReset()
   mocks.stopAudio.mockReset()
   mocks.showToast.mockReset()
+  mocks.ensureCanListen.mockReset()
+  mocks.ensureCanListen.mockResolvedValue(true)
+  mocks.isListenAuthed.mockReset()
+  mocks.isListenAuthed.mockReturnValue(true)
 })
 
 afterEach(() => {
@@ -351,5 +362,72 @@ describe('user-voice · 自动播放与共享通道', () => {
     ;(newCard.stop as () => void)()
     expect(mocks.stopVoice).toHaveBeenCalled()
     expect(newCard.data).toMatchObject({ state: 'idle' })
+  })
+})
+
+describe('user-voice · 未加入用户不能收听', () => {
+  it('⭐ 未加入点击公开录音：先弹加入门禁，不进入 loading、不取音', async () => {
+    await import('./user-voice')
+    mocks.isListenAuthed.mockReturnValue(false)
+    const gate = deferred<boolean>()
+    mocks.ensureCanListen.mockReturnValue(gate.promise)
+    const inst = mount({ participationId: 'p1', requireAuth: true })
+
+    const tap = (inst.onTap as () => Promise<void>)()
+    expect(mocks.ensureCanListen).toHaveBeenCalledTimes(1)
+    expect(inst.data).toMatchObject({ state: 'idle' })
+    expect(mocks.fetchParticipationAudio).not.toHaveBeenCalled()
+    expect(mocks.playVoice).not.toHaveBeenCalled()
+
+    gate.resolve(false)
+    await tap
+    await flush()
+    expect(inst.data).toMatchObject({ state: 'idle' })
+    expect(mocks.fetchParticipationAudio).not.toHaveBeenCalled()
+  })
+
+  it('门禁通过（确认加入后已加入）继续 loading → 播放', async () => {
+    await import('./user-voice')
+    mocks.isListenAuthed.mockReturnValue(false)
+    mocks.ensureCanListen.mockResolvedValue(true)
+    const fetch = deferred<{ audio?: { src?: string } }>()
+    const play = deferred<void>()
+    mocks.fetchParticipationAudio.mockReturnValue(fetch.promise)
+    mocks.playVoice.mockReturnValue(play.promise)
+    const inst = mount({ participationId: 'p1', requireAuth: true })
+
+    const tap = (inst.onTap as () => Promise<void>)()
+    await flush()
+    expect(inst.data).toMatchObject({ state: 'loading' })
+    expect(mocks.fetchParticipationAudio).toHaveBeenCalledWith('p1')
+
+    fetch.resolve({ audio: { src: 'https://remote.example/gated.mp3' } })
+    await flush()
+    play.resolve()
+    await tap
+    await flush()
+    expect(inst.data).toMatchObject({ state: 'playing' })
+  })
+
+  it('未加入自动播放静默跳过：不请求、不弹加入面板', async () => {
+    await import('./user-voice')
+    mocks.isListenAuthed.mockReturnValue(false)
+    const inst = mount({ participationId: 'p1', autoplay: true, requireAuth: true })
+    ;(inst.attached as () => void)()
+    ;(inst.ready as () => void)()
+    expect(inst.data).toMatchObject({ state: 'idle' })
+    expect(mocks.fetchParticipationAudio).not.toHaveBeenCalled()
+    expect(mocks.ensureCanListen).not.toHaveBeenCalled()
+  })
+
+  it('本人本机录音（requireAuth=false）不受门禁影响', async () => {
+    await import('./user-voice')
+    mocks.isListenAuthed.mockReturnValue(false)
+    mocks.playVoice.mockResolvedValue(undefined)
+    const inst = mount({ src: '/tmp/own.mp3' })
+    await (inst.onTap as () => Promise<void>)()
+    await flush()
+    expect(mocks.ensureCanListen).not.toHaveBeenCalled()
+    expect(inst.data).toMatchObject({ state: 'playing' })
   })
 })
