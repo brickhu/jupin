@@ -485,7 +485,7 @@ export function drawShareCard(
   ctx.globalAlpha = 1
   ctx.clearRect(0, 0, W, H)
 
-  // ── 卡面：固定 #FDFDFD 纯色（用户 2026-12-17：去掉封面图 / 渐变背景）──
+  // ── 卡面：固定 #F5F5F5 纯色（用户 2027-01-01：底色改 #F5F5F5；去掉封面图 / 渐变背景）──
   ctx.fillStyle = model.bg
   ctx.fillRect(0, 0, W, H)
 

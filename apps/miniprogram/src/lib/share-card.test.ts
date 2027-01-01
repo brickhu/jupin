@@ -112,7 +112,7 @@ describe('shareCardTokensOf —— 逐词分值色', () => {
 })
 
 describe('shareCardModelOf —— 卡片模型', () => {
-  it('昵称 / 分数 / 译文 都进模型；战绩卡是 #FDFDFD 纯色（不再带封面）', () => {
+  it('昵称 / 分数 / 译文 都进模型；战绩卡是 #F5F5F5 纯色（不再带封面）', () => {
     const model = shareCardModelOf({
       record: record(),
       nickname: '  fei  ',
@@ -122,7 +122,7 @@ describe('shareCardModelOf —— 卡片模型', () => {
     expect(model.nickname).toBe('fei')
     expect(model.scoreText).toBe('89.7')
     expect(model.translation).toBe('悲观的人…')
-    expect(model.bg).toBe('#FDFDFD')
+    expect(model.bg).toBe('#F5F5F5')
     expect(model.fg).toBe('#111111')
     expect(model.scoreColor).toBe('#13a200')
     expect(model.dims).toEqual([])

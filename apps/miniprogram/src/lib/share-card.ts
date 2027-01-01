@@ -17,7 +17,7 @@ import { wordToneOf } from './word-colors'
 import { COPY } from '../copy/zh-CN'
 
 /** ⭐ 战绩卡固定视觉：纯色底（用户 2026-12-17 定：去掉封面图）+ 基础文字色 */
-export const SHARE_CARD_BG = '#FDFDFD'
+export const SHARE_CARD_BG = '#F5F5F5'
 export const SHARE_CARD_FG = '#111111'
 /** 金句卡仍是旧的 #F1F1F1 底 + 封面叠底（与战绩卡不是同一套背景） */
 export const SHARE_QUOTE_BG = '#F1F1F1'
@@ -75,7 +75,7 @@ export interface ShareCardModel {
   tokens: ShareCardToken[]
   /** 译文（空 = 不画这一行） */
   translation: string
-  /** 卡片背景色（战绩卡：固定 #FDFDFD 纯色，不叠封面） */
+  /** 卡片背景色（战绩卡：固定 #F5F5F5 纯色，不叠封面） */
   bg: string
   /** 卡片正文色（固定 #111111） */
   fg: string

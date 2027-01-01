@@ -68,7 +68,7 @@ const MODEL: ShareCardModel = {
     { text: 'opportunities', color: '#13a200', scored: true },
   ],
   translation: '悲观的人把机会弄成困难。',
-  bg: '#FDFDFD',
+  bg: '#F5F5F5',
   fg: '#111111',
   dims: [
     { key: 'standard', label: '标准', value: '80.1', pct: 80 },
@@ -89,10 +89,10 @@ describe('drawShareCard —— 画布绘制（不依赖真 canvas）', () => {
     expect(SHARE_CARD_SCALE).toBe(2)
   })
 
-  it('⭐ 卡面 = #FDFDFD 纯色：不画封面、不用渐变', () => {
+  it('⭐ 卡面 = #F5F5F5 纯色：不画封面、不用渐变', () => {
     const { ctx, fills, gradients, draws } = fakeCtx()
     drawShareCard(ctx, MODEL, { avatar: null, qr: null })
-    expect(fills[0]).toMatchObject({ x: 0, y: 0, w: SHARE_CARD_W, h: SHARE_CARD_H, color: '#FDFDFD', alpha: 1 })
+    expect(fills[0]).toMatchObject({ x: 0, y: 0, w: SHARE_CARD_W, h: SHARE_CARD_H, color: '#F5F5F5', alpha: 1 })
     expect(gradients.length).toBe(0)
     expect(draws.length).toBe(0)
   })
