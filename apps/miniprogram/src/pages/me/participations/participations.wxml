@@ -84,10 +84,11 @@
       <text class="text-sm leading-[40rpx]">{{ctaText}}</text>
     </view>
 
-    <!-- 当前句累计跟读人数 → 回首页并锁定这一句 -->
-    <view wx:if="{{total > 0}}" class="flex-none mt-[28rpx] px-5 flex items-center justify-center"
+    <!-- 与单句排行榜主按钮下方「最新参与」同一行位：统一间距 / 文字 / 箭头 → 回首页并锁定这一句 -->
+    <view wx:if="{{total > 0}}" class="flex-none mt-[46rpx] flex items-center justify-center gap-1"
           bindtap="onChallengeTap" hover-class="active__opacity-60">
       <text class="text-xs leading-tight text-page-on/50">{{readerCountText}}</text>
+      <ui-icon class="text-xs text-page-on/50" name="mdi:chevron-right" />
     </view>
   </view>
 
