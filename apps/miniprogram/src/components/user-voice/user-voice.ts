@@ -60,7 +60,7 @@ let nextInstanceId = 1
  *     `submissionId` 本人提交 → `participationId` 榜单公开参与记录。
  *     有 `src` 就直接播，不再先向服务端取址（本机 / 授权地址）。
  *   · **收听权限**：`recordingHidden`（主人关闭收听）→ 锁图标 + toast；
- *     `canListen=false`（排行榜未参与）→ 保持波形图标 + toast「需要参与后才能收听」。
+ *     `canListen=false`（无收听权限，如分享回流未带音频授权）→ 保持波形图标 + toast 原因。
  *   · **自动播放**：`autoplay=true` 且允许收听时，挂载 / 当前卡切到它即进入 loading，
  *     加载完成自动播放；`autoplay=false` / 页面隐藏 / 卸载时停止并作废在途请求。
  *
@@ -101,7 +101,7 @@ Component({
     reverse: { type: Boolean, value: false },
     /** 允许收听时为 true：挂载 / 当前卡切到它立即 loading → 自动播放；false 立即停止 */
     autoplay: { type: Boolean, value: false },
-    /** 是否允许收听（false = 单句排行榜里当前用户未参与；图标不变锁，点击 toast） */
+    /** 是否允许收听（false = 无收听权限，如分享回流未带音频授权；图标不变锁，点击 toast） */
     canListen: { type: Boolean, value: true },
     /** 录音主人关闭了榜单收听（true = 锁图标，点击 toast；不请求、不自动播） */
     recordingHidden: { type: Boolean, value: false },

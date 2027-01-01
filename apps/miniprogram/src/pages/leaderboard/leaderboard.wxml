@@ -46,7 +46,6 @@
                                 durationMs="{{item.durationMs}}" participationId="{{item.participationId}}"
                                 timeText="{{item.timeText}}" likeCount="{{item.likeCount}}" liked="{{item.liked}}"
                                 showRecording="{{item.showRecording}}"
-                                canListen="{{participated}}"
                                 autoplay="{{current === index}}"
                                 bind:like="onLike" bind:user="onUserTap" bind:voiceerror="onVoiceError"
                                 bind:wordtap="onWordPlay" bind:wordlongpress="onWordLongPress" />

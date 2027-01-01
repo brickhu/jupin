@@ -46,8 +46,8 @@ Component({
      */
     participationId: { type: String, value: '' },
     /**
-     * 当前用户能不能听这段「上榜者语音」（排行榜口径：仅本句参与者可听）。
-     * false ⇒ 点「听我这一遍」不取音频、不播放，由组件统一 toast「需要参与后才能收听」。
+     * 当前用户能不能听这段录音（false = 无收听权限，如分享回流未带音频授权）。
+     * false ⇒ 点「听我这一遍」不取音频、不播放，由组件统一 toast 原因。
      */
     canListen: { type: Boolean, value: true },
     /**

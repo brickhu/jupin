@@ -63,9 +63,9 @@ Component({
     /** 是否允许在榜单收听这条录音；false ⇒ 录音按钮显示锁图标，点击只 toast 原因 */
     showRecording: { type: Boolean, value: true },
     /**
-     * ⭐ 当前看我的人是不是已经参与过这一句（页面传 `participated`）。
-     *    false ⇒ 录音按钮保持波形图标，点击由 user-voice 统一 toast「需要参与后才能收听」；
-     *    不变锁（锁只表示录音主人关闭了收听）。
+     * 当前看的人是否有收听权限（单句听读排行榜已不限参与，恒为默认 true；
+     * 分享回流未带音频授权时页面传 false）。
+     * false ⇒ 录音按钮保持波形图标，点击由 user-voice 统一 toast 原因；不变锁。
      */
     canListen: { type: Boolean, value: true },
     /** 当前卡允许收听时自动加载并播放（排行榜当前卡 / 分享回流半屏） */

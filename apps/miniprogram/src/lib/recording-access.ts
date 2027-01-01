@@ -5,7 +5,7 @@ import { COPY } from '../copy/zh-CN'
  *
  * 三种结果：
  *   · `hidden`：录音主人关闭了「允许别人收听这条录音」⇒ 锁图标 + 原因 toast；
- *   · `need-participant`：单句排行榜里当前用户未参与 ⇒ 保持波形图标 + 原因 toast；
+ *   · `need-participant`：无收听权限（如分享回流未带音频授权）⇒ 保持波形图标 + 原因 toast；
  *   · `allowed`：可以取音 / 播放（自动播放也只在 allowed 时发生）。
  *
  * ⚠️ 这里只算权限与文案，不取数、不播放：`user-voice` 与 `word-score-sheet`

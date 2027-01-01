@@ -344,7 +344,7 @@ Page({
    *
    * · 加载中 → 出声后 loading 图标换声波图标 → 播完（onEnded）才收；
    * · 同一词加载 / 播放中重复短按直接忽略；换词旧请求按 token 作废；
-   * · 未参与者 / 主人关闭收听：与录音按钮同一套判定，统一 toast 原因（不取音）。
+   * · 主人关闭收听：与录音按钮同一套判定，统一 toast 原因（不取音）；未参与也可听。
    */
   async onWordPlay(e: WechatMiniprogram.CustomEvent<{ index?: number; participationId?: string }>) {
     const index = Number(e.detail?.index)
@@ -354,7 +354,6 @@ Page({
     if (!row) return
     const access = recordingAccessOf({
       recordingHidden: row.showRecording === false,
-      canListen: this.data.participated,
     })
     if (showRecordingBlockedToast(access)) return
 
@@ -484,7 +483,7 @@ Page({
           visible: true,
           detail,
           participationId,
-          canListen: this.data.participated,
+          canListen: true,
           recordingHidden: row?.showRecording === false,
         },
       })
