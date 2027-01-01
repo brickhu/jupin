@@ -1,7 +1,7 @@
 <!--
-  ⭐ 全站排行榜 = 用户积分榜（pages/topplayer/index）。
-  顶部三榜可切换：周榜 / 月榜 / 总榜，统一按用户积分排序。
-  ⚠️ 口径由服务端定：周榜 = 本周一 00:00 起获得的积分；月榜 = 本月 1 日起；总榜 = 全部累计。
+  ⭐ 经验排行榜 = 用户积分榜（pages/topplayer/index）。
+  顶部四榜可切换：日榜 / 周榜 / 月榜 / 总榜，统一按用户经验排序。
+  ⚠️ 口径由服务端定：日榜 = 今天 00:00 起获得的经验；周榜 = 本周一 00:00 起；月榜 = 本月 1 日起；总榜 = 全部累计。
   每行 = 名次 + 头像 + 昵称 + 积分值 + 进入箭头；点一行去该用户主页。
   ⚠️ 行内容由页面按接口结果映射；本模板只负责排版与事件。
 -->
@@ -12,7 +12,7 @@
   <page-loading wx:if="{{loading}}" />
 
   <block wx:else>
-  <!-- 三榜切换 -->
+  <!-- 四榜切换 -->
   <view class="px-4 mt-3 flex items-center gap-[12rpx]">
     <view wx:for="{{tabs}}" wx:key="key" data-period="{{item.key}}" bindtap="onTabTap"
           class="flex-1 h-2.25n rounded-full flex items-center justify-center text-[26rpx] leading-[36rpx] box-border {{active === item.key ? 'bg-primary text-primary-on font-semibold' : 'bg-page-1 text-page-on/60'}}"

@@ -308,7 +308,7 @@ app.route('/', userPlaylistRoutes)
  */
 app.route('/api/users', usersRoutes)
 /**
- * ⭐ 全站排行榜（公开）：联战 / 参与次数 / 实时饼干数量三张榜。
+ * ⭐ 经验排行榜（公开）：按积分账本的日 / 周 / 月 / 总榜。
  * ⚠️ 刻意挂在 `/api/user/*` 鉴权前缀之外 —— 未加入用户也能看全站榜。
  */
 app.route('/api/leaderboards', leaderboardsRoutes)

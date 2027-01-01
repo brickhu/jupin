@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import { TERMS } from '../../copy/zh-CN'
+import { COPY, TERMS } from '../../copy/zh-CN'
 import { SITE_LEADERBOARD_TABS, pointsLeaderboardRows } from './lib/site-leaderboard-view'
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf-8')
@@ -19,21 +19,23 @@ const INDEX = read('../index/index.ts')
 const CATEGORY = read('../../components/category-sheet/category-sheet.ts')
 const CLIENT = read('../../lib/api/client.ts')
 
-describe('全站排行榜 = 用户积分榜（周榜 / 月榜 / 总榜）', () => {
-  it('顶部三榜顺序与文案：周榜 / 月榜 / 总榜（不再有连战 / 参与 / 饼干榜）', () => {
-    expect(SITE_LEADERBOARD_TABS.map((t) => t.label)).toEqual(['周榜', '月榜', '总榜'])
-    expect(SITE_LEADERBOARD_TABS.map((t) => t.key)).toEqual(['week', 'month', 'total'])
+describe('经验排行榜 = 用户积分榜（日榜 / 周榜 / 月榜 / 总榜）', () => {
+  it('顶部四榜顺序与文案：日榜 / 周榜 / 月榜 / 总榜（不再有连战 / 参与 / 饼干榜）', () => {
+    expect(SITE_LEADERBOARD_TABS.map((t) => t.label)).toEqual(['日榜', '周榜', '月榜', '总榜'])
+    expect(SITE_LEADERBOARD_TABS.map((t) => t.key)).toEqual(['day', 'week', 'month', 'total'])
     expect(WXML).toContain('{{item.label}}')
     expect(WXML).toContain('{{hintText}}')
     expect(WXML).toContain('bindtap="onTabTap"')
+    expect(PAGE).toContain("const DEFAULT_PERIOD: SiteLeaderboardPeriod = 'day'")
     expect(WXML).not.toContain('连战')
     expect(WXML).not.toContain('饼干')
     expect(PAGE).not.toContain('连战')
     expect(PAGE).not.toContain('饼干')
   })
 
-  it('三榜共用积分榜接口并支持切换缓存与作废在飞请求', () => {
+  it('四榜共用积分榜接口并支持切换缓存与作废在飞请求', () => {
     expect(PAGE).toContain('fetchPointsLeaderboard(')
+    expect(PAGE).toContain("v === 'day'")
     expect(PAGE).toContain('boards')
     expect(PAGE).toContain('generation')
     expect(CLIENT).toContain('/api/leaderboards/points')
@@ -64,7 +66,10 @@ describe('全站排行榜 = 用户积分榜（周榜 / 月榜 / 总榜）', () =
     expect(ROUTE).toContain("topPlayers: { url: '/pages/topplayer/index'")
   })
 
-  it('入口从分类面板「排行榜」进入，不再弹「即将上线」', () => {
+  it('页面标题与入口都叫「经验排行榜」，不再弹「即将上线」', () => {
+    expect(COPY.pages.topplayerIndex.siteLeaderboard).toBe('经验排行榜')
+    expect(COPY.messages.components.categorySheet.otherMenusText).toBe('经验排行榜')
+    expect(WXML).toContain('title="{{copy.siteLeaderboard}}"')
     expect(CATEGORY).toContain("key: 'leaderboard'")
     expect(CATEGORY).toContain('text: COPY.messages.components.categorySheet.otherMenusText')
     expect(CATEGORY).not.toContain("text: '全站排行榜'")
@@ -74,7 +79,7 @@ describe('全站排行榜 = 用户积分榜（周榜 / 月榜 / 总榜）', () =
   })
 })
 
-describe('全站积分榜行视图映射', () => {
+describe('经验排行榜行视图映射', () => {
   it('显示「N 积分」，并列名次与头像地址原样带入，没起名兜底「挑战者」', () => {
     const rows = pointsLeaderboardRows([
       { rank: 1, userId: 7, nickname: 'Ada', avatarUrl: null, avatarSrc: 'a.png', points: 1280 },

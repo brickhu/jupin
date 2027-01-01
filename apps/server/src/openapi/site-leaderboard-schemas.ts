@@ -8,7 +8,7 @@ import type {
 import { okEnvelope } from './schemas'
 
 /**
- * ⭐ **全站排行榜（用户积分榜）的 OpenAPI schema**（services/site-rankings.ts 的响应）。
+ * ⭐ **经验排行榜（用户积分榜）的 OpenAPI schema**（services/site-rankings.ts 的响应）。
  *
  * ⚠️ 与 shared 的 TS 类型做双向 Equal 比对（见文件末尾）—— 两边任一侧改歪都会 tsc 报错。
  */

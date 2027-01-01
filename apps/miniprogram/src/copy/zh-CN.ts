@@ -534,7 +534,7 @@ export const COPY = {
     // pages/topplayer/index.wxml
     topplayerIndex: {
       retry: '重试',
-      siteLeaderboard: '全站排行榜',
+      siteLeaderboard: `${TERMS.points}排行榜`,
       totalPeopleSuffix: '人上榜',
       totalPrefix: '共',
     },
@@ -668,7 +668,7 @@ export const COPY = {
       },
       // components/category-sheet/category-sheet.ts
       categorySheet: {
-        otherMenusText: '排行榜',
+        otherMenusText: `${TERMS.points}排行榜`,
         otherMenusText2: '关于句拼',
       },
       // components/nav-bar/nav-bar.ts
@@ -1316,20 +1316,23 @@ export const COPY = {
       },
       // pages/topplayer/index.ts
       topplayerIndex: {
-        loadBoard: '排行榜加载失败',
+        loadBoard: `${TERMS.points}排行榜加载失败`,
       },
       // pages/topplayer/lib/site-leaderboard-view.ts
       topplayerLibSiteLeaderboardView: {
         pointsLeaderboardRows: `${TERMS.challenge}者`,
         pointsLeaderboardRows2: ` ${TERMS.points}`,
-        siteLeaderboardTabsEmptyText: `本周还没有人获得${TERMS.points}`,
-        siteLeaderboardTabsEmptyText2: `本月还没有人获得${TERMS.points}`,
-        siteLeaderboardTabsHintText: `按本周（周一 00:00 起）获得的${TERMS.points}排序`,
-        siteLeaderboardTabsHintText2: `按本月（1 日 00:00 起）获得的${TERMS.points}排序`,
-        siteLeaderboardTabsHintText3: `按全部时间累计的${TERMS.points}排序`,
-        siteLeaderboardTabsLabel: '周榜',
-        siteLeaderboardTabsLabel2: '月榜',
-        siteLeaderboardTabsLabel3: '总榜',
+        siteLeaderboardTabsEmptyTextDay: `今天还没有人获得${TERMS.points}`,
+        siteLeaderboardTabsEmptyTextMonth: `本月还没有人获得${TERMS.points}`,
+        siteLeaderboardTabsEmptyTextWeek: `本周还没有人获得${TERMS.points}`,
+        siteLeaderboardTabsHintTextDay: `按今天（0:00 起）获得的${TERMS.points}排序`,
+        siteLeaderboardTabsHintTextMonth: `按本月（1 日 00:00 起）获得的${TERMS.points}排序`,
+        siteLeaderboardTabsHintTextTotal: `按全部时间累计的${TERMS.points}排序`,
+        siteLeaderboardTabsHintTextWeek: `按本周（周一 00:00 起）获得的${TERMS.points}排序`,
+        siteLeaderboardTabsLabelDay: '日榜',
+        siteLeaderboardTabsLabelMonth: '月榜',
+        siteLeaderboardTabsLabelTotal: '总榜',
+        siteLeaderboardTabsLabelWeek: '周榜',
       },
     },
     subpackages: {

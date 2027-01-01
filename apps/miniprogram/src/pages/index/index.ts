@@ -939,7 +939,7 @@ Page({
     if (key === 'about') return this.onOpenAbout()
   },
 
-  /** ⭐ 其它入口：全站排行榜（独立公开页；顶部三榜可切换） */
+  /** ⭐ 其它入口：经验排行榜（独立公开页；顶部日 / 周 / 月 / 总榜可切换） */
   onOpenLeaderboard() {
     this.setData({ categorySheetVisible: false })
     void go(ROUTES.topPlayers.url)

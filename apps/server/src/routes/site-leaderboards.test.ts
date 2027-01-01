@@ -8,10 +8,10 @@ const SERVICE = read('../services/site-rankings.ts')
 const INDEX = read('../index.ts')
 const SCHEMAS = read('../openapi/site-leaderboard-schemas.ts')
 
-describe('全站排行榜 = 用户积分榜（周榜 / 月榜 / 总榜）', () => {
-  it('一个公开积分榜接口：/points?period=week|month|total，挂在 /api/leaderboards', () => {
+describe('经验排行榜 = 用户积分榜（日榜 / 周榜 / 月榜 / 总榜）', () => {
+  it('一个公开积分榜接口：/points?period=day|week|month|total，挂在 /api/leaderboards', () => {
     expect(ROUTES).toContain("path: '/points'")
-    expect(ROUTES).toMatch(/\.enum\(\['week', 'month', 'total'\]\)/)
+    expect(ROUTES).toMatch(/\.enum\(\['day', 'week', 'month', 'total'\]\)/)
     expect(ROUTES).toContain('PointsLeaderboardResponseSchema')
     expect(ROUTES).toContain("topPointsLeaderboard(q.period ?? 'total', limit)")
     expect(ROUTES).not.toContain("path: '/streak'")
@@ -31,9 +31,10 @@ describe('全站排行榜 = 用户积分榜（周榜 / 月榜 / 总榜）', () =
     expect(SERVICE).not.toContain('participationCount')
   })
 
-  it('周 / 月榜按「积分归属时刻」圈时间窗：朗读归提交时刻、背单词归入账时刻', () => {
+  it('日 / 周 / 月榜按「积分归属时刻」圈时间窗：朗读归提交时刻、背单词归入账时刻', () => {
     expect(SERVICE).toContain("sql<Date>`COALESCE(${submissions.createdAt}, ${pointLedger.createdAt})`")
     expect(SERVICE).toContain('gte(effectivePointTime, start)')
+    expect(SERVICE).toContain("if (period === 'day') return dayStartUtc(day)")
     expect(SERVICE).toContain("addDays(day, -daysSinceMonday)")
     expect(SERVICE).toContain("day.slice(0, 7) + '-01'")
     expect(SERVICE).toContain('dayStartUtc(')

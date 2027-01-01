@@ -3,10 +3,29 @@ import { describe, expect, it } from 'vitest'
 import { pointsPeriodStart } from './site-rankings'
 
 /**
- * 全站积分榜的时间窗（prd §7.4a）：北京时间自然周（周一起）/ 自然月（1 日起）。
+ * 经验排行榜的时间窗（prd §7.4a）：北京时间自然日 / 自然周（周一起）/ 自然月（1 日起）。
  * 期望值都写成 UTC 时刻 —— 北京时间 00:00 = 前一天 16:00Z。
  */
-describe('全站积分榜 · 周榜 / 月榜时间窗', () => {
+describe('经验排行榜 · 日榜 / 周榜 / 月榜时间窗', () => {
+  it('日榜从北京时间今天 00:00 起（跨日按北京时间切）', () => {
+    // 2026-12-25（周五）10:00 北京时间
+    expect(pointsPeriodStart('day', new Date('2026-12-25T02:00:00Z'))?.toISOString()).toBe(
+      '2026-12-24T16:00:00.000Z',
+    )
+    // 2026-12-25 00:00 北京时间（UTC 仍是 12-24）
+    expect(pointsPeriodStart('day', new Date('2026-12-24T16:00:00Z'))?.toISOString()).toBe(
+      '2026-12-24T16:00:00.000Z',
+    )
+    // 2026-12-24 23:59 北京时间仍属前一天 → 起点是 12-23 16:00Z
+    expect(pointsPeriodStart('day', new Date('2026-12-24T15:59:00Z'))?.toISOString()).toBe(
+      '2026-12-23T16:00:00.000Z',
+    )
+    // 跨年：2027-01-01 00:30 北京时间
+    expect(pointsPeriodStart('day', new Date('2026-12-31T16:30:00Z'))?.toISOString()).toBe(
+      '2026-12-31T16:00:00.000Z',
+    )
+  })
+
   it('周榜从北京时间本周一 00:00 起', () => {
     // 2026-12-25（周五）10:00 北京时间
     expect(pointsPeriodStart('week', new Date('2026-12-25T02:00:00Z'))?.toISOString()).toBe(

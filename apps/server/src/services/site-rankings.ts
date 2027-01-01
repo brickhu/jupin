@@ -12,16 +12,17 @@ import { db } from '../db'
 import { pointLedger, submissions, users } from '../db/schema'
 
 /**
- * ⭐ **全站排行榜（用户积分榜）** —— 周榜 / 月榜 / 总榜，三张公开榜共用一种行形状。
+ * ⭐ **经验排行榜（用户积分榜）** —— 日榜 / 周榜 / 月榜 / 总榜，四张公开榜共用一种行形状。
  *
  * 口径（prd §7.4a，用户 2026-12-25 定）：
+ *   · 日榜 —— 北京时间**今天**（00:00 起至此刻）获得的积分之和降序；
  *   · 周榜 —— 北京时间**本周**（周一 00:00 起至此刻）获得的积分之和降序；
  *   · 月榜 —— 北京时间**本月**（1 日 00:00 起至此刻）获得的积分之和降序；
  *   · 总榜 —— 全部时间累计积分降序（= 用户当前拥有的积分总数）。
  *
  * 唯一真相是积分账本 `point_ledger`（只增不减，不存余额缓存列）：
  *   · 总榜直接 SUM 全部入账；
- *   · 周 / 月榜按「积分归属时刻」圈时间窗，与「近 7 日表现 / 积分详情」同口径：
+ *   · 日 / 周 / 月榜按「积分归属时刻」圈时间窗，与「近 7 日表现 / 积分详情」同口径：
  *     朗读归 `submissions.created_at`（确认晚几天也不挪到确认日），
  *     背单词归 `point_ledger.created_at`。
  *     ⚠️ 所以只按 ledger.created_at 圈时间窗是错的（补确认的旧朗读会被挪进本周）；
@@ -50,9 +51,9 @@ function displayNickname(nickname: string | null | undefined): string {
 }
 
 /**
- * ⭐ 周榜 / 月榜时间窗的起点（北京时间自然周 / 自然月）；总榜无窗，返回 null。
+ * ⭐ 日榜 / 周榜 / 月榜时间窗的起点（北京时间自然日 / 自然周 / 自然月）；总榜无窗，返回 null。
  *
- * 周从**周一 00:00** 起（用户 2026-12-25 定「周一起」）；月从 **1 日 00:00** 起。
+ * 日从**今天 00:00** 起；周从**周一 00:00** 起（用户 2026-12-25 定「周一起」）；月从 **1 日 00:00** 起。
  * ⚠️ 必须用 day.ts 的北京时间自然日工具切，不能拿服务器本地时区 / UTC 直接算边界。
  * ⚠️ 1970-01-01（dayNumber 0）是周四 ⇒ `(dayNumber + 3) % 7` 正好是「距周一的天数」。
  *    实现返回的是 [start, now] 的半开区间起点，截止时刻就是调用当下。
@@ -63,6 +64,7 @@ export function pointsPeriodStart(
 ): Date | null {
   if (period === 'total') return null
   const day = today(now)
+  if (period === 'day') return dayStartUtc(day)
   if (period === 'week') {
     const daysSinceMonday = (dayNumber(day) + 3) % 7
     return dayStartUtc(addDays(day, -daysSinceMonday))

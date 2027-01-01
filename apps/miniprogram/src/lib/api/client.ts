@@ -1493,8 +1493,8 @@ export function fetchFolloweeReaders(ids: string[]): Promise<FolloweeReadersResp
 }
 
 /**
- * ⭐ **全站用户积分榜**（`GET /api/leaderboards/points`，公开）——
- *    分类面板「排行榜」页的周榜 / 月榜 / 总榜，按用户积分排序。
+ * ⭐ **经验排行榜**（`GET /api/leaderboards/points`，公开）——
+ *    分类面板「经验排行榜」页的日榜 / 周榜 / 月榜 / 总榜，按用户经验排序。
  *    `period` 缺省为 `total`（全部时间累计）；周榜是北京时间本周一 00:00 起。
  */
 export function fetchPointsLeaderboard(

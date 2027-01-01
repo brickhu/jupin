@@ -11,10 +11,11 @@ import {
 import { COPY } from '../../copy/zh-CN'
 
 /**
- * ⭐ **全站排行榜 = 用户积分榜**（`pages/topplayer/index`）—— 公开页。
+ * ⭐ **经验排行榜 = 用户积分榜**（`pages/topplayer/index`）—— 公开页。
  *
- * 入口：首页分类面板「其它」里的「排行榜」。
- * 顶部三个榜单互相切换，都走同一个公开接口 `GET /api/leaderboards/points?period=`：
+ * 入口 / 导航标题：经验排行榜（首页分类面板「其它」里进入）。
+ * 顶部四个榜单互相切换，都走同一个公开接口 `GET /api/leaderboards/points?period=`：
+ *   · 日榜 → 北京时间今天 00:00 起获得的积分
  *   · 周榜 → 北京时间本周（周一 00:00 起）获得的积分
  *   · 月榜 → 北京时间本月（1 日 00:00 起）获得的积分
  *   · 总榜 → 全部时间累计积分
@@ -28,7 +29,7 @@ import { COPY } from '../../copy/zh-CN'
 
 /** 一次取前 100 名（接口上限 100） */
 const PAGE_LIMIT = 100
-const DEFAULT_PERIOD: SiteLeaderboardPeriod = 'week'
+const DEFAULT_PERIOD: SiteLeaderboardPeriod = 'day'
 
 interface BoardCache {
   rows: SiteLeaderboardRowView[]
@@ -36,7 +37,7 @@ interface BoardCache {
 }
 
 function isPeriod(v: unknown): v is SiteLeaderboardPeriod {
-  return v === 'week' || v === 'month' || v === 'total'
+  return v === 'day' || v === 'week' || v === 'month' || v === 'total'
 }
 
 function emptyTextOf(period: SiteLeaderboardPeriod): string {
