@@ -2,17 +2,34 @@ import { describe, expect, it } from 'vitest'
 
 import { nextIntervalDays } from './article-views'
 import {
+  candidateUtility,
   decodeCursor,
   encodeCursor,
+  exploreUtility,
+  exposureFatigue,
   fitScore,
   followeeScore,
+  gumbelNoise,
   orderPlaylist,
-  REREAD_EVERY,
+  PLAYLIST_BATCH,
+  PLAYLIST_QUOTA,
+  QUOTA_PLAN,
+  reviewUtility,
+  timeTagsAt,
   wasOvertaken,
+  type PlaylistProfile,
 } from './playlist'
 import { levelFromSamples } from './user-level'
 
-const createdAt = () => new Date('2026-11-01T00:00:00Z')
+const DAY = 24 * 60 * 60 * 1000
+/** 北京时间 14:00：无时段偏好，排序测试不受「燃 / 治愈」干扰 */
+const NOW = Date.UTC(2027, 0, 2, 6, 0, 0)
+/** 北京时间 08:00：早间偏好「燃」 */
+const MORNING = Date.UTC(2027, 0, 2, 0, 0, 0)
+/** 北京时间 23:00：夜间偏好「治愈」 */
+const NIGHT = Date.UTC(2027, 0, 2, 15, 0, 0)
+
+const profile: PlaylistProfile = { levelRank: 2, completionByRank: [], tagAffinity: {} }
 
 const mk = (
   id: string,
@@ -28,6 +45,8 @@ const mk = (
     followeeNewestAt?: number
     seen?: number
     weight?: number
+    impressions?: number
+    lastSeenAt?: number
   } = {},
 ) => ({
   articleId: id,
@@ -47,6 +66,8 @@ const mk = (
   followeeCount: opts.followeeCount ?? 0,
   followeeNewestAt: opts.followeeNewestAt ?? 0,
   seen: opts.seen ?? 0,
+  impressions: opts.impressions ?? 0,
+  lastSeenAt: opts.lastSeenAt ?? 0,
   weight: opts.weight ?? opts.participants ?? 0,
 })
 
@@ -94,205 +115,260 @@ describe('nextIntervalDays —— 艾宾浩斯极简版', () => {
   })
 })
 
-describe('cursor —— 无状态、可复现', () => {
+describe('cursor —— 无状态、可复现，并带回 seed', () => {
   it('编解码往返一致', () => {
     const c = encodeCursor(20, 1764000000000)
     const d = decodeCursor(c)
     expect(d).toEqual({ offset: 20, cutoff: 1764000000000 })
+  })
+  it('带 seed 的 cursor 能把 seed 带回（缺省 seed 时也能续页）', () => {
+    const c = encodeCursor(10, 1764000000000, 'sess-1')
+    expect(decodeCursor(c)).toEqual({ offset: 10, cutoff: 1764000000000, seed: 'sess-1' })
   })
   it('坏 cursor 当作从头开始（不抛）', () => {
     expect(decodeCursor('!!!').offset).toBe(0)
   })
 })
 
-describe('orderPlaylist —— 排序与确定性', () => {
-  it('同一个 seed 结果完全一致（翻页不漂移）', () => {
-    const cands = Array.from({ length: 30 }, (_, i) => mk('a' + i, ['X']))
-    const a = orderPlaylist(cands, 7, 'seed-1').map((c) => c.articleId)
-    const b = orderPlaylist(cands, 7, 'seed-1').map((c) => c.articleId)
-    expect(a).toEqual(b)
-  })
+describe('时段偏好 —— 北京时间：早间「燃」、夜间「治愈」', () => {
+  const utc = (s: string) => new Date(s)
 
-  it('不同 seed 顺序不同（每次打开是新的一批）', () => {
-    const cands = Array.from({ length: 30 }, (_, i) => mk('a' + i, ['X']))
-    const a = orderPlaylist(cands, 7, 'seed-1').map((c) => c.articleId).join(',')
-    const b = orderPlaylist(cands, 7, 'seed-2').map((c) => c.articleId).join(',')
-    expect(a).not.toBe(b)
-  })
-
-  it('条目一个不丢', () => {
-    const cands = Array.from({ length: 17 }, (_, i) => mk('a' + i, [i % 2 === 0 ? 'X' : 'Y']))
-    expect(orderPlaylist(cands, 7, 's').length).toBe(17)
+  it('05:00–10:59 偏「燃」，18:00–04:59 偏「治愈」，中间时段无偏好', () => {
+    expect(timeTagsAt(utc('2027-01-01T21:00:00Z'))).toEqual(['燃']) // 北京 05:00
+    expect(timeTagsAt(utc('2027-01-02T02:59:00Z'))).toEqual(['燃']) // 北京 10:59
+    expect(timeTagsAt(utc('2027-01-02T03:00:00Z'))).toEqual([]) // 北京 11:00
+    expect(timeTagsAt(utc('2027-01-02T10:00:00Z'))).toEqual(['治愈']) // 北京 18:00
+    expect(timeTagsAt(utc('2027-01-02T15:59:00Z'))).toEqual(['治愈']) // 北京 23:59
+    expect(timeTagsAt(utc('2027-01-02T20:59:00Z'))).toEqual(['治愈']) // 北京次日 04:59
+    expect(timeTagsAt(utc('2027-01-02T21:00:00Z'))).toEqual(['燃']) // 北京次日 05:00
   })
 })
 
-describe('推荐权重 —— 权重加成并入统一主权重，参与人数相同时按权重排', () => {
-  it('权重加成拉满的句子即使参与人数更少也排第一', () => {
+describe('配额制 —— 每 10 条按槽位配额，不按硬层优先', () => {
+  it('槽位计划长度 10，各槽位数量与 PLAYLIST_QUOTA 一致', () => {
+    expect(PLAYLIST_BATCH).toBe(10)
+    expect(QUOTA_PLAN).toHaveLength(10)
+    let total = 0
+    for (const [bucket, count] of Object.entries(PLAYLIST_QUOTA)) {
+      total += count
+      expect(QUOTA_PLAN.filter((slot) => slot === bucket)).toHaveLength(count)
+    }
+    expect(total).toBe(10)
+  })
+
+  it('各池都有候选时，前 10 条的槽位顺序就是 QUOTA_PLAN；所有候选都不重不漏', () => {
+    const cands = [
+      ...Array.from({ length: 8 }, (_, i) => mk('n' + i, ['X'], { participants: i })),
+      ...Array.from({ length: 4 }, (_, i) =>
+        mk('r' + i, ['X'], { seen: 1, participants: i, lastSeenAt: NOW - 10 * DAY, impressions: 1 }),
+      ),
+      ...Array.from({ length: 4 }, (_, i) =>
+        mk('o' + i, ['X'], { participated: 1, participants: i, lastParticipatedAt: NOW - 10 * DAY }),
+      ),
+    ]
+    const out = orderPlaylist(cands, 7, 'seed-1', undefined, profile, NOW)
+    expect(out).toHaveLength(cands.length)
+    expect(new Set(out.map((c) => c.articleId)).size).toBe(cands.length)
+    expect(out.slice(0, PLAYLIST_BATCH).map((c) => c.slot)).toEqual([...QUOTA_PLAN])
+  })
+
+  it('热门新句再多也挤不掉复习 / 回收配额（旧版硬优先会全被新句占满）', () => {
+    const hots = Array.from({ length: 30 }, (_, i) => mk('n' + i, ['X'], { participants: 1000 + i }))
+    const review = mk('review', ['X'], {
+      participated: 1,
+      participants: 1,
+      lastParticipatedAt: NOW - 100 * DAY,
+    })
+    const recycle = mk('recycle', ['X'], {
+      seen: 1,
+      participants: 1,
+      lastSeenAt: NOW - 30 * DAY,
+      impressions: 1,
+    })
+    const out = orderPlaylist([...hots, review, recycle], 7, 'seed', undefined, profile, NOW)
+    const first = out.slice(0, PLAYLIST_BATCH)
+    expect(first.some((c) => c.articleId === 'review')).toBe(true)
+    expect(first.some((c) => c.articleId === 'recycle')).toBe(true)
+  })
+
+  it('同一 seed 完全可复现；不同 seed 首屏可变', () => {
+    const cands = Array.from({ length: 40 }, (_, i) => mk('a' + i, ['X'], { participants: i % 7 }))
+    const a = orderPlaylist(cands, 7, 'seed-1', undefined, profile, NOW).map((c) => c.articleId)
+    const b = orderPlaylist(cands, 7, 'seed-1', undefined, profile, NOW).map((c) => c.articleId)
+    const c = orderPlaylist(cands, 7, 'seed-2', undefined, profile, NOW).map((c) => c.articleId)
+    expect(a).toEqual(b)
+    expect(c).not.toEqual(a)
+  })
+
+  it('某池不够时由其它池补齐，条目一个不丢', () => {
+    const cands = Array.from({ length: 17 }, (_, i) => mk('only-new-' + i, ['X'], { participants: i % 3 }))
+    const out = orderPlaylist(cands, 7, 'seed', undefined, profile, NOW)
+    expect(out).toHaveLength(17)
+    expect(new Set(out.map((c) => c.articleId)).size).toBe(17)
+  })
+
+  it('早间时段槽优先「燃」，夜间时段槽优先「治愈」', () => {
+    const morningCands = [
+      mk('burn-1', ['燃'], { participants: 1 }),
+      mk('burn-2', ['燃'], { participants: 1 }),
+      mk('heal', ['治愈'], { participants: 1 }),
+      mk('other', ['X'], { participants: 1 }),
+    ]
+    const morning = orderPlaylist(morningCands, 7, 'seed', undefined, profile, MORNING)
+    expect(morning[1]?.slot).toBe('time')
+    expect(morning[1]?.tags).toContain('燃')
+
+    const nightCands = [
+      mk('heal-1', ['治愈'], { participants: 1 }),
+      mk('heal-2', ['治愈'], { participants: 1 }),
+      mk('burn', ['燃'], { participants: 1 }),
+      mk('other', ['X'], { participants: 1 }),
+    ]
+    const night = orderPlaylist(nightCands, 7, 'seed', undefined, profile, NIGHT)
+    expect(night[1]?.slot).toBe('time')
+    expect(night[1]?.tags).toContain('治愈')
+  })
+})
+
+describe('体验分 —— 热度、适配度、曝光疲劳与复习优先级', () => {
+  it('参与人数多体验分更高，但用对数压缩（不会线性压死低人数句）', () => {
+    const hot = mk('hot', ['X'], { participants: 100 })
+    const cold = mk('cold', ['X'], { participants: 1 })
+    expect(candidateUtility(hot, profile, undefined, NOW)).toBeGreaterThan(
+      candidateUtility(cold, profile, undefined, NOW),
+    )
+    const hotScore = candidateUtility(hot, profile, undefined, NOW)
+    const coldScore = candidateUtility(cold, profile, undefined, NOW)
+    /** 100:1 的参与人数在体验分上只是几十点的差距（不是 100 倍线性） */
+    expect(hotScore - coldScore).toBeLessThan(30)
+  })
+
+  it('权重加成并入统一体验分：加成句比热门句分更高', () => {
     const hot = mk('hot', ['X'], { participants: 100 })
     const boosted = mk('60748a1fa8a9fcc1', ['X'], { participants: 1, weight: 1_000_001 })
-    const out = orderPlaylist([hot, boosted], 7, 'seed')
-    expect(out.map((c) => c.articleId)).toEqual([boosted.articleId, 'hot'])
+    const out = orderPlaylist([hot, boosted], 7, 'seed', undefined, profile, NOW)
+    expect(out[0]?.articleId).toBe(boosted.articleId)
+    expect(candidateUtility(boosted, profile, undefined, NOW)).toBeGreaterThan(
+      candidateUtility(hot, profile, undefined, NOW),
+    )
   })
 
-  it('同权重仍按参与人数 / 个人适配度 / seed 细排；参与过的仍走老句强化规则', () => {
-    const a = mk('a', ['X'], { participants: 10 })
-    const b = mk('b', ['X'], { participants: 10 })
-    const joined = mk('joined', ['X'], { participants: 999, participated: 1, lastParticipatedAt: 1 })
-    const out = orderPlaylist([joined, a, b], 7, 'seed').map((c) => c.articleId)
-    expect(new Set(out.slice(0, 2))).toEqual(new Set(['a', 'b']))
-    expect(out[out.length - 1]).toBe('joined')
-  })
-})
-
-describe('整体曝光回收 —— 未参与的句子里，刷到过的排到没刷到过的后面', () => {
-  it('上次刷到过的高权重新句，下一次不再压过没刷到过的普通句', () => {
-    const seenNew = mk('new-seen', ['X'], { participants: 100, weight: 1_000_000, seen: 1 })
-    const unseen = mk('unseen', ['X'], { participants: 0, seen: 0 })
-    const out = orderPlaylist([seenNew, unseen], 7, 'seed').map((c) => c.articleId)
-    expect(out).toEqual(['unseen', 'new-seen'])
+  it('曝光疲劳：刚看过的先降权，时间久了恢复；看太多次再多扣一点；没看过 = 0', () => {
+    const fresh = mk('fresh', ['X'], { seen: 1, lastSeenAt: NOW, impressions: 1 })
+    const old = mk('old', ['X'], { seen: 1, lastSeenAt: NOW - 30 * DAY, impressions: 1 })
+    const repeated = mk('repeated', ['X'], { seen: 1, lastSeenAt: NOW, impressions: 50 })
+    expect(exposureFatigue(old, NOW)).toBeLessThan(exposureFatigue(fresh, NOW))
+    expect(exposureFatigue(repeated, NOW)).toBeGreaterThan(exposureFatigue(fresh, NOW))
+    expect(exposureFatigue(mk('never', ['X']), NOW)).toBe(0)
   })
 
-  it('同层仍按原权重 / 适配度排；没刷到过的池用完，已刷到的正常排序', () => {
-    const unseenLow = mk('unseen-low', ['X'], { participants: 0, seen: 0 })
-    const unseenHigh = mk('unseen-high', ['X'], { participants: 5, seen: 0 })
-    expect(orderPlaylist([unseenLow, unseenHigh], 7, 'seed').map((c) => c.articleId)).toEqual([
-      'unseen-high',
-      'unseen-low',
-    ])
-
-    const seenHot = mk('seen-hot', ['X'], { participants: 10, seen: 1 })
-    const seenCold = mk('seen-cold', ['X'], { participants: 1, seen: 1 })
-    expect(orderPlaylist([seenCold, seenHot], 7, 'seed').map((c) => c.articleId)).toEqual([
-      'seen-hot',
-      'seen-cold',
-    ])
-  })
-
-  it('已参与的句子仍按老句强化规则，不与未参与候选混排比较 seen', () => {
-    const joined = mk('joined', ['X'], { participants: 999, participated: 1, lastParticipatedAt: 1, seen: 1 })
-    const unseen = mk('unseen', ['X'], { participants: 0, seen: 0 })
-    const out = orderPlaylist([joined, unseen], 7, 'seed').map((c) => c.articleId)
-    expect(out).toEqual(['unseen', 'joined'])
-  })
-})
-
-describe('推荐排序 —— 没参与过的一律先上，按参与人数排；参与过的每 N 条穿插 1 条', () => {
-  const profile = { levelRank: 2, completionByRank: [] }
-
-  it('没参与过的句子一律先于参与过的（哪怕它参与人数更少）', () => {
-    const fresh = mk('fresh', ['X'], { participants: 1 })
-    const joined = mk('joined', ['X'], { participants: 999, participated: 1, lastParticipatedAt: 1 })
-    const out = orderPlaylist([joined, fresh], 7, 'seed').map((c) => c.articleId)
-    expect(out).toEqual(['fresh', 'joined'])
-  })
-
-  it('都没参与过：参与人数越多越先（英语水平不能反超参与人数）', () => {
-    const hotFar = mk('hot', ['X'], { participants: 100, difficulty: 'C2' })
-    const coldAtLevel = mk('cold', ['X'], { participants: 1, difficulty: 'B1' })
-    const out = orderPlaylist([coldAtLevel, hotFar], 7, 'seed').map((c) => c.articleId)
-    expect(out).toEqual(['hot', 'cold'])
-  })
-
-  it(`每 ${REREAD_EVERY} 条没参与过的句子后穿插 1 条参与过的；没参与过的用完再接剩余参与过的`, () => {
-    const fresh = Array.from({ length: 12 }, (_, i) => mk('n' + i, ['X'], { participants: 100 - i }))
-    const old = [
-      mk('o1', ['X'], { participated: 1, lastParticipatedAt: 1, participants: 5 }),
-      mk('o2', ['X'], { participated: 1, lastParticipatedAt: 2, participants: 5 }),
-      mk('o3', ['X'], { participated: 1, lastParticipatedAt: 3, participants: 5 }),
-      mk('o4', ['X'], { participated: 1, lastParticipatedAt: 4, participants: 5 }),
-    ]
-    const out = orderPlaylist([...fresh, ...old], 7, 'seed').map((c) => c.articleId)
-    expect(out.slice(0, 5)).toEqual(['n0', 'n1', 'n2', 'n3', 'n4'])
-    expect(out[5]).toBe('o1')
-    expect(out.slice(6, 11)).toEqual(['n5', 'n6', 'n7', 'n8', 'n9'])
-    expect(out[11]).toBe('o2')
-    expect(out.slice(12)).toEqual(['n10', 'n11', 'o3', 'o4'])
-  })
-
-  it('参与过的：排名被超越的最优先（哪怕它刚参与过、人数也少）', () => {
-    const overtaken = mk('overtaken', ['X'], {
-      participated: 1,
-      overtaken: 1,
-      participants: 1,
-      lastParticipatedAt: 900,
+  it('同权重下曝光疲劳会降低体验分', () => {
+    const fresh = mk('fresh', ['X'], { participants: 5 })
+    const seen = mk('seen', ['X'], {
+      participants: 5,
+      weight: 5,
+      seen: 1,
+      lastSeenAt: NOW,
+      impressions: 10,
     })
-    const normal = mk('normal', ['X'], {
+    expect(candidateUtility(fresh, profile, undefined, NOW)).toBeGreaterThan(
+      candidateUtility(seen, profile, undefined, NOW),
+    )
+  })
+
+  it('参与过复习：被超越 / 到期 / 久未参与都会提高体验分', () => {
+    const base = mk('base', ['X'], {
       participated: 1,
-      overtaken: 0,
-      participants: 999,
-      lastParticipatedAt: 100,
+      participants: 5,
+      lastParticipatedAt: NOW - 30 * DAY,
     })
-    const out = orderPlaylist([normal, overtaken], 7, 'seed').map((c) => c.articleId)
-    expect(out).toEqual(['overtaken', 'normal'])
+    const overtaken = { ...base, articleId: 'overtaken', overtaken: 1 }
+    const due = { ...base, articleId: 'due', due: 1 }
+    const recent = { ...base, articleId: 'recent', lastParticipatedAt: NOW }
+    expect(reviewUtility(overtaken, profile, undefined, NOW)).toBeGreaterThan(
+      reviewUtility(base, profile, undefined, NOW),
+    )
+    expect(reviewUtility(due, profile, undefined, NOW)).toBeGreaterThan(
+      reviewUtility(base, profile, undefined, NOW),
+    )
+    expect(reviewUtility(base, profile, undefined, NOW)).toBeGreaterThan(
+      reviewUtility(recent, profile, undefined, NOW),
+    )
   })
 
-  it('老句强化：没有被超越时，距上次参与越久越优先（参与人数再多也不能插队）', () => {
-    const longAgo = mk('longAgo', ['X'], { participated: 1, participants: 1, lastParticipatedAt: 100 })
-    const recent = mk('recent', ['X'], { participated: 1, participants: 999, lastParticipatedAt: 900 })
-    const out = orderPlaylist([recent, longAgo], 7, 'seed').map((c) => c.articleId)
-    expect(out).toEqual(['longAgo', 'recent'])
+  it('探索槽偏向低曝光 / 低参与的长尾，不按参与人数硬排', () => {
+    const popular = mk('popular', ['X'], { participants: 100, impressions: 10 })
+    const obscure = mk('obscure', ['X'], { participants: 0, impressions: 0 })
+    expect(exploreUtility(obscure, profile, undefined, NOW)).toBeGreaterThan(
+      exploreUtility(popular, profile, undefined, NOW),
+    )
   })
 
-  it('老句强化：同样久没参与，参与人数多的先', () => {
-    const few = mk('few', ['X'], { participated: 1, participants: 1, lastParticipatedAt: 500 })
-    const many = mk('many', ['X'], { participated: 1, participants: 50, lastParticipatedAt: 500 })
-    const out = orderPlaylist([few, many], 7, 'seed').map((c) => c.articleId)
-    expect(out).toEqual(['many', 'few'])
-  })
-
-  it('并列时才用个人适配度：英语水平离 users.level − 1 越近，分越高', () => {
+  it('个人适配度：难度匹配、历史完播率越高分越高；主标签偏好生效', () => {
     const atLevel = mk('a', ['X'], { difficulty: 'B1' })
     const far = mk('b', ['X'], { difficulty: 'C2' })
     expect(fitScore(atLevel, profile)).toBeGreaterThan(fitScore(far, profile))
-  })
 
-  it('历史完播率：这个难度档的完播率高，分越高', () => {
-    const c = mk('a', ['X'], { difficulty: 'B1' })
-    const low = fitScore(c, { levelRank: 2, completionByRank: [null, null, 0.2, null, null, null] })
-    const high = fitScore(c, { levelRank: 2, completionByRank: [null, null, 0.9, null, null, null] })
+    const low = fitScore(atLevel, { levelRank: 2, completionByRank: [null, null, 0.2, null, null, null], tagAffinity: {} })
+    const high = fitScore(atLevel, { levelRank: 2, completionByRank: [null, null, 0.9, null, null, null], tagAffinity: {} })
     expect(high).toBeGreaterThan(low)
+
+    const neutral = fitScore(atLevel, profile)
+    const loved = fitScore(atLevel, { ...profile, tagAffinity: { X: 0.9 } })
+    const disliked = fitScore(atLevel, { ...profile, tagAffinity: { X: 0.1 } })
+    expect(loved).toBeGreaterThan(neutral)
+    expect(neutral).toBeGreaterThan(disliked)
   })
 })
 
-describe('关注的人最近跟读 —— 只进并列细排、只给没参与过的句子', () => {
-  const profile = { levelRank: 2, completionByRank: [] }
-  const NOW = new Date('2026-12-27T00:00:00Z').getTime()
-  const DAY = 24 * 60 * 60 * 1000
+describe('关注的人最近跟读 —— 进入体验分，只给没参与过的候选', () => {
+  const NOW2 = new Date('2026-12-27T00:00:00Z').getTime()
 
   it('有关注者跟读 > 没有；人越多、越新越高；人均封顶 3 人', () => {
     const none = mk('none', ['X'])
-    const one = mk('one', ['X'], { followeeCount: 1, followeeNewestAt: NOW - DAY })
-    const two = mk('two', ['X'], { followeeCount: 2, followeeNewestAt: NOW - DAY })
-    const three = mk('three', ['X'], { followeeCount: 3, followeeNewestAt: NOW - DAY })
-    const five = mk('five', ['X'], { followeeCount: 5, followeeNewestAt: NOW - DAY })
-    const old = mk('old', ['X'], { followeeCount: 1, followeeNewestAt: NOW - 20 * DAY })
-    expect(fitScore(one, profile, undefined, NOW)).toBeGreaterThan(fitScore(none, profile, undefined, NOW))
-    expect(followeeScore(three, NOW)).toBeGreaterThan(followeeScore(two, NOW))
-    expect(followeeScore(two, NOW)).toBeGreaterThan(followeeScore(one, NOW))
-    expect(followeeScore(five, NOW)).toBe(followeeScore(three, NOW))
-    expect(followeeScore(one, NOW)).toBeGreaterThan(followeeScore(old, NOW))
-    expect(followeeScore(none, NOW)).toBe(0)
+    const one = mk('one', ['X'], { followeeCount: 1, followeeNewestAt: NOW2 - DAY })
+    const two = mk('two', ['X'], { followeeCount: 2, followeeNewestAt: NOW2 - DAY })
+    const three = mk('three', ['X'], { followeeCount: 3, followeeNewestAt: NOW2 - DAY })
+    const five = mk('five', ['X'], { followeeCount: 5, followeeNewestAt: NOW2 - DAY })
+    const old = mk('old', ['X'], { followeeCount: 1, followeeNewestAt: NOW2 - 20 * DAY })
+    expect(fitScore(one, profile, undefined, NOW2)).toBeGreaterThan(fitScore(none, profile, undefined, NOW2))
+    expect(followeeScore(three, NOW2)).toBeGreaterThan(followeeScore(two, NOW2))
+    expect(followeeScore(two, NOW2)).toBeGreaterThan(followeeScore(one, NOW2))
+    expect(followeeScore(five, NOW2)).toBe(followeeScore(three, NOW2))
+    expect(followeeScore(one, NOW2)).toBeGreaterThan(followeeScore(old, NOW2))
+    expect(followeeScore(none, NOW2)).toBe(0)
   })
 
-  it('参与过的候选不吃关注信号；同人数、同适配度时关注过的先上', () => {
-    const mine = mk('mine', ['X'], { followeeCount: 3, followeeNewestAt: NOW, participated: 1, lastParticipatedAt: 1 })
-    expect(followeeScore(mine, NOW)).toBe(0)
+  it('参与过的候选不吃关注信号', () => {
+    const mine = mk('mine', ['X'], {
+      followeeCount: 3,
+      followeeNewestAt: NOW2,
+      participated: 1,
+      lastParticipatedAt: 1,
+    })
+    expect(followeeScore(mine, NOW2)).toBe(0)
+  })
 
+  it('同人数、同适配度时关注过的体验分更高；但不能反超参与人数差很多的热门句', () => {
     const cold = mk('cold', ['X'], { participants: 5 })
     const fromFollowee = mk('fromFollowee', ['X'], {
       participants: 5,
       followeeCount: 1,
-      followeeNewestAt: NOW - DAY,
+      followeeNewestAt: NOW2 - DAY,
     })
-    const out = orderPlaylist([cold, fromFollowee], 7, 'seed', undefined, profile, NOW)
-    expect(out.map((c) => c.articleId)).toEqual(['fromFollowee', 'cold'])
-  })
+    expect(candidateUtility(fromFollowee, profile, undefined, NOW2)).toBeGreaterThan(
+      candidateUtility(cold, profile, undefined, NOW2),
+    )
 
-  it('不得越过主排序：关注的人跟读不能把参与人数少的句子顶到前面', () => {
     const hot = mk('hot', ['X'], { participants: 100 })
-    const friendPick = mk('friendPick', ['X'], { participants: 1, followeeCount: 3, followeeNewestAt: NOW })
-    const out = orderPlaylist([friendPick, hot], 7, 'seed', undefined, profile, NOW)
-    expect(out.map((c) => c.articleId)).toEqual(['hot', 'friendPick'])
+    const friendPick = mk('friendPick', ['X'], {
+      participants: 1,
+      followeeCount: 3,
+      followeeNewestAt: NOW2,
+    })
+    expect(candidateUtility(hot, profile, undefined, NOW2)).toBeGreaterThan(
+      candidateUtility(friendPick, profile, undefined, NOW2),
+    )
   })
 })
 
@@ -311,6 +387,14 @@ describe('wasOvertaken —— 参与过但排名被超越', () => {
   })
 })
 
+describe('Gumbel 噪声 —— 同输入可复现，分布有随机性', () => {
+  it('同一个 (uid, articleId, seed) 结果固定；不同 id 会变', () => {
+    const a = gumbelNoise(7, 'a', 'seed')
+    expect(gumbelNoise(7, 'a', 'seed')).toBe(a)
+    expect(gumbelNoise(7, 'b', 'seed')).not.toBe(a)
+  })
+})
+
 describe('召回：published_at 为 NULL 的句子不能被漏掉', () => {
   it('用 COALESCE(published_at, created_at) 兜底：NULL 按创建时间算（不能整条排除）', () => {
     /**
@@ -322,7 +406,7 @@ describe('召回：published_at 为 NULL 的句子不能被漏掉', () => {
       (publishedAt ?? createdAt).getTime() <= cutoff.getTime()
     const cutoff = new Date('2026-12-05T00:00:00Z')
 
-    expect(eligible(new Date('2026-12-01T00:00:00Z'), createdAt(), cutoff)).toBe(true)
+    expect(eligible(new Date('2026-12-01T00:00:00Z'), new Date('2026-12-01T00:00:00Z'), cutoff)).toBe(true)
     expect(eligible(null, new Date('2026-11-01T00:00:00Z'), cutoff)).toBe(true)
     expect(eligible(null, new Date('2026-12-09T00:00:00Z'), cutoff)).toBe(false)
   })

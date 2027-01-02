@@ -54,14 +54,17 @@ describe('首页推荐权重加成', () => {
     expect(effectiveWeightBoostOf(-5, { seen: 0, participated: 0 })).toBe(0)
   })
 
-  it('推荐服务把加成并入统一主权重（参与人数 + 加成），不再另做置顶移首位', () => {
+  it('推荐服务把加成并入统一体验分（对数压缩），并按配额 + 加权随机排序', () => {
     const source = readFileSync(new URL('./playlist.ts', import.meta.url), 'utf-8')
     expect(source).toContain("import { loadActiveWeightBoosts, effectiveWeightBoostOf } from './playlist-weights'")
     expect(source).toContain('const weightBoosts = q.tag ? {} : await loadActiveWeightBoosts(new Date(cutoff))')
     expect(source).toContain('c.weight = c.participants + effectiveWeightBoostOf(')
-    expect(source).toContain(
-      '.sort((a, b) => (a.seen ?? 0) - (b.seen ?? 0) || b.weight - a.weight || byFitThenTie(a, b))',
-    )
+    expect(source).toContain('export const QUOTA_PLAN')
+    expect(source).toContain('export const PLAYLIST_QUOTA')
+    expect(source).toContain('POPULARITY_SCALE * Math.log1p(Math.max(0, c.weight))')
+    expect(source).toContain('SAMPLE_TEMPERATURE * gumbelNoise(')
+    expect(source).toContain('savePlaylistSession(')
+    expect(source).toContain("from(playlistSessions)")
     expect(source).not.toContain('const head: Candidate[] = []')
   })
 

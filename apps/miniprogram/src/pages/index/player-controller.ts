@@ -74,7 +74,7 @@ import { ensureLocalAudio } from '../../lib/audio/standard'
 import { attachAvatarSrc } from '../../lib/avatar'
 import { hashAvatarUrl } from '../../lib/hash-avatar'
 import { fetchArticleContent } from '../../lib/content'
-import { flushSeen, markArticleSeen, seenArticleIds } from '../../lib/feed-seen'
+import { flushSeen, markArticleSeen, recentSeenArticleIds, seenArticleIds } from '../../lib/feed-seen'
 import { invalidateParticipation } from '../../lib/item-cache'
 import { saveNextBatch } from '../../lib/next-batch'
 import { loadPlayItemInfo } from '../../lib/play-item'
@@ -625,6 +625,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         limit: PAGE_SIZE,
         ...(tag ? { tag } : {}),
         ...(lockedId ? { lockId: lockedId } : {}),
+        seenIds: recentSeenArticleIds().join(','),
       })
       if (destroyed || seq !== firstPageSeq) return
       applyFirstPage(page)
@@ -658,6 +659,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
             limit: PAGE_SIZE,
             ...(tag ? { tag } : {}),
             ...(lockedId ? { lockId: lockedId } : {}),
+            seenIds: recentSeenArticleIds().join(','),
           })
           if (destroyed || token !== loadMoreToken) return
           cursor = page.cursor
@@ -978,6 +980,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         limit: PAGE_SIZE,
         ...(tag ? { tag } : {}),
         ...(lockedId ? { lockId: lockedId } : {}),
+        seenIds: recentSeenArticleIds().join(','),
       })
       if (page.items.length > 0) {
         saveNextBatch({ cards: page.items, seed, cursor: page.cursor })
@@ -1901,6 +1904,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
           seed: nextSeed,
           limit: PAGE_SIZE,
           ...(next ? { tag: next } : {}),
+          seenIds: recentSeenArticleIds().join(','),
         })
       } catch (err) {
         if (seq !== firstPageSeq) return
@@ -2018,6 +2022,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
         seed,
         limit: PAGE_SIZE,
         ...(tag ? { tag } : {}),
+        seenIds: recentSeenArticleIds().join(','),
       })
     } catch (err) {
       /**
@@ -2031,6 +2036,7 @@ export function createPlayerController(host: PlayerControllerHost): PlayerContro
           seed,
           limit: PAGE_SIZE,
           ...(tag ? { tag } : {}),
+          seenIds: recentSeenArticleIds().join(','),
         })
       } catch (err2) {
         console.info('[diag] playlist-fail2 ' + String((err2 as Error)?.message || err2))

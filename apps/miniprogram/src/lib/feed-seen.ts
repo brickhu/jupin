@@ -13,11 +13,12 @@
  *
  * · **看** ≠ **参与**：这里只记"停在那一屏上过"，不产生 participation；
  * · 只记 `articleId`（16 位哈希），500 条 ≈ 8KB，放 storage 足够；
- * · **按时间淘汰**：超过上限丢最早记的（object 的 key 顺序就是插入顺序）；
+ * · **按时间淘汰**：超过上限丢「最近一次看到」最早的那条（不是按首次写入顺序）；
  * · 写入节流：滑屏时每屏都写 storage 太贵，这里 debounce 到 1.5s 一次。
  *
- * ⚠️ 这是**端侧**记录（本机、本用户）。跨设备 / 服务端"看过"需要另做
- *    `POST /api/user/article-views` 批量上报（见 plan B125 的后续项）。
+ * ⚠️ 这是**端侧**记录（本机、本用户）。登录用户的跨设备"看过"仍走
+ *    `POST /api/user/article-views`；未注册用户则由请求参数 `seenIds` 带最近
+ *    浏览过的 id（见 prd §7.1c / `recentSeenArticleIds`），服务端只读、不写曝光表。
  */
 const KEY = 'jushuo.feed.seen.v1'
 /** 上限：约 500 个 id，够覆盖很多天的浏览，又不至于把 storage 写大 */
@@ -26,7 +27,7 @@ const MAX_IDS = 500
 const WRITE_DEBOUNCE_MS = 1500
 
 interface SeenState {
-  /** articleId → 首次看到的时间戳（ms）—— **插入顺序**即时间顺序 */
+  /** articleId → 最近一次看到的时间戳（ms） */
   ids: Record<string, number>
   /** 最后一次停留的 articleId（将来用于"从上次位置继续"） */
   lastArticleId: string
@@ -68,19 +69,33 @@ export function seenArticleIds(): Record<string, true> {
   }, {})
 }
 
-/** ⭐ 记一句"看过了"（同一句只记一次；超上限丢最早的） */
+/** ⭐ 记一句"看过了"（更新最近时间；超上限按最近时间丢最旧的） */
 export function markArticleSeen(articleId: string): void {
   if (!articleId) return
   const s = state ?? (state = load())
-  if (!s.ids[articleId]) {
-    s.ids[articleId] = Date.now()
-    const keys = Object.keys(s.ids)
-    if (keys.length > MAX_IDS) {
-      for (const id of keys.slice(0, keys.length - MAX_IDS)) delete s.ids[id]
-    }
+  s.ids[articleId] = Date.now()
+  const keys = Object.keys(s.ids)
+  if (keys.length > MAX_IDS) {
+    const oldest = keys.sort((a, b) => (Number(s.ids[a]) || 0) - (Number(s.ids[b]) || 0))
+    for (const id of oldest.slice(0, keys.length - MAX_IDS)) delete s.ids[id]
   }
   s.lastArticleId = articleId
   if (timer === null) timer = setTimeout(flush, WRITE_DEBOUNCE_MS)
+}
+
+/**
+ * 最近浏览过的 id（按最近一次看到的时间倒序，最多 limit 条）。
+ * 未注册用户的播放列表请求把它拼成 `seenIds=id1,id2,...` 带给服务端做降权；
+ * 服务端只使用、不写 `article_views`（登录用户忽略这个参数）。
+ */
+export function recentSeenArticleIds(limit: number = 50): string[] {
+  const s = state ?? (state = load())
+  const n = Math.max(0, Math.floor(limit))
+  if (n === 0) return []
+  return Object.entries(s.ids)
+    .sort((a, b) => (Number(b[1]) || 0) - (Number(a[1]) || 0))
+    .slice(0, n)
+    .map(([id]) => id)
 }
 
 /** 页面卸载时把挂起的写入落地 */

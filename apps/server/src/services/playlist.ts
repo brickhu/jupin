@@ -1,49 +1,50 @@
 /**
  * ⭐⭐⭐ **播放列表** —— 「下一首听什么」的唯一实现。
  *
- * ## 排序（用户 2026-12-18 定）
+ * ## 配额 + 加权随机（用户 2027-01-02 定）
  *
- * **两层、严格先后（不是加权求和）**：
- *   1. **我没参与过**（没有已确认的 participation）的句子**一律先上**，按**累计参与人数**
- *      （已确认、去重 participations 行数，不混播放量）从高到低；**上一轮已刷到过的
- *      （article_views 有曝光）排在没刷到过的后面**，让上一轮的回收对下一轮生效；
- *      同层再看个人适配度
- *      （英语水平 / 历史完播率 / 新鲜度 / 到期 / 关注的人最近跟读）与 seed 噪声。
- *   2. **我参与过的句子**：每 `REREAD_EVERY` 条没参与过的句子**穿插 1 条**强化；第一优先是
- *      **排名被超越**的（当前名次比 `last_rank` 差；没有名次快照的旧行按「榜上有人在前」），
- *      然后按「距上次参与最久 → 参与人数多 → 个人适配度」。
+ * 每 10 条按槽位配额抽（`QUOTA_PLAN`）：
+ *   未看新句 4 · 已看未读回收 2 · 参与过复习 2 · 探索 1 · 时段偏好 1。
+ * 槽位是配额，不是硬层优先；某池不够时由其它池按序补齐。
  *
- * ⚠️ 个人适配度（含关注的人最近跟读）只在**同一优先级、同一参与人数**里分先后
- *    （`fitScore`），不是主排序；个人画像在 `loadPlaylistProfile`。
+ * 槽位内按 `体验分 + T × Gumbel(seed, userId, articleId)` 无放回抽样。
+ * 体验分：参与人数 + 运营加成（对数压缩）、难度 / 完播 / 主标签偏好 / 关注 / 新鲜度 /
+ * 到期 / 被超越 − 曝光疲劳（lastSeenAt / impressions）。同 seed 可复现，不同 seed 首屏可变。
  *
- * ## 召回（四路，各 ≤100）
- *   · 最新内容池：按上线时间倒序（保证新句看得到）
- *   · 热门池：按**累计参与人数**倒序（不掺播放量）
- *   · 复习池：`article_views.due_at <= now` 的到期句
- *   · 关注的人新跟读：我关注的人最近 30 天内**首次**跟读（`participations.firstAt`）的句子
- *     （按最近首次跟读倒序）。它同时给候选附 `followeeCount / followeeNewestAt` 两个特征；
- *     只有没参与过的候选在 `fitScore` 里吃一个 0.1 的小权重（不改主排序）。
+ * 时段偏好（北京时间）：05:00–10:59 偏「燃」；18:00–04:59 偏「治愈」；
+ * 时段标签同时进体验分与每批 1 个时段槽。分类是召回层硬过滤。
  *
- * ## 快照
- * `cutoff` 存在 `cursor` 里：`published_at <= cutoff`；参与人数与完播统计也只算到 cutoff。
- * 排序里的随机项用 `hash(uid, articleId, seed)`。⚠️「我参没参与」「当前名次」是实时读的。
+ * 匿名请求可带 `seenIds`（本地最近浏览，≤50）：只对 userId=0 生效，
+ * 折算为「已看过 + 最近曝光疲劳」，不写 article_views。
  *
- * ## 分类
+ * ## 会话快照
+ * 首屏把整轮有序 articleId 写入 `playlist_sessions`（24h）；同一 seed 后续页按快照切片，
+ * 本轮曝光 / 参与 / 名次只影响下一轮。cursor 里带 offset、cutoff、seed。
  *
- * 分类是**召回层的硬过滤**（不放宽、不混入别的分类），见 `tag` 参数。
- * 主标签（`tags[0]`）命中时给一点点软加权（只在并列时起作用）—— 不是过滤器。
+ * ## 召回（五路，各 ≤100）
+ *   最新内容池 / 累计参与人数池 / 到期复习池 / 关注的人最近 30 天首次跟读池 /
+ *   随机探索池（长尾保底）。published_at、参与人数与完播统计都算到 cursor 的 cutoff。
  *
  * ## 推荐权重加成
- * `playlist-weights.ts` 配置全局 / 当天权重加成；只在**默认无范围**推荐流里，
- * 把加成并进统一主权重（`参与人数 + 加成`）；「还没刷到过且没参与」才吃加成。
- * 不再另做「置顶后挪到队首」的特殊排序规则。
+ * `playlist-weights.ts` 配置全局 / 当天权重加成；只在默认无范围推荐流里，加成并进
+ * `weight = 参与人数 + 加成`，参与人数与加成一起做对数压缩。
  */
-import { and, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
+import { and, desc, eq, gte, inArray, lt, lte, sql } from 'drizzle-orm'
 
 import { db } from '../db'
-import { articleEvents, articleViews, articles, participations, userFollows, users } from '../db/schema'
+import {
+  articleEvents,
+  articleViews,
+  articles,
+  participations,
+  playlistSessions,
+  userFollows,
+  users,
+} from '../db/schema'
 import type { ArticleCard, ArticleLevel, ArticleTheme } from '@jushuo/shared'
 import {
+  APP_TZ_OFFSET_MINUTES,
   DEFAULT_LANG,
   normalizeLang,
   normalizeLevel,
@@ -66,25 +67,82 @@ import { recordArticleViews } from './article-views'
 
 /** 每路召回的上限 */
 const RECALL_LIMIT = 100
-/** 一批多少条 */
-export const PLAYLIST_BATCH = 10
 /**
- * ⭐ **并列细排**（`fitScore`）的权重 —— 只在「同一优先级、同一参与人数」时用来分先后。
- * ⚠️ 它不是主排序：主排序见 `orderPlaylist` 的两层（没参与过 → 参与人数）。
+ * ⭐ 每 10 条一批的槽位计划（顺序即输出顺序）：
+ * 未看新句 4 · 时段偏好 1 · 已看未读回收 2 · 参与过复习 2 · 探索 1。
+ * 槽位是**配额**，不是硬层优先；某池不够时 `orderPlaylist` 用其它池按序补齐。
+ */
+export const QUOTA_PLAN = [
+  'new',
+  'time',
+  'recycle',
+  'new',
+  'review',
+  'explore',
+  'new',
+  'recycle',
+  'new',
+  'review',
+] as const
+export type QuotaBucket = (typeof QUOTA_PLAN)[number]
+export const PLAYLIST_QUOTA: Record<QuotaBucket, number> = {
+  new: 4,
+  recycle: 2,
+  review: 2,
+  explore: 1,
+  time: 1,
+}
+/** 一批多少条（= 一个槽位计划的长度） */
+export const PLAYLIST_BATCH = QUOTA_PLAN.length
+/** 匿名请求随播放列表带来的本地最近浏览 id 上限 */
+export const PLAYLIST_SEEN_IDS_LIMIT = 50
+/**
+ * ⭐ 个人适配度 `fitScore` 的权重 —— 它是槽位内体验分的一部分（不再是“并列细排”）。
  */
 export const W = {
   level: 0.5,
   completion: 0.25,
   fresh: 0.1,
   due: 0.1,
-  /** 关注的人最近跟读（只看没参与过的候选；权重 0.1，只影响并列细排） */
+  /** 关注的人最近跟读（只看没参与过的候选；权重 0.1） */
   followee: 0.1,
+  /** 主标签偏好（用户在该标签上的历史完播率，中性 0.5 向两边展开） */
+  tagAffinity: 0.1,
 } as const
-/** 每这么多条「没参与过」的句子后，穿插 1 条参与过的老句强化 */
-export const REREAD_EVERY = 5
+const DAY_MS = 24 * 60 * 60 * 1000
+/**
+ * ⭐ 加权随机系数 `T`：槽位内按 `体验分 + T × Gumbel` 排序。
+ * `T = 0` 退化为确定排序；越大越随机。起点值 6（可调）。
+ */
+export const SAMPLE_TEMPERATURE = 6
+/** 参与人数 + 运营加成的对数压缩系数（有效热度指数 = POPULARITY_SCALE / SAMPLE_TEMPERATURE ≈ 0.67） */
+export const POPULARITY_SCALE = 4
+/** 个人适配度放大系数 */
+export const FIT_SCALE = 10
+/** 时段偏好标签的体验分加成 */
+export const TIME_TAG_SCORE = 4
+/** 曝光疲劳：最近一次曝光的指数衰减（天数，3 天半衰期） */
+export const EXPOSURE_RECENT_SCORE = 4
+export const EXPOSURE_RECENT_HALF_LIFE_DAYS = 3
+/** 曝光疲劳：累计曝光次数的对数惩罚 */
+export const EXPOSURE_IMPRESSION_SCORE = 1.5
+/** 参与过复习槽：被超越 / 到期 / 距上次参与的加成 */
+export const OVERTAKEN_SCORE = 10
+export const DUE_SCORE = 4
+export const PARTICIPATION_GAP_SCORE = 4
+/** 探索槽：低曝光 / 低参与 / 新鲜 / 适配度的权重 */
+export const EXPLORE_EXPOSURE_SCORE = 3
+export const EXPLORE_POPULARITY_SCORE = 2
+export const EXPLORE_FRESH_SCORE = 2
+export const EXPLORE_FIT_FACTOR = 0.5
+/** 时段偏好（北京时间，按小时）：早间偏「燃」，夜间偏「治愈」，其余中性 */
+export const MORNING_TAGS = ['燃'] as const
+export const NIGHT_TAGS = ['治愈'] as const
+/** 会话快照保留时长（毫秒） */
+const PLAYLIST_SESSION_TTL_MS = 24 * 60 * 60 * 1000
 /** ⭐ 关注的人新跟读信号的时间窗（天）：只看 `firstAt` 在最近这么多天内的 */
 export const FOLLOWEE_WINDOW_DAYS = 30
-const FOLLOWEE_WINDOW_MS = FOLLOWEE_WINDOW_DAYS * 24 * 60 * 60 * 1000
+const FOLLOWEE_WINDOW_MS = FOLLOWEE_WINDOW_DAYS * DAY_MS
 /** 关注信号的时间衰减半衰期（天） */
 const FOLLOWEE_HALF_LIFE_DAYS = 14
 /** 几个关注的人跟读算“满信心”（封顶） */
@@ -106,6 +164,8 @@ export interface PlaylistQuery {
   limit?: number
   /** 指定句：置顶且不移位 */
   lockId?: string
+  /** 匿名客户端带来的本地最近浏览 id（≤50）；登录用户忽略 */
+  seenIds?: string[]
 }
 
 export interface PlaylistResult {
@@ -144,22 +204,32 @@ interface Candidate {
   followeeNewestAt: number
   /** 1 = 我已经刷到过这句（article_views 有曝光行）；0 = 没刷到过 */
   seen?: number
-  /** 统一主排序权重 = 参与人数 + 生效的推荐权重加成 */
+  /** 累计曝光次数（article_views.impressions）；匿名来自 seenIds 时按 1 算 */
+  impressions: number
+  /** 最近一次曝光时刻（ms）；没曝光过 = 0 */
+  lastSeenAt: number
+  /** 体验分里的权重基数 = 参与人数 + 生效的推荐权重加成 */
   weight: number
 }
 
-/** 推荐的个人画像：英语水平 + 历史完播率 */
+/** 排序输出：附带它落到的配额槽位（给单测与调试看） */
+export type OrderedCandidate = Candidate & { slot: QuotaBucket }
+
+/** 推荐的个人画像：英语水平 + 各难度档完播率 + 主标签偏好 */
 export interface PlaylistProfile {
   /** 目标难度档位 0..5（users.level − 1）；匿名 / 没有档案时用 DEFAULT_LEVEL − 1 */
   levelRank: number
   /** 各难度档（0=A1 … 5=C2）的历史完播率；null = 这一档还没播过 */
   completionByRank: ReadonlyArray<number | null>
+  /** 主标签 → 平滑后的历史完播率（0..1）；没样本的标签不出现 */
+  tagAffinity: Readonly<Record<string, number>>
 }
 
 /** 没有个人画像（匿名 / 新用户）时的中性档 */
 export const DEFAULT_PROFILE: PlaylistProfile = {
   levelRank: DEFAULT_LEVEL - 1,
   completionByRank: [],
+  tagAffinity: {},
 }
 
 /** 字符串 → [0,1) 的稳定哈希（FNV-1a 变体，够用且实现只有几行） */
@@ -188,11 +258,64 @@ function freshScore(publishedAt: Date | null, createdAt: Date, now: number): num
   return Math.pow(0.5, days / FRESH_HALF_LIFE_DAYS)
 }
 
+/** 北京时间的小时（0..23）—— 容器本地时区/UTC 都不可信，按固定偏移切 */
+export function beijingHour(at: Date): number {
+  return new Date(at.getTime() + APP_TZ_OFFSET_MINUTES * 60_000).getUTCHours()
+}
+
+/**
+ * ⭐ 当前时段的偏好标签（北京时间）：
+ *   · 05:00–10:59 → 「燃」
+ *   · 18:00–04:59 → 「治愈」
+ *   · 其余（11:00–17:59）→ 无偏好
+ */
+export function timeTagsAt(at: Date): readonly string[] {
+  const hour = beijingHour(at)
+  if (hour >= 5 && hour < 11) return MORNING_TAGS
+  if (hour >= 18 || hour < 5) return NIGHT_TAGS
+  return []
+}
+
+/** 候选是否命中当前时段的偏好标签（命中任意一个标签即可） */
+export function matchesTimeTags(c: Pick<Candidate, 'tags'>, at: Date): boolean {
+  const tags = timeTagsAt(at)
+  if (tags.length === 0) return false
+  return c.tags.some((tag) => tags.includes(tag))
+}
+
+/**
+ * ⭐ 曝光疲劳（0 起，越大越应该往后放）：
+ *   · 最近一次曝光越近越高（3 天半衰期）；
+ *   · 累计曝光次数越多越高（对数）。
+ * 没曝光过（seen=0）为 0。匿名本地 `seenIds` 在召回时折算成 seen=1 + 最近曝光。
+ */
+export function exposureFatigue(
+  c: Pick<Candidate, 'seen' | 'lastSeenAt' | 'impressions'>,
+  now: number = Date.now(),
+): number {
+  if ((c.seen ?? 0) === 0) return 0
+  const last = c.lastSeenAt > 0 ? c.lastSeenAt : now
+  const days = Math.max(0, (now - last) / DAY_MS)
+  return (
+    EXPOSURE_RECENT_SCORE * Math.pow(0.5, days / EXPOSURE_RECENT_HALF_LIFE_DAYS) +
+    EXPOSURE_IMPRESSION_SCORE * Math.log1p(Math.max(0, c.impressions || 0))
+  )
+}
+
+/** 主标签偏好（中性 0.5 向两边展开为 -1..1；没有该标签样本 = 0） */
+function tagAffinityScore(c: Pick<Candidate, 'tags'>, profile: PlaylistProfile): number {
+  const primary = c.tags[0]
+  if (!primary) return 0
+  const value = profile.tagAffinity?.[primary]
+  if (value === undefined) return 0
+  return (value - NEUTRAL_COMPLETION) * 2
+}
+
 /**
  * ⭐ 关注的人最近跟读的适配度（0..1）—— 只看**我没参与过**的候选。
  *   · 人数：`min(1, followeeCount / 3)`（3 位关注的人跟读算满信心）
  *   · 新鲜度：`0.5 ^ (距离最近首次跟读天数 / 14)`（14 天半衰期；超过 30 天窗口的不计入）
- * 只进 `fitScore`（并列细排），不改「参与人数」主排序。
+ * 进入槽位内的体验分（不再只是并列细排）。
  */
 export function followeeScore(
   c: Pick<Candidate, 'participated' | 'followeeCount' | 'followeeNewestAt'>,
@@ -204,10 +327,7 @@ export function followeeScore(
   return confidence * Math.pow(0.5, days / FOLLOWEE_HALF_LIFE_DAYS)
 }
 
-/**
- * 个人适配度（**并列细排**，不是主排序）—— 导出给单测。
- * ⚠️ 只在「同样没参与过、参与人数也相同」或「同等老」的候选之间比大小。
- */
+/** 个人适配度（槽位内体验分的一部分）—— 导出给单测。 */
 export function fitScore(
   c: Candidate,
   profile: PlaylistProfile,
@@ -222,38 +342,109 @@ export function fitScore(
     W.fresh * freshScore(c.publishedAt, c.createdAt, now) +
     W.due * c.due +
     W.followee * followeeScore(c, now) +
+    W.tagAffinity * tagAffinityScore(c, profile) +
     /** 分类因子：主标签命中给一点点软加权（不是过滤器） */
     (tag && c.tags[0] === tag ? 0.05 : 0)
   )
 }
 
-/** 把 cursor 解成 `{offset, cutoff}`；坏 cursor 当作"从头开始" */
-export function decodeCursor(cursor?: string): { offset: number; cutoff: number } {
+/**
+ * 槽位内体验分：参与人数+加成（对数压缩）、适配度、时段偏好 − 曝光疲劳。
+ * 这是**排序的随机抽样权重**（`exp(score / T)`），不再是硬优先键。
+ */
+export function candidateUtility(
+  c: Candidate,
+  profile: PlaylistProfile,
+  tag: string | undefined,
+  now: number,
+): number {
+  return (
+    POPULARITY_SCALE * Math.log1p(Math.max(0, c.weight)) +
+    FIT_SCALE * fitScore(c, profile, tag, now) +
+    (matchesTimeTags(c, new Date(now)) ? TIME_TAG_SCORE : 0) -
+    exposureFatigue(c, now)
+  )
+}
+
+/** 参与过复习槽的体验分：在通用分上加强被超越 / 到期 / 距上次参与最久 */
+export function reviewUtility(
+  c: Candidate,
+  profile: PlaylistProfile,
+  tag: string | undefined,
+  now: number,
+): number {
+  const gapDays = c.lastParticipatedAt > 0 ? Math.max(0, (now - c.lastParticipatedAt) / DAY_MS) : 30
+  return (
+    candidateUtility(c, profile, tag, now) +
+    (c.overtaken ? OVERTAKEN_SCORE : 0) +
+    DUE_SCORE * Math.max(0, Math.min(1, c.due)) +
+    PARTICIPATION_GAP_SCORE * Math.min(1, gapDays / 30)
+  )
+}
+
+/**
+ * 探索槽的体验分：故意**不按参与人数排**，偏向低曝光、新鲜与一点点适配度，
+ * 让长尾句/新句有出头机会（再由 Gumbel 噪声随机）。
+ */
+export function exploreUtility(
+  c: Candidate,
+  profile: PlaylistProfile,
+  tag: string | undefined,
+  now: number,
+): number {
+  return (
+    -EXPLORE_EXPOSURE_SCORE * Math.log1p(Math.max(0, c.impressions || 0)) -
+    EXPLORE_POPULARITY_SCORE * Math.log1p(Math.max(0, c.participants)) +
+    EXPLORE_FRESH_SCORE * freshScore(c.publishedAt, c.createdAt, now) +
+    EXPLORE_FIT_FACTOR * FIT_SCALE * fitScore(c, profile, tag, now) +
+    (matchesTimeTags(c, new Date(now)) ? TIME_TAG_SCORE : 0)
+  )
+}
+
+/** 字符串哈希 → [0,1) 的 Gumbel(0,1) 噪声（同一 seed 可复现） */
+export function gumbelNoise(userId: number, articleId: string, seed: string): number {
+  const u = hash01(String(userId), articleId, seed)
+  const clamped = Math.min(1 - 1e-9, Math.max(1e-9, u))
+  return -Math.log(-Math.log(clamped))
+}
+
+/** 把 cursor 解成 `{offset, cutoff, seed?}`；坏 cursor 当作"从头开始" */
+export function decodeCursor(cursor?: string): { offset: number; cutoff: number; seed?: string } {
   if (!cursor) return { offset: 0, cutoff: Date.now() }
   try {
-    const raw = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as { o?: number; c?: number }
+    const raw = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as {
+      o?: number
+      c?: number
+      s?: string
+    }
     const offset = Number(raw.o)
     const cutoff = Number(raw.c)
     return {
       offset: Number.isFinite(offset) && offset >= 0 ? Math.floor(offset) : 0,
       cutoff: Number.isFinite(cutoff) && cutoff > 0 ? cutoff : Date.now(),
+      ...(typeof raw.s === 'string' && raw.s ? { seed: raw.s } : {}),
     }
   } catch {
     return { offset: 0, cutoff: Date.now() }
   }
 }
 
-export function encodeCursor(offset: number, cutoff: number): string {
-  return Buffer.from(JSON.stringify({ o: offset, c: cutoff }), 'utf8').toString('base64url')
+export function encodeCursor(offset: number, cutoff: number, seed?: string): string {
+  const payload = seed ? { o: offset, c: cutoff, s: seed } : { o: offset, c: cutoff }
+  return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
 }
 
-/** 四路召回 + 合并去重（导出给单测） */
+/** 五路召回 + 合并去重（导出给单测） */
 export async function recallCandidates(q: {
   userId: number
   tag?: string
   cutoff: number
-  /** 需要保证进入候选池的权重加成句（即使不在四路召回的 top 100 里） */
+  /** 需要保证进入候选池的权重加成句（即使不在五路召回的 top 100 里） */
   weightBoosts?: Readonly<Record<string, number>>
+  /** 匿名客户端带来的本地最近浏览 id；只对 userId=0 生效 */
+  seenIds?: readonly string[]
+  /** 会话快照里已经排好的 id：必须保证都拉进候选（后续页按快照切片） */
+  forceIds?: readonly string[]
 }): Promise<Candidate[]> {
   const cutoffDate = new Date(q.cutoff)
   /**
@@ -314,6 +505,17 @@ export async function recallCandidates(q: {
     .orderBy(desc(sql`COUNT(${participations.userId})`), desc(articles.id))
     .limit(RECALL_LIMIT)
 
+  /**
+   * ⑤ 随机探索池：不按热度/到期/关注筛，给长尾句一个进入候选的入口。
+   * ⚠️ 每轮只在首屏算一次（随后写入会话快照），所以 RAND() 不会让翻页漂移。
+   */
+  const randomRows = await db
+    .select(cols)
+    .from(articles)
+    .where(base)
+    .orderBy(sql`RAND()`)
+    .limit(RECALL_LIMIT)
+
   /** ③ 复习池：这个用户到期的句子 */
   const dueRows =
     q.userId > 0
@@ -347,11 +549,17 @@ export async function recallCandidates(q: {
           .limit(RECALL_LIMIT)
       : []
 
-  /** 这个用户每条句子的复习到期状态（「刷到过」不再参与排序） */
+  /** 这个用户的曝光/复习状态：seen、曝光次数、最近曝光、到期 */
   const views =
     q.userId > 0
       ? await db
-          .select({ articleId: articleViews.articleId, dueAt: articleViews.dueAt, intervalDays: articleViews.intervalDays })
+          .select({
+            articleId: articleViews.articleId,
+            dueAt: articleViews.dueAt,
+            intervalDays: articleViews.intervalDays,
+            impressions: articleViews.impressions,
+            lastSeenAt: articleViews.lastSeenAt,
+          })
           .from(articleViews)
           .where(eq(articleViews.userId, q.userId))
       : []
@@ -370,6 +578,9 @@ export async function recallCandidates(q: {
       : []
   const mineById = new Map(myParticipations.map((p) => [p.articleId, p]))
   const now = Date.now()
+  /** 匿名本地最近浏览（登录用户忽略）：只读，不写 article_views */
+  const localSeen =
+    q.userId > 0 ? new Set<string>() : new Set((q.seenIds ?? []).map((id) => String(id).trim()).filter(Boolean))
 
   const merged = new Map<string, Candidate>()
   const add = (row: (typeof freshRows)[number]): void => {
@@ -378,6 +589,7 @@ export async function recallCandidates(q: {
     const tags = normalizeTags(row.tags)
     if (q.tag && !filterByTags([row], [q.tag]).length) return
     const v = viewById.get(row.id)
+    const local = localSeen.has(row.id)
     const mine = mineById.get(row.id)
     /** 到期程度：越过期越接近 1 */
     let due = 0
@@ -403,15 +615,18 @@ export async function recallCandidates(q: {
       due,
       followeeCount: 0,
       followeeNewestAt: 0,
-      seen: v ? 1 : 0,
+      seen: v || local ? 1 : 0,
+      impressions: local ? 1 : Number(v?.impressions) || 0,
+      lastSeenAt: local ? q.cutoff : v?.lastSeenAt ? new Date(v.lastSeenAt).getTime() : 0,
       weight: 0,
     })
   }
 
   for (const r of freshRows) add(r)
   for (const r of hotRows) add(r)
+  for (const r of randomRows) add(r)
   /**
-   * 复习池 / 关注池只存了 id —— 两路的正文合成一次 `inArray` 查（原复习路是逐条 select 的 N+1）；
+   * 复习池 / 关注池 / 权重加成 / 会话快照只存了 id —— 合成一次 `inArray` 查（不要 N+1）；
    * `add()` 里照样过 `hasContent` / 分类硬过滤。
    */
   const extraIds = [
@@ -419,6 +634,7 @@ export async function recallCandidates(q: {
       ...dueRows.map((r) => r.articleId),
       ...followeeRecentRows.map((r) => r.articleId),
       ...Object.keys(q.weightBoosts ?? {}),
+      ...(q.forceIds ?? []),
     ]),
   ]
   const extraRows =
@@ -486,7 +702,7 @@ export async function recallCandidates(q: {
       if (c) c.overtaken = wasOvertaken(p.lastRank, rankById.get(p.articleId)) ? 1 : 0
     }
   }
-  /** 统一主排序权重：基础参与人数 + 未被刷到 / 未参与才生效的推荐权重加成 */
+  /** 体验分权重基数：参与人数 + 仅在未刷到 / 未参与时生效的推荐权重加成 */
   for (const c of merged.values()) {
     c.weight = c.participants + effectiveWeightBoostOf(Number(q.weightBoosts?.[c.articleId]) || 0, c)
   }
@@ -511,12 +727,18 @@ export function wasOvertaken(
 }
 
 /**
- * 生成**整条**队列（确定性），然后由调用方按 offset 切片。
+ * 生成**整条**会话队列：每 10 条按 `QUOTA_PLAN` 的槽位配额抽取，槽位内是
+ * `体验分 + T × Gumbel` 的加权随机（无放回）。同一个 seed 整轮可复现。
  *
- * ⚠️ 两层排序（用户 2026-12-18 定，**不是加权求和**）：
- *   ① 我没参与过的句子一律先上：参与人数从高到低 → 个人适配度 → seed 噪声；
- *   ② 每 `REREAD_EVERY` 条没参与过的句子穿插 1 条我参与过的：排名被超越 → 距上次参与最久 →
- *      参与人数多 → 适配度 → seed 噪声。没参与过的用完后就按这个次序接上参与过的。
+ * 槽位：
+ *   · new     未参与 + 未曝光
+ *   · recycle 未参与 + 已曝光（按曝光疲劳冷却）
+ *   · review  已参与（被超越 / 到期 / 距上次参与最久优先）
+ *   · explore 未参与的低曝光长尾（不按参与人数硬排）
+ *   · time    标签命中当前时段偏好的候选（任意关系）
+ *
+ * ⚠️ 某池不够时由其它池按 `FALLBACK_ORDER` 补齐；每轮仍走满 10 个槽位；
+ *    候选全部取完后结束。槽位标签记录在返回项的 `slot` 上（只给调试/单测看）。
  */
 export function orderPlaylist(
   cands: Candidate[],
@@ -525,47 +747,85 @@ export function orderPlaylist(
   tag?: string,
   profile: PlaylistProfile = DEFAULT_PROFILE,
   now: number = Date.now(),
-): Candidate[] {
-  const fit = new Map<string, number>()
-  const tie = new Map<string, number>()
+): OrderedCandidate[] {
+  const at = new Date(now)
+  const buckets: Record<QuotaBucket, Candidate[]> = {
+    new: [],
+    time: [],
+    recycle: [],
+    review: [],
+    explore: [],
+  }
   for (const c of cands) {
-    fit.set(c.articleId, fitScore(c, profile, tag, now))
-    tie.set(c.articleId, hash01(String(userId), c.articleId, seed))
+    if (c.participated === 1) {
+      buckets.review.push(c)
+    } else {
+      if ((c.seen ?? 0) === 0) buckets.new.push(c)
+      else buckets.recycle.push(c)
+      buckets.explore.push(c)
+    }
+    if (matchesTimeTags(c, at)) buckets.time.push(c)
   }
-  const byFitThenTie = (a: Candidate, b: Candidate): number =>
-    fit.get(b.articleId)! - fit.get(a.articleId)! || tie.get(b.articleId)! - tie.get(a.articleId)!
 
-  const notJoined = cands
-    .filter((c) => c.participated === 0)
-    /**
-     * ⭐ 未参与里的**未刷到优先**（用户 2026-12-30 定）：
-     *    上一轮刷到过（article_views 有曝光）的句子排到没刷到过的后面；
-     *    同层仍按统一权重（参与人数 + 加成）→ 个人适配度 → seed。
-     *    未曝光池用完后，看过的句子照常在原权重里正常排序。
-     */
-    .sort((a, b) => (a.seen ?? 0) - (b.seen ?? 0) || b.weight - a.weight || byFitThenTie(a, b))
-  const joined = cands
-    .filter((c) => c.participated === 1)
-    .sort(
-      (a, b) =>
-        b.overtaken - a.overtaken ||
-        a.lastParticipatedAt - b.lastParticipatedAt ||
-        b.participants - a.participants ||
-        byFitThenTie(a, b),
-    )
-
-  const out: Candidate[] = []
-  let r = 0
-  for (let i = 0; i < notJoined.length; i++) {
-    out.push(notJoined[i]!)
-    if ((i + 1) % REREAD_EVERY === 0 && r < joined.length) out.push(joined[r++]!)
+  const scoreOf = (bucket: QuotaBucket, c: Candidate): number => {
+    if (bucket === 'explore') return exploreUtility(c, profile, tag, now)
+    if (bucket === 'review' || (bucket === 'time' && c.participated === 1)) {
+      return reviewUtility(c, profile, tag, now)
+    }
+    return candidateUtility(c, profile, tag, now)
   }
-  while (r < joined.length) out.push(joined[r++]!)
+  const ranked: Record<QuotaBucket, Candidate[]> = {
+    new: [],
+    time: [],
+    recycle: [],
+    review: [],
+    explore: [],
+  }
+  const bucketsInOrder: readonly QuotaBucket[] = ['new', 'time', 'recycle', 'review', 'explore']
+  for (const bucket of bucketsInOrder) {
+    ranked[bucket] = buckets[bucket]
+      .slice()
+      .sort(
+        (a, b) =>
+          scoreOf(bucket, b) +
+          SAMPLE_TEMPERATURE * gumbelNoise(userId, b.articleId, seed) -
+          (scoreOf(bucket, a) + SAMPLE_TEMPERATURE * gumbelNoise(userId, a.articleId, seed)),
+      )
+  }
+
+  const taken = new Set<string>()
+  const take = (bucket: QuotaBucket): Candidate | undefined => {
+    const pool = ranked[bucket]
+    while (pool.length > 0 && taken.has(pool[0]!.articleId)) pool.shift()
+    const picked = pool.shift()
+    if (picked) taken.add(picked.articleId)
+    return picked
+  }
+  const FALLBACK_ORDER: readonly QuotaBucket[] = ['new', 'recycle', 'review', 'time', 'explore']
+
+  const out: OrderedCandidate[] = []
+  while (out.length < cands.length) {
+    let progressed = false
+    for (const slot of QUOTA_PLAN) {
+      if (out.length >= cands.length) break
+      let picked = take(slot)
+      if (!picked) {
+        for (const fallback of FALLBACK_ORDER) {
+          picked = take(fallback)
+          if (picked) break
+        }
+      }
+      if (!picked) continue
+      out.push({ ...picked, slot })
+      progressed = true
+    }
+    if (!progressed) break
+  }
   return out
 }
 
 /**
- * 推荐的个人画像：英语水平（users.level）+ 各难度档历史完播率（article_events）。
+ * 推荐的个人画像：英语水平（users.level）+ 各难度档历史完播率 + 主标签偏好（article_events）。
  * ⚠️ 完播率用「播了几次 / 播完几次」的事件比，不是估的；样本少按中性 50% 平滑。
  * ⚠️ 只算 cutoff 之前的行为 —— 本轮内的新播放不改变本轮排序。
  */
@@ -577,7 +837,12 @@ export async function loadPlaylistProfile(userId: number, cutoff: number): Promi
     Number.isFinite(rawLevel) && rawLevel >= 1 && rawLevel <= 6 ? rawLevel - 1 : DEFAULT_PROFILE.levelRank
 
   const rows = await db
-    .select({ difficulty: articles.difficulty, kind: articleEvents.kind, n: sql<number>`COUNT(*)` })
+    .select({
+      difficulty: articles.difficulty,
+      tags: articles.tags,
+      kind: articleEvents.kind,
+      n: sql<number>`COUNT(*)`,
+    })
     .from(articleEvents)
     .innerJoin(articles, eq(articles.id, articleEvents.articleId))
     .where(
@@ -587,20 +852,33 @@ export async function loadPlaylistProfile(userId: number, cutoff: number): Promi
         lte(articleEvents.at, new Date(cutoff)),
       ),
     )
-    .groupBy(articles.difficulty, articleEvents.kind)
+    .groupBy(articles.id, articles.difficulty, articles.tags, articleEvents.kind)
 
   const tally: Array<{ play: number; complete: number } | null> = Array.from({ length: 6 }, () => null)
+  const tagTally = new Map<string, { play: number; complete: number }>()
   for (const r of rows) {
-    const rank = rankOf(r.difficulty)
-    if (rank === null) continue
-    let t = tally[rank]
-    if (!t) {
-      t = { play: 0, complete: 0 }
-      tally[rank] = t
-    }
     const n = Number(r.n) || 0
-    if (r.kind === 'play') t.play += n
-    else if (r.kind === 'complete') t.complete += n
+    const rank = rankOf(r.difficulty)
+    if (rank !== null) {
+      let t = tally[rank]
+      if (!t) {
+        t = { play: 0, complete: 0 }
+        tally[rank] = t
+      }
+      if (r.kind === 'play') t.play += n
+      else if (r.kind === 'complete') t.complete += n
+    }
+    /** 主标签偏好：与 `tagAffinityScore` 一致，只看 tags[0] */
+    const primary = normalizeTags(r.tags)[0]
+    if (primary) {
+      let t = tagTally.get(primary)
+      if (!t) {
+        t = { play: 0, complete: 0 }
+        tagTally.set(primary, t)
+      }
+      if (r.kind === 'play') t.play += n
+      else if (r.kind === 'complete') t.complete += n
+    }
   }
 
   const completionByRank = tally.map((t) => {
@@ -609,23 +887,98 @@ export async function loadPlaylistProfile(userId: number, cutoff: number): Promi
     /** 平滑到中性 50%：1 次样本不至于给 1.0 / 0.0 的极端值 */
     return (complete + NEUTRAL_COMPLETION * COMPLETION_PRIOR_PLAYS) / (t.play + COMPLETION_PRIOR_PLAYS)
   })
-  return { levelRank, completionByRank }
+  const tagAffinity: Record<string, number> = {}
+  for (const [tagName, t] of tagTally) {
+    if (t.play <= 0) continue
+    const complete = Math.min(t.complete, t.play)
+    tagAffinity[tagName] = (complete + NEUTRAL_COMPLETION * COMPLETION_PRIOR_PLAYS) / (t.play + COMPLETION_PRIOR_PLAYS)
+  }
+  return { levelRank, completionByRank, tagAffinity }
+}
+
+/** 服务端兜底随机 seed（不再按当天日期固定：匿名/缺省调用也要每次有新队列） */
+export function newPlaylistSeed(): string {
+  return randomUUID()
+}
+
+/**
+ * 会话快照读：同一个 seed + 分类在 24h 内返回首屏排好的整轮顺序。
+ * 读失败 / 过期 / 分类不匹配都返回 null（调用方会重算并覆盖）。
+ */
+async function loadPlaylistSession(seed: string, tag: string): Promise<string[] | null> {
+  try {
+    const [row] = await db
+      .select({ articleIds: playlistSessions.articleIds, createdAt: playlistSessions.createdAt })
+      .from(playlistSessions)
+      .where(and(eq(playlistSessions.seed, seed), eq(playlistSessions.tag, tag)))
+      .limit(1)
+    if (!row) return null
+    if (Date.now() - new Date(row.createdAt).getTime() > PLAYLIST_SESSION_TTL_MS) return null
+    return Array.isArray(row.articleIds) ? row.articleIds.filter((id) => typeof id === 'string') : null
+  } catch {
+    /* 快照不可用不阻塞推荐：退化成按当前状态重算 */
+    return null
+  }
+}
+
+/**
+ * 会话快照写：首屏算完队列后落库；顺手清掉超过 24h 的旧快照。
+ * 写失败可以接受（后续页会重算），只是失去本轮翻页稳定性。
+ */
+async function savePlaylistSession(seed: string, tag: string, articleIds: string[]): Promise<void> {
+  try {
+    await db
+      .delete(playlistSessions)
+      .where(lt(playlistSessions.createdAt, new Date(Date.now() - PLAYLIST_SESSION_TTL_MS)))
+    await db
+      .insert(playlistSessions)
+      .values({ seed, tag, articleIds })
+      .onDuplicateKeyUpdate({ set: { tag, articleIds, createdAt: new Date() } })
+  } catch {
+    /* 快照写失败不阻塞推荐 */
+  }
 }
 
 /** 主入口 */
 export async function buildPlaylist(q: PlaylistQuery): Promise<PlaylistResult> {
   const limit = Math.min(30, Math.max(1, q.limit ?? PLAYLIST_BATCH))
-  const { offset, cutoff } = decodeCursor(q.cursor)
+  const decoded = decodeCursor(q.cursor)
+  const { offset, cutoff } = decoded
+  /** 缺省 seed：先用 cursor 里的（跨午夜/未回传 seed 也能续页），否则服务端随机生成 */
+  const seed = q.seed || decoded.seed || newPlaylistSeed()
+  const tagKey = q.tag ?? ''
   /** 无范围限制的默认推荐流才读取权重加成（分类等限定范围不加成） */
   const weightBoosts = q.tag ? {} : await loadActiveWeightBoosts(new Date(cutoff))
-  const cands = await recallCandidates({ userId: q.userId, tag: q.tag, cutoff, weightBoosts })
-  const profile = await loadPlaylistProfile(q.userId, cutoff)
-  const ordered = orderPlaylist(cands, q.userId, q.seed, q.tag, profile, cutoff)
 
-  /** 指定句：置顶且不移位（用户点进来就是要看这首） */
-  if (q.lockId) {
-    const idx = ordered.findIndex((c) => c.articleId === q.lockId)
-    if (idx > 0) ordered.unshift(ordered.splice(idx, 1)[0]!)
+  /**
+   * ⭐ 会话快照：首屏（或已有快照）拿到整轮有序 id，后续页按同一顺序切片。
+   *    ⚠️ 不能每次翻页用实时状态重排：本轮曝光 / 参与 / 实时名次会让 offset 漂移。
+   *    下一轮（新 seed）才读取这些变化。
+   */
+  let orderedIds = await loadPlaylistSession(seed, tagKey)
+  const cands = await recallCandidates({
+    userId: q.userId,
+    tag: q.tag,
+    cutoff,
+    weightBoosts,
+    seenIds: q.seenIds,
+    forceIds: orderedIds ?? undefined,
+  })
+  let ordered: Array<Candidate | OrderedCandidate>
+  if (orderedIds) {
+    const byId = new Map(cands.map((c) => [c.articleId, c]))
+    ordered = orderedIds.map((id) => byId.get(id)).filter((c): c is Candidate => !!c)
+  } else {
+    const profile = await loadPlaylistProfile(q.userId, cutoff)
+    const computed = orderPlaylist(cands, q.userId, seed, q.tag, profile, cutoff)
+    /** 指定句：置顶且不移位（用户点进来就是要看这首） */
+    if (q.lockId) {
+      const idx = computed.findIndex((c) => c.articleId === q.lockId)
+      if (idx > 0) computed.unshift(computed.splice(idx, 1)[0]!)
+    }
+    ordered = computed
+    orderedIds = computed.map((c) => c.articleId)
+    await savePlaylistSession(seed, tagKey, orderedIds)
   }
 
   const slice = ordered.slice(offset, offset + limit)
@@ -670,9 +1023,9 @@ export async function buildPlaylist(q: PlaylistQuery): Promise<PlaylistResult> {
 
   return {
     items,
-    seed: q.seed,
-    cursor: encodeCursor(nextOffset, cutoff),
-    nextCursor: nextOffset < ordered.length ? encodeCursor(nextOffset, cutoff) : null,
+    seed,
+    cursor: encodeCursor(nextOffset, cutoff, seed),
+    nextCursor: nextOffset < ordered.length ? encodeCursor(nextOffset, cutoff, seed) : null,
     total: ordered.length,
   }
 }

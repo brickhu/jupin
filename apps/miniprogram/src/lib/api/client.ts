@@ -832,6 +832,8 @@ export function fetchArticleLibrary(q: ArticleLibraryQuery = {}): Promise<Articl
  *
  * ⚠️ 分页用 **cursor**（不是 offset）：同一个 `seed` 内顺序固定，翻页不串页。
  * ⚠️ 同一会话里 `seed` 必须**保持不变**（换 seed = 换一批，见首页的冷启动逻辑）。
+ * `seenIds`：未注册用户本地最近浏览过的 id（逗号分隔，≤50）；服务端只读不写。
+ * 登录用户也传了也会被服务端忽略。
  */
 export function fetchPlaylist(q: {
   seed: string
@@ -839,12 +841,14 @@ export function fetchPlaylist(q: {
   limit?: number
   tag?: string
   lockId?: string
+  seenIds?: string
 }): Promise<PlaylistResponse> {
   const params: string[] = ['seed=' + encodeURIComponent(q.seed)]
   if (q.cursor) params.push('cursor=' + encodeURIComponent(q.cursor))
   if (q.limit) params.push('limit=' + String(q.limit))
   if (q.tag) params.push('tag=' + encodeURIComponent(q.tag))
   if (q.lockId) params.push('lockId=' + encodeURIComponent(q.lockId))
+  if (q.seenIds) params.push('seenIds=' + encodeURIComponent(q.seenIds))
   return request<PlaylistResponse>('/api/playlist?' + params.join('&'))
 }
 

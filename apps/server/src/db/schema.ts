@@ -440,6 +440,29 @@ export const playlistWeightBoosts = mysqlTable(
 )
 
 /**
+ * ⭐ **首页播放列表的会话快照**（2027-01-02 定）。
+ *
+ * 首屏算出整轮有序 `article_ids` 后写入；同一个 seed 的后续页只按这份顺序切片。
+ * ⚠️ 为什么不每次翻页重算：曝光 / 参与 / 当前名次是实时读的，重算会让游标 offset
+ *    指向别的位置（用户会看到跳句 / 漏句）。本轮的变化只在下一轮（新 seed）生效。
+ * ⚠️ 表里只存「这一轮的顺序」，不存候选详情；保留 24 小时，读取时按 seed + tag 匹配，
+ *    写首屏时顺手清理过期行。写失败不阻塞推荐（后续页退化成重算）。
+ */
+export const playlistSessions = mysqlTable(
+  'playlist_sessions',
+  {
+    /** 客户端会话 seed；服务端缺省时也会生成随机值 */
+    seed: varchar('seed', { length: 128 }).notNull().primaryKey(),
+    /** 分类过滤（'' = 默认推荐流）；同一个 seed 换了分类就不复用旧快照 */
+    tag: varchar('tag', { length: 64 }).notNull().default(''),
+    /** 这一轮排好的 articleId 顺序 */
+    articleIds: json('article_ids').$type<string[]>().notNull(),
+    createdAt: datetime('created_at', { mode: 'date', fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+  },
+  (t) => [index('playlist_sessions_created_idx').on(t.createdAt)],
+)
+
+/**
  * ⚠️⚠️ 这里**曾经有一张 `schedules` 表**（date / article_id / source / created_at），
  *    2026-09 删除（用户定：**删掉 schedules 表与接口，统一用 today 接口**）。
  *

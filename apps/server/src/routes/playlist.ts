@@ -16,7 +16,7 @@ import { authMiddleware } from '../middleware/auth'
 import type { Variables } from '../middleware/auth'
 import { recordArticleViews } from '../services/article-views'
 import { recordArticleEvents } from '../services/article-events'
-import { buildPlaylist, PLAYLIST_BATCH } from '../services/playlist'
+import { buildPlaylist, PLAYLIST_BATCH, PLAYLIST_SEEN_IDS_LIMIT } from '../services/playlist'
 import { defaultHook } from '../openapi'
 import { EventReportResponseSchema, PlaylistResponseSchema, ViewReportResponseSchema } from '../openapi/schemas'
 
@@ -32,6 +32,8 @@ const playlistRoute = createRoute({
       cursor: z.string().optional(),
       limit: z.string().optional(),
       lockId: z.string().optional(),
+      /** 匿名本地最近浏览 id（≤50，逗号分隔）；登录用户忽略 */
+      seenIds: z.string().optional(),
     }),
   },
   responses: {
@@ -101,17 +103,25 @@ playlistRoutes.openapi(playlistRoute, async (c) => {
   const userId = Number(c.get('userId') ?? 0) || 0
   const limit = Number(q.limit) > 0 ? Math.min(30, Number(q.limit)) : PLAYLIST_BATCH
   /**
-   * ⚠️ `seed` 为空时**服务端生成一个**：调用方没传也不能报错，
-   *    但同一个 seed 必须能复现整条队列 —— 所以只在这里兜底，不做随机。
+   * `seed` 为空时由 buildPlaylist 用 cursor 里的 seed 或服务端随机值兜底
+   * （不再用当天日期：匿名/缺省调用也要每次有新队列；cursor 会带回这个 seed）。
    */
-  const seed = q.seed || 'auto:' + new Date().toISOString().slice(0, 10)
+  const seenIds =
+    userId > 0
+      ? []
+      : String(q.seenIds ?? '')
+          .split(',')
+          .map((id) => id.trim())
+          .filter(Boolean)
+          .slice(0, PLAYLIST_SEEN_IDS_LIMIT)
   const data = await buildPlaylist({
     userId,
     tag: q.tag || undefined,
-    seed,
+    seed: q.seed || '',
     cursor: q.cursor || undefined,
     limit,
     lockId: q.lockId || undefined,
+    seenIds,
   })
   return c.json({ ok: true, data }, 200)
 })

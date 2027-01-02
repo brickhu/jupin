@@ -30,4 +30,10 @@ describe('首页曝光上报 —— 打开即记已刷到并立即上报，不�
     expect(body).not.toContain('pendingViews.length >= 8')
     expect(SOURCE).not.toContain('viewTimer')
   })
+
+  it('播放列表请求带本地最近浏览 id（未注册时服务端用它降权）', () => {
+    expect(SOURCE).toContain('recentSeenArticleIds')
+    expect(SOURCE).toContain("seenIds: recentSeenArticleIds().join(',')")
+    expect((SOURCE.match(/seenIds: recentSeenArticleIds\(\)\.join\(','\)/g) ?? []).length).toBeGreaterThanOrEqual(6)
+  })
 })

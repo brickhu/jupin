@@ -97,6 +97,8 @@ const P = {
   wordStats: 'apps/server/src/services/word-stats.ts',
   /** ⭐ 推荐权重配置（global / daily 加成）：admin API 经 playlist-weights.ts 唯一写入 */
   playlistWeights: 'apps/server/src/services/playlist-weights.ts',
+  /** ⭐ 首页推荐会话快照：playlist.ts 首屏计算后写入 / 过期清理 */
+  playlist: 'apps/server/src/services/playlist.ts',
 } as const
 
 interface TableRule {
@@ -223,6 +225,11 @@ const TABLE_OWNERS: Record<string, TableRule> = {
   playlist_weight_boosts: {
     owners: [P.playlistWeights],
     note: 'upsertPlaylistWeight / deletePlaylistWeight；admin API 的唯一写入入口',
+  },
+  /** 首页推荐会话快照：只有 playlist.ts 首屏写 / 过期清理 */
+  playlist_sessions: {
+    owners: [P.playlist],
+    note: 'savePlaylistSession 写入整轮顺序并清理 24h 前的旧快照；读取同文件',
   },
   // ⭐ 行为事件：只增不改（播放量 / 完播率 / 停留时长的真相）
   article_events: {
